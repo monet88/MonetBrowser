@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { Popover } from "@proxyshard/shardx-ui-kit";
+import { Popover } from "@monet/ui-kit";
 import { AccentRadios } from "./AccentRadios";
 
 /// The accent picker a property row opens in place (Task 14): the same

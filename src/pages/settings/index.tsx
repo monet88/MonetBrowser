@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
-import { Card, TabPanel, Tabs } from "@proxyshard/shardx-ui-kit";
+import { Card, TabPanel, Tabs } from "@monet/ui-kit";
 import { PageBody, PageHeader } from "../../widgets/PageHeader";
 import { useNav, type SettingsTab } from "../../shared/model/navigation";
 import type { ApiInfo, Settings } from "../../entities/settings";

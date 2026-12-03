@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { Button, Tooltip, type ButtonProps } from "@proxyshard/shardx-ui-kit";
+import { Button, Tooltip, type ButtonProps } from "@monet/ui-kit";
 import type { Command, Subject, Surface } from "../../shared/commands";
 import { ariaOf, capOf, iconOf, reasonOf, runCommand } from "./surfaces";
 

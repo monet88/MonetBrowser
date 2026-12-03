@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { cn, Input, Kbd, Modal, useListNavigation, type OptionProps } from "@proxyshard/shardx-ui-kit";
+import { cn, Input, Kbd, Modal, useListNavigation, type OptionProps } from "@monet/ui-kit";
 import { ChevronRightIcon, ClockIcon, SearchIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { announce } from "../../../shared/model/announce";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, cn } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { MoveRightIcon, NavFingerprintsIcon, NavProxiesIcon } from "../../../shared/icons";
 import { fullTour } from "../steps/fullTour";

@@ -40,7 +40,7 @@ export async function openApp(
     const init = (key: string, value: string) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
     };
-    init("shardx-ui-kit-theme", theme);
+    init("monet.ui-kit-theme", theme);
     init("shardx.lang", "en");
     init("shardx-star-prompt", "done");
     // Most tests start Sandbox (no proxy) while proxies exist: the O9a

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { layoutRect, pageZoom } from "@proxyshard/shardx-ui-kit";
+import { layoutRect, pageZoom } from "@monet/ui-kit";
 import { columnVar, type ColumnWidths, type ColumnsApi, type TableLayout } from "../../lib/tableColumns";
 
 /// Dragging a column's edge (owner feature 2026-09-26). While the pointer

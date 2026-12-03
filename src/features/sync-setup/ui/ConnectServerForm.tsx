@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@proxyshard/shardx-ui-kit";
+import { Button } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useSpace } from "../../../entities/space";
 import { syncError, useSync } from "../../../entities/sync";

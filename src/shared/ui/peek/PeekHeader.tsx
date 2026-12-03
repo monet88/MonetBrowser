@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { DismissButton, IconButton, Menu, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { DismissButton, IconButton, Menu, type MenuItem } from "@monet/ui-kit";
 import { MoreIcon } from "../../icons";
 
 /** Peek's header height, px. 40, not the list's 32 px column header: the

@@ -1,4 +1,4 @@
-import { DialogModal } from "@proxyshard/shardx-ui-kit";
+import { DialogModal } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import type { ReviewLine } from "../lib/review";
 

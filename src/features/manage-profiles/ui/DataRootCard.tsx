@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { Button, ProgressBar, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, ProgressBar, Tooltip } from "@monet/ui-kit";
 import { FolderIcon } from "../../../shared/icons";
 import { toast } from "../../../shared/model/toast";
 import { confirmModal } from "../../../shared/lib/confirm";

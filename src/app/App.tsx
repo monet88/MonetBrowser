@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 // Loading the definitions registers them: every surface finds its commands
 // from the first render. The app's keys come from them too.
 import { useAppKeys } from "../features/commands";

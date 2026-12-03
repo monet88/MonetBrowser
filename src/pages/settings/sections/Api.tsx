@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Button, Switch } from "@proxyshard/shardx-ui-kit";
+import { Button, Switch } from "@monet/ui-kit";
 import { DownloadIcon } from "../../../shared/icons";
 import { DetailRow, DetailsCard } from "../../../shared/ui/DetailsCard";
 import { NumField } from "../../../shared/ui/NumField";

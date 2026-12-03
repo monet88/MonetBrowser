@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, usePresence, useLatched, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Button, usePresence, useLatched, type MenuItem } from "@monet/ui-kit";
 import { useGpuCompat, useGpuCompatReady, verdictsLoaded } from "../../shared/model/gpuCompat";
 import { useNav } from "../../shared/model/navigation";
 import { useT } from "../../shared/i18n";

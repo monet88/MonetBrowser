@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn, type Presence } from "@proxyshard/shardx-ui-kit";
+import { cn, type Presence } from "@monet/ui-kit";
 import { PEEK_WIDTH_NARROW, usePeekWidth } from "./peekWidth";
 
 /// The one Peek frame (UI-18): always beside the list, never over it, at every

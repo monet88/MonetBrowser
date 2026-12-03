@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { Button, Chip, Input, Switch, Textarea, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, Chip, Input, Switch, Textarea, Tooltip } from "@monet/ui-kit";
 import {
   automationList,
   blockIcon,

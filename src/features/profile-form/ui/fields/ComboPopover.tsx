@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { Combobox, Popover, type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { Combobox, Popover, type ComboboxOption } from "@monet/ui-kit";
 
 /// A property's picker (O4, plan ruling 4): a searchable list in a popover
 /// that grows from the value it belongs to. Arrows, typing and Enter pick; a

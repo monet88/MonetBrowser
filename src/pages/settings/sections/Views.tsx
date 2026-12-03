@@ -1,4 +1,4 @@
-import { IconButton, Input, Switch } from "@proxyshard/shardx-ui-kit";
+import { IconButton, Input, Switch } from "@monet/ui-kit";
 import { useViews, VIEW_NAME_MAX, type ProfileView } from "../../../entities/profile";
 import { deleteView } from "../../../features/manage-views";
 import { DeleteIcon } from "../../../shared/icons";

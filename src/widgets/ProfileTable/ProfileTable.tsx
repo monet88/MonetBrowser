@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useOnRightsMoved } from "../../entities/space";
-import { Checkbox, clientScale, cn, layoutRect, layoutToPointer, useContextMenu, useInputModality, useLatched, useVirtualList, type ContextMenuApi, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Checkbox, clientScale, cn, layoutRect, layoutToPointer, useContextMenu, useInputModality, useLatched, useVirtualList, type ContextMenuApi, type MenuItem } from "@monet/ui-kit";
 import { ListStateCenter, LoadError, LoadingRows } from "../../shared/ui/ListStates";
 import { ProfileListEmpty } from "./ProfileListEmpty";
 import { useLang, useT } from "../../shared/i18n";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, Checkbox, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, Checkbox, cn } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { MoveRightIcon, PlayIcon } from "../../../shared/icons";
 import type { TourPictureId } from "../model/types";

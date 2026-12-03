@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, CopyButton, DataList, EmptyState, IconButton, Tooltip, cn, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, CopyButton, DataList, EmptyState, IconButton, Tooltip, cn, useLatched } from "@monet/ui-kit";
 import { HeaderMenu, PageBody, PageHeader } from "../../widgets/PageHeader";
 import { AddIcon, EditIcon, FolderIcon, RenameIcon, SpaceTeamIcon } from "../../shared/icons";
 import { t as tNow, useT } from "../../shared/i18n";

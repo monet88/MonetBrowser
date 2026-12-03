@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button, DialogModal, TabPanel, Tabs } from "@proxyshard/shardx-ui-kit";
+import { Button, DialogModal, TabPanel, Tabs } from "@monet/ui-kit";
 import { InfoIcon } from "../../../shared/icons";
 import { isMod } from "../../../shared/lib/keyboard";
 import { commitFocusedField } from "../../../shared/lib/commitField";

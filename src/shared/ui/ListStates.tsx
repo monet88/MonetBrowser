@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Button, Card, EmptyState } from "@proxyshard/shardx-ui-kit";
+import { Button, Card, EmptyState } from "@monet/ui-kit";
 import { AlertIcon } from "../icons";
 import { useT } from "../i18n";
 import { SKELETON_DELAY_MS } from "../hooks/useHeldLoading";

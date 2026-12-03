@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { IconButton, Portal, cn } from "@proxyshard/shardx-ui-kit";
+import { IconButton, Portal, cn } from "@monet/ui-kit";
 import { HOST_OS } from "../../shared/lib/utils";
 import { useT } from "../../shared/i18n";
 

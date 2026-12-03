@@ -1,4 +1,4 @@
-import { cn, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { cn, Tooltip } from "@monet/ui-kit";
 import { CountryFlag } from "./CountryFlag";
 import type { ProxyEntry } from "../../entities/proxy";
 

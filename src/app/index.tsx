@@ -2,7 +2,7 @@
 import "./fonts";
 import React, { type ReactElement } from "react";
 import ReactDOM from "react-dom/client";
-import { ThemeProvider } from "@proxyshard/shardx-ui-kit";
+import { ThemeProvider } from "@monet/ui-kit";
 import "./styles/index.css";
 import "./styles/app.css";
 import { KitLabels } from "./KitLabels";

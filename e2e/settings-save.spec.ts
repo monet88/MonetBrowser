@@ -295,18 +295,18 @@ test("the theme previews at once, is stored only on Save, and Don't save puts th
   await theme.getByRole("radio", { name: "Dark", exact: true }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect(bar(page)).toContainText("Unsaved changes");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
   await dontSave(page).click();
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(theme.getByRole("radio", { name: "Light", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(bar(page)).toHaveCount(0);
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
   // Save stores it.
   await theme.getByRole("radio", { name: "Dark", exact: true }).click();
   await saveButton(page).click();
   await expect(toast(page, "Settings saved")).toBeVisible();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("dark");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("dark");
 });
 
 test("a theme picked from the palette shows at once and replaces the pick waiting in Settings", async ({ page }) => {
@@ -321,7 +321,7 @@ test("a theme picked from the palette shows at once and replaces the pick waitin
   // The pick that waited is gone: nothing left to save, and no Save would put dark back.
   await expect(bar(page)).toHaveCount(0);
   await expect(page.locator("[data-setting='theme']").getByRole("radio", { name: "Light", exact: true })).toHaveAttribute("aria-checked", "true");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
 });
 
 test("leaving by the guard's Don't save restores the previewed theme and motion", async ({ page }) => {
@@ -336,7 +336,7 @@ test("leaving by the guard's Don't save restores the previewed theme and motion"
   await expect(page.locator("main")).toHaveAttribute("data-section", "proxies");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(html(page)).toHaveAttribute("data-reduce-motion", "false");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
   expect(await local(page, "shardx.reduceMotion")).not.toBe("true");
 });
 

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { prefersReducedMotion } from "@proxyshard/shardx-ui-kit";
+import { prefersReducedMotion } from "@monet/ui-kit";
 
 /** A motion token's value, read where the kit defines it, so the glide
  *  follows a retune of the tokens (the Live layer retunes them in one place). */

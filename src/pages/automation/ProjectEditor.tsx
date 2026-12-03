@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Button, Card, SegmentControl, Tooltip, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, Card, SegmentControl, Tooltip, cn } from "@monet/ui-kit";
 import { teamRefusal, useRightsChange } from "../../entities/space";
 import { AddIcon } from "../../shared/icons";
 import {

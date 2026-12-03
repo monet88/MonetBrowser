@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { IconButton, Input, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { IconButton, Input, Tooltip } from "@monet/ui-kit";
 import { TAG_NAME_MAX, useTags, type Tag } from "../../../entities/tag";
 import { deferDelete } from "../../../shared/lib/deferDelete";
 import { focusAfterRowDelete } from "../rowDelete";

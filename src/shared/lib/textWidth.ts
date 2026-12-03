@@ -1,4 +1,4 @@
-import { clientScale } from "@proxyshard/shardx-ui-kit";
+import { clientScale } from "@monet/ui-kit";
 import type { CellText, FontRole, Measure } from "./tableColumns";
 
 /// Text widths for a list that sizes its columns to their content (owner,

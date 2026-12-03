@@ -1,4 +1,4 @@
-import { Switch } from "@proxyshard/shardx-ui-kit";
+import { Switch } from "@monet/ui-kit";
 import { SelectField, optionsOf } from "../../../../shared/ui/SelectField";
 import { MEDIA_COUNT_OPTIONS } from "../../../../shared/constants";
 import { claimsMobile } from "../../../../entities/profile";

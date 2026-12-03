@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LabelsProvider } from "@proxyshard/shardx-ui-kit";
+import { LabelsProvider } from "@monet/ui-kit";
 import { useT } from "../shared/i18n";
 
 /// The kit's own words (close buttons, empty lists, pagers, the discard

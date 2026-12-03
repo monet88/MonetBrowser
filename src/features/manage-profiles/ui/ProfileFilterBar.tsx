@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@proxyshard/shardx-ui-kit";
+import { Button } from "@monet/ui-kit";
 import { countActiveFilters, useCurrentView, useProfileUi, useViewFilters } from "../../../entities/profile";
 import { FilterMenu } from "../../../shared/ui/filters";
 import { useT } from "../../../shared/i18n";

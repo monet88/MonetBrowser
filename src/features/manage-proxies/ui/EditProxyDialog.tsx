@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DialogModal, IconButton, Input, useLatched } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, IconButton, Input, useLatched } from "@monet/ui-kit";
 import { EyeIcon, EyeOffIcon } from "../../../shared/icons";
 import { isMod } from "../../../shared/lib/keyboard";
 import { commitFocusedField } from "../../../shared/lib/commitField";

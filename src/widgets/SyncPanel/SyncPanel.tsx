@@ -3,7 +3,7 @@ import {
   syncStatus, syncSetPaused, syncArrange, syncStop, syncSetExcluded,
   syncClosePanel, type SyncStatus, type SyncLayout,
 } from "../../entities/profile/model/api";
-import { Button, Chip, IconButton, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, Chip, IconButton, Tooltip } from "@monet/ui-kit";
 import { PlayIcon, PauseIcon, StopIcon } from "../../shared/icons";
 import { FloatingPanel } from "../../shared/ui/FloatingPanel";
 import { useT } from "../../shared/i18n";

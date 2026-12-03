@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
-import { Badge, Button, Card, Modal, cn, prefersReducedMotion, springTiming, trackMotion } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Card, Modal, cn, prefersReducedMotion, springTiming, trackMotion } from "@monet/ui-kit";
 import { ChevronRightIcon, LockedIcon, StarOutlineIcon } from "../../shared/icons";
 import { SelectField } from "../../shared/ui/SelectField";
 import { useWhatsNew } from "../../shared/model/whatsNew";

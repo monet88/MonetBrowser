@@ -1,4 +1,4 @@
-import { Button, EmptyState } from "@proxyshard/shardx-ui-kit";
+import { Button, EmptyState } from "@monet/ui-kit";
 import { FilterIcon, FolderIcon, SearchIcon, ShardLogo } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { ViewIcon } from "../../shared/ui/ViewIcon";

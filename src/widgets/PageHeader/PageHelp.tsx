@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, IconButton, Popover } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Popover } from "@monet/ui-kit";
 import { InfoIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 

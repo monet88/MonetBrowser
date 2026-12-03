@@ -1,4 +1,4 @@
-import type { Theme } from "@proxyshard/shardx-ui-kit";
+import type { Theme } from "@monet/ui-kit";
 import { savedLang, useLang, type Lang } from "../../shared/i18n";
 import { savedInterfaceSize, useInterfaceSize, type InterfaceSizeChoice } from "../../shared/model/interfaceSize";
 import { useDirectStart } from "../../shared/model/directStart";

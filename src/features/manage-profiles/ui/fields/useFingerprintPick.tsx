@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLatched } from "@proxyshard/shardx-ui-kit";
+import { useLatched } from "@monet/ui-kit";
 import { HOST_OS } from "../../../../shared/lib/utils";
 import { useDialogLife } from "../../../../shared/lib/useDialogLife";
 import { matchesOs, osIdFor } from "../../../../shared/constants";

@@ -1,4 +1,4 @@
-import { CopyButton, Input } from "@proxyshard/shardx-ui-kit";
+import { CopyButton, Input } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { copySecret } from "../../../shared/lib/clipboard";
 import { toast } from "../../../shared/model/toast";

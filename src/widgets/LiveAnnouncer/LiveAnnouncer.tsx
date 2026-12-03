@@ -1,4 +1,4 @@
-import { Portal } from "@proxyshard/shardx-ui-kit";
+import { Portal } from "@monet/ui-kit";
 import { useAnnouncer } from "../../shared/model/announce";
 
 /// The app's two live regions, present from the first frame (a region added

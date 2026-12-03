@@ -1,4 +1,4 @@
-import { Button, Modal } from "@proxyshard/shardx-ui-kit";
+import { Button, Modal } from "@monet/ui-kit";
 import { AddIcon, FolderIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { useModules } from "../model/useModules";

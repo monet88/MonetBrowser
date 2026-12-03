@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { type ComboboxOption } from "@monet/ui-kit";
 import { duplicateLabels, proxyAddressHint, proxyLabel, type ProxyEntry } from "../../../entities/proxy";
 import { bindRefusal, useAccess, useInTeam } from "../../../entities/space";
 import { useT } from "../../../shared/i18n";

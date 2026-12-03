@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Badge, Button, Checkbox, IconButton, Modal, Select, Textarea, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Checkbox, IconButton, Modal, Select, Textarea, Tooltip } from "@monet/ui-kit";
 import { RefreshIcon } from "../../../shared/icons";
 import { CountryFlag } from "../../../shared/ui/CountryFlag";
 import { ProxyKind } from "../../../shared/ui/ProxyAddress";

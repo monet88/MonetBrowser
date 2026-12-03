@@ -1,4 +1,4 @@
-import { Button, IconButton, useContextMenu, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, useContextMenu, useLatched } from "@monet/ui-kit";
 import { CloseIcon, MoreIcon, RestoreIcon } from "../../shared/icons";
 import { BulkBarFrame } from "../../shared/ui/BulkBarFrame";
 import type { TrashEntry } from "../../entities/trash";

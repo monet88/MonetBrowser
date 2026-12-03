@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useScrollingFlag } from "../../shared/lib/useScrollingFlag";
-import { Button, type MenuItem, Tooltip, useContextMenu } from "@proxyshard/shardx-ui-kit";
+import { Button, type MenuItem, Tooltip, useContextMenu } from "@monet/ui-kit";
 import { toast } from "../../shared/model/toast";
 import { useT } from "../../shared/i18n";
 import { trafficMount, type TrafficAction, type TrafficRule } from "../../entities/automation";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { cn, layoutRect, Menu, pointerToLayout } from "@proxyshard/shardx-ui-kit";
+import { cn, layoutRect, Menu, pointerToLayout } from "@monet/ui-kit";
 import { toast } from "../../shared/model/toast";
 import { confirmModal } from "../../shared/model/confirm";
 import { isOpenWithoutAutomation } from "../../shared/api/automationRefusals";

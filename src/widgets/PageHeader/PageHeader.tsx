@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { IconButton, Input, cn } from "@proxyshard/shardx-ui-kit";
+import { IconButton, Input, cn } from "@monet/ui-kit";
 import { SearchIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { titleBarOnMouseDown } from "../../shared/lib/dragWindow";

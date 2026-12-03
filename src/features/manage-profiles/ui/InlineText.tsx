@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { IconButton, Input } from "@proxyshard/shardx-ui-kit";
+import { IconButton, Input } from "@monet/ui-kit";
 import { CloseIcon, TickIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { unsavedStore, useUnsaved } from "../../../shared/model/unsaved";

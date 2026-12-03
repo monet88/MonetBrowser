@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Button, Modal, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, Modal, useLatched } from "@monet/ui-kit";
 import { unsavedStore, type UnsavedChoice } from "../../shared/model/unsaved";
 import { useT } from "../../shared/i18n";
 

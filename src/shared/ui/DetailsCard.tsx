@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Card, CopyButton } from "@proxyshard/shardx-ui-kit";
+import { Card, CopyButton } from "@monet/ui-kit";
 import { useT } from "../i18n";
 import { clip, copySecret } from "../lib/clipboard";
 import { toast } from "../model/toast";

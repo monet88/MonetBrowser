@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Button, Checkbox, cn, EmptyState, Tooltip, useContextMenu, useInputModality, useVirtualList } from "@proxyshard/shardx-ui-kit";
+import { Button, Checkbox, cn, EmptyState, Tooltip, useContextMenu, useInputModality, useVirtualList } from "@monet/ui-kit";
 import { teamRefusal, useOnRightsMoved, useRightsChange } from "../../entities/space";
 import { AddIcon, FilterIcon, NavProxiesIcon, SearchIcon } from "../../shared/icons";
 import { ListStateCenter, LoadError, LoadingRows } from "../../shared/ui/ListStates";

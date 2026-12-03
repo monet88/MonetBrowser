@@ -1,4 +1,4 @@
-import { SegmentControl, Switch, type Theme } from "@proxyshard/shardx-ui-kit";
+import { SegmentControl, Switch, type Theme } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { INTERFACE_SIZES, useInterfaceSize, type InterfaceSizeChoice } from "../../../shared/model/interfaceSize";
 import { SelectField } from "../../../shared/ui/SelectField";

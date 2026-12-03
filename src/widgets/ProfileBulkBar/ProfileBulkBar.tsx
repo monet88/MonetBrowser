@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { IconButton, useContextMenu, useLatched } from "@proxyshard/shardx-ui-kit";
+import { IconButton, useContextMenu, useLatched } from "@monet/ui-kit";
 import { CloseIcon, MoreIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { useProfile, useProfileUi, useSaving } from "../../entities/profile";

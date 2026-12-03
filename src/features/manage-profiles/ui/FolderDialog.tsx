@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Input, Label, cn, useLatched } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input, Label, cn, useLatched } from "@monet/ui-kit";
 import { FOLDER_ICON_GLYPHS, FolderIcon as FolderIconGlyph } from "../../../shared/icons";
 import { labelColor, type LabelColorId } from "../../../shared/constants";
 import { onRadioKeys } from "../../../shared/lib/radioKeys";
