@@ -1,7 +1,7 @@
 //! The server as a launcher test runs it: in-process, on a free port, reached
 //! at plain `http://` and then switched to the team's own TLS, as a launcher does.
 
-use shardbrowser_team_server::{Action, Grant, Scope, TestServer};
+use monetbrowser_team_server::{Action, Grant, Scope, TestServer};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Connect, ask for the switch, shake hands with the key the server shows.
@@ -44,7 +44,7 @@ async fn http(url: &str, key: &str, method: &str, path: &str, token: &str, body:
 
 #[tokio::test]
 async fn a_test_can_run_a_server_and_reach_it_over_plain_http() {
-    let dir = std::env::temp_dir().join(format!("shardx-embed-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("monet-embed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
 
     let srv = TestServer::start(&dir).await.unwrap();

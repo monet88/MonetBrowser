@@ -663,6 +663,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "monetbrowser-team-server"
+version = "1.0.0"
+dependencies = [
+ "aes-gcm",
+ "anyhow",
+ "axum",
+ "base64",
+ "ed25519-dalek",
+ "http-body",
+ "hyper",
+ "hyper-util",
+ "jsonwebtoken",
+ "rand",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "team-model",
+ "team-wire",
+ "tokio",
+ "tokio-rustls",
+ "tokio-test",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "nu-ansi-term"
 version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1040,36 +1070,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "shardbrowser-team-server"
-version = "2.1.6"
-dependencies = [
- "aes-gcm",
- "anyhow",
- "axum",
- "base64",
- "ed25519-dalek",
- "http-body",
- "hyper",
- "hyper-util",
- "jsonwebtoken",
- "rand",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "team-model",
- "team-wire",
- "tokio",
- "tokio-rustls",
- "tokio-test",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "uuid",
-]
-
-[[package]]
 name = "sharded-slab"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1183,14 +1183,14 @@ checksum = "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263"
 
 [[package]]
 name = "team-model"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "team-wire"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64",
  "ring",

@@ -497,10 +497,10 @@ fn join_refused(base: &str, e: &TeamError) -> String {
         (Some(Code::Unauthorized | Code::UnknownToken), _) => "the server does not know this token".into(),
         (Some(Code::TokenReplaced), _) => "the server does not know this token: it was replaced by a new one".into(),
         (Some(Code::SwitchedOff), _) => "this member is switched off on the server".into(),
-        (_, Some(404)) => format!("{base} is not a ShardBrowser team server"),
+        (_, Some(404)) => format!("{base} is not a MonetBrowser team server"),
         (_, None) => match e {
             TeamError::Offline(_) => format!("{base} did not answer"),
-            _ => format!("{base} is not a ShardBrowser team server"),
+            _ => format!("{base} is not a MonetBrowser team server"),
         },
         _ => format!("{base}: {e}"),
     }

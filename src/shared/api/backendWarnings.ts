@@ -32,7 +32,7 @@ export const TEAM_WARNINGS = {
     `${name}: ${why} while this computer could not reach the team, so it was closed here and the changes made here were not kept.`,
   tooBig: (name: string, sites: number | string) => `${name}: its session was over 256 MB, so the storage of ${sites} site(s) was left out.`,
   localInvite: (host: string) =>
-    `This invite starts with ${host}, which only this computer reaches: join the team by its network address, or start the server with SHARDBROWSER_TEAM_PUBLIC_URL.`,
+    `This invite starts with ${host}, which only this computer reaches: join the team by its network address, or start the server with MONET_TEAM_PUBLIC_URL.`,
   /** A synced profile's conflict copy (cycle.rs keep_both); the profile list says it too. */
   profileConflict: (name: string) =>
     `${name} was changed on another computer too, so both versions are kept: the changes made here are in “${name} (conflict copy)”.`,

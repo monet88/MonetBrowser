@@ -1,8 +1,8 @@
 [package]
 name = "team-wire"
-version = "0.1.0"
-description = "The encrypted link between the ShardBrowser launcher and its team server, shared by both."
-authors = ["ShardBrowser contributors"]
+version = "1.0.0"
+description = "The encrypted link between the MonetBrowser launcher and its team server, shared by both."
+authors = ["MonetBrowser contributors"]
 edition = "2021"
 publish = false
 

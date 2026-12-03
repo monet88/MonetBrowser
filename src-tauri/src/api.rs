@@ -1990,7 +1990,7 @@ mod tests {
         use crate::space::{Door, Ticket};
         use crate::team::{self, Space};
         use base64::Engine as _;
-        use shardbrowser_team_server::{Action, Grant, Scope, TestServer};
+        use monetbrowser_team_server::{Action, Grant, Scope, TestServer};
 
         fn allow(scope: Scope, action: Action) -> Grant {
             Grant { scope, action, allow: true }

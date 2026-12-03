@@ -8,7 +8,7 @@
 //! Ignored, and a no-op unless pointed at a server binary and an engine:
 //!
 //! ```text
-//! SHARDX_LIVE_SERVER=team-server/target/debug/shardbrowser-team-server \
+//! SHARDX_LIVE_SERVER=team-server/target/debug/monetbrowser-team-server \
 //! SHARDX_ENGINE=/path/to/ShardX.app \
 //! cargo test --lib live_e2e::run -- --ignored --nocapture
 //! ```
@@ -698,9 +698,9 @@ mod harness {
             let first = !self.data.join("team.sqlite").exists();
             let log = append(&self.log);
             let mut cmd = Command::new(&self.bin);
-            cmd.env("SHARDBROWSER_TEAM_DATA_DIR", &self.data)
-                .env("SHARDBROWSER_TEAM_BIND", format!("127.0.0.1:{}", self.port))
-                .env("SHARDBROWSER_TEAM_NAME", "Live E2E")
+            cmd.env("MONET_TEAM_DATA_DIR", &self.data)
+                .env("MONET_TEAM_BIND", format!("127.0.0.1:{}", self.port))
+                .env("MONET_TEAM_NAME", "Live E2E")
                 .env("RUST_LOG", "info")
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::piped())
@@ -3333,7 +3333,7 @@ mod win_qual {
                     "{method} {path} HTTP/1.1\r\nHost: {host_port}\r\nAuthorization: Bearer {tok}\r\nX-Device-Id: legacy-device\r\n"
                 );
                 if let Some(f) = fmt_hdr {
-                    req.push_str(&format!("X-ShardBrowser-Session-Formats: {f}\r\n"));
+                    req.push_str(&format!("X-MonetBrowser-Session-Formats: {f}\r\n"));
                 }
                 if !b.is_empty() {
                     req.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", b.len()));

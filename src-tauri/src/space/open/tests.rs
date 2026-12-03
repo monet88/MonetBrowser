@@ -6,7 +6,7 @@ use super::super::local::cookies;
 use super::*;
 use crate::team;
 use serde_json::Value;
-use shardbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
+use monetbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
 use std::time::Instant;
 use super::super::reap::tests::{reaper_of, spawn_reapers};
 

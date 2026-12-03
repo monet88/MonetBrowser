@@ -24,7 +24,7 @@ automation = ["dep:wasmtime", "dep:wreq", "dep:wreq-util", "dep:postgres", "dep:
 # `oneshot` on the router, so the API can be exercised without binding a port.
 tower = { version = "0.5", features = ["util"] }
 # A real team server in-process, for the team client's tests.
-shardbrowser-team-server = { path = "../team-server" }
+monetbrowser-team-server = { path = "../team-server" }
 # Team keys made per test, as the team server makes them.
 ed25519-dalek = { version = "2", features = ["pkcs8", "rand_core"] }
 rand = "0.8"

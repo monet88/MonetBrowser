@@ -114,13 +114,13 @@ pub const BLOB_MAX: usize = 256 * 1024 * 1024;
 pub const PACKAGE_MAX: usize = 64 * 1024 * 1024;
 
 /// What a session download is: a length, that much JSON, then the bytes.
-const SESSION_TYPE: &str = "application/vnd.shardx.session";
+const SESSION_TYPE: &str = "application/vnd.monet.session";
 
 /// The revision of the package a download carries.
 const PACKAGE_REV: &str = "x-package-rev";
 
-const SESSION_FORMATS_HEADER: &str = "x-shardbrowser-session-formats";
-const SESSION_FORMAT_HEADER: &str = "x-shardbrowser-session-format";
+const SESSION_FORMATS_HEADER: &str = "x-monetbrowser-session-formats";
+const SESSION_FORMAT_HEADER: &str = "x-monetbrowser-session-format";
 
 fn session_formats(headers: &HeaderMap) -> Result<std::borrow::Cow<'static, [u32]>, ApiError> {
     let mut vals = headers.get_all(SESSION_FORMATS_HEADER).iter().peekable();
@@ -131,9 +131,9 @@ fn session_formats(headers: &HeaderMap) -> Result<std::borrow::Cow<'static, [u32
     for val in vals {
         let raw = val
             .to_str()
-            .map_err(|_| ApiError::bad("invalid X-ShardBrowser-Session-Formats"))?;
+            .map_err(|_| ApiError::bad("invalid X-MonetBrowser-Session-Formats"))?;
         if raw.trim().is_empty() {
-            return Err(ApiError::bad("invalid X-ShardBrowser-Session-Formats"));
+            return Err(ApiError::bad("invalid X-MonetBrowser-Session-Formats"));
         }
         for part in raw.split(',') {
             let trimmed = part.trim();
@@ -141,7 +141,7 @@ fn session_formats(headers: &HeaderMap) -> Result<std::borrow::Cow<'static, [u32
                 .parse::<u32>()
                 .ok()
                 .filter(|&n| (1..=MAX_SUPPORTED_SESSION_FORMAT).contains(&n))
-                .ok_or_else(|| ApiError::bad("invalid X-ShardBrowser-Session-Formats"))?;
+                .ok_or_else(|| ApiError::bad("invalid X-MonetBrowser-Session-Formats"))?;
             if !parsed.contains(&n) {
                 parsed.push(n);
             }
@@ -154,17 +154,17 @@ fn uploaded_session_format(headers: &HeaderMap, formats: &[u32]) -> Result<Optio
     let mut all = headers.get_all(SESSION_FORMAT_HEADER).iter();
     if let Some(raw) = all.next() {
         if all.next().is_some() {
-            return Err(ApiError::bad("duplicate X-ShardBrowser-Session-Format"));
+            return Err(ApiError::bad("duplicate X-MonetBrowser-Session-Format"));
         }
         let s = raw
             .to_str()
-            .map_err(|_| ApiError::bad("invalid X-ShardBrowser-Session-Format"))?;
+            .map_err(|_| ApiError::bad("invalid X-MonetBrowser-Session-Format"))?;
         let n = s
             .trim()
             .parse::<u32>()
             .ok()
             .filter(|&n| (1..=MAX_SUPPORTED_SESSION_FORMAT).contains(&n))
-            .ok_or_else(|| ApiError::bad("invalid X-ShardBrowser-Session-Format"))?;
+            .ok_or_else(|| ApiError::bad("invalid X-MonetBrowser-Session-Format"))?;
         return Ok(Some(n));
     }
     if headers.contains_key(SESSION_FORMATS_HEADER) && !formats.contains(&1) {
@@ -246,7 +246,7 @@ pub struct AppState {
     pub session_max: usize,
     /// The largest package taken in: [`PACKAGE_MAX`] outside tests.
     pub package_max: usize,
-    /// `SHARDBROWSER_TEAM_PUBLIC_URL` as the owner gave it: what `/me` tells the
+    /// `MONET_TEAM_PUBLIC_URL` as the owner gave it: what `/me` tells the
     /// admin's launcher to start member invites with.
     pub public_url: Option<Arc<str>>,
 }
@@ -550,9 +550,9 @@ impl From<Refusal> for ApiError {
             Refusal::OtherSpace | Refusal::Missing | Refusal::InTrash(_) => ApiError::missing(),
             Refusal::UpgradeRequired { min_format } => {
                 let msg = match min_format {
-                    0..=2 => "this profile was moved to Chromix: update ShardBrowser on this computer to open it",
-                    3 => "this profile was moved to Chromix (format 3): update ShardBrowser on this computer to open it",
-                    _ => "this profile was moved to Chromix (newer format): update ShardBrowser on this computer to open it",
+                    0..=2 => "this profile was moved to Chromix: update MonetBrowser on this computer to open it",
+                    3 => "this profile was moved to Chromix (format 3): update MonetBrowser on this computer to open it",
+                    _ => "this profile was moved to Chromix (newer format): update MonetBrowser on this computer to open it",
                 };
                 ApiError::new(StatusCode::UPGRADE_REQUIRED, code::UPGRADE_REQUIRED, msg)
             }
@@ -5855,7 +5855,7 @@ mod tests {
         // The holder: nothing uploaded yet, and the proxy she could not read otherwise.
         let (code, headers, raw) = bytes_answer(&st, mac(ask("GET", uri, &vera)), vec![]).await;
         assert_eq!(code, StatusCode::OK);
-        assert_eq!(headers[CONTENT_TYPE], SESSION_TYPE);
+        assert_eq!(headers[CONTENT_TYPE], "application/vnd.monet.session");
         let (front, rest) = split_session(&raw);
         assert_eq!((front["session_rev"].as_u64(), front["size"].as_u64(), rest.len()), (Some(0), Some(0), 0));
         assert_eq!((front["proxy_id"].as_str(), front["proxy"]["kind"].as_str()), (Some("x1"), Some("socks5")));
@@ -7314,11 +7314,11 @@ mod tests {
         let (_, stranger) = member(&st, "Stranger", vec![]).await;
 
         let compat = |b: Builder, dev: &str| {
-            on(b, dev, "Chromix PC").header("X-ShardBrowser-Session-Formats", "1,2")
+            on(b, dev, "Chromix PC").header("X-MonetBrowser-Session-Formats", "1,2")
         };
         let legacy_no_hdr = |b: Builder, dev: &str| on(b, dev, "Legacy v2.1.6");
         let legacy_v1_only = |b: Builder, dev: &str| {
-            on(b, dev, "Legacy v1").header("X-ShardBrowser-Session-Formats", "1")
+            on(b, dev, "Legacy v1").header("X-MonetBrowser-Session-Formats", "1")
         };
 
         // Before cutover: legacy client can lease, download, upload format 1, and release.
@@ -7326,7 +7326,7 @@ mod tests {
         let (code, _, _) = bytes_answer(&st, legacy_no_hdr(ask("GET", "/profiles/p1/session", &vera), "leg"), vec![]).await;
         assert_eq!(code, StatusCode::OK);
         let put_v1 = legacy_no_hdr(ask("PUT", "/profiles/p1/session?base_session_rev=0", &vera), "leg")
-            .header("X-ShardBrowser-Session-Format", "1");
+            .header("X-MonetBrowser-Session-Format", "1");
         let (code, _, _) = bytes_answer(&st, put_v1, b"fmt1".to_vec()).await;
         assert_eq!(code, StatusCode::OK);
         assert_eq!(answer(&st, legacy_no_hdr(ask("DELETE", "/profiles/p1/lease", &vera), "leg"), None).await.0, StatusCode::NO_CONTENT);
@@ -7334,7 +7334,7 @@ mod tests {
         // Compatible Chromix client leases and uploads format 2: profile is now cut over.
         assert_eq!(answer(&st, compat(ask("POST", "/profiles/p1/lease", &vera), "chr"), None).await.0, StatusCode::OK);
         let put_v2 = compat(ask("PUT", "/profiles/p1/session?base_session_rev=1", &vera), "chr")
-            .header("X-ShardBrowser-Session-Format", "2");
+            .header("X-MonetBrowser-Session-Format", "2");
         let (code, _, raw) = bytes_answer(&st, put_v2, b"fmt2".to_vec()).await;
         assert_eq!(code, StatusCode::OK, "{}", String::from_utf8_lossy(&raw));
         let (_, row) = answer(&st, ask("GET", "/profiles/p1", &vera), None).await;
@@ -7346,7 +7346,7 @@ mod tests {
             let (code, body) = answer(&st, req_fn(ask("POST", "/profiles/p1/lease", &vera), "leg"), None).await;
             assert_eq!(code, StatusCode::UPGRADE_REQUIRED);
             assert_eq!(body["code"], code::UPGRADE_REQUIRED);
-            assert!(body["error"].as_str().unwrap().contains("moved to Chromix"));
+            assert!(body["error"].as_str().unwrap().contains("update MonetBrowser on this computer to open it"), "{body}");
         }
         // Unauthorized stranger still gets 404 (not 426, no existence leak).
         let (code, _) = answer(&st, legacy_no_hdr(ask("POST", "/profiles/p1/lease", &stranger), "s"), None).await;
@@ -7359,7 +7359,7 @@ mod tests {
         let (code, _, raw) = bytes_answer(
             &st,
             legacy_v1_only(ask("PUT", "/profiles/p1/session?base_session_rev=2", &vera), "leg")
-                .header("X-ShardBrowser-Session-Format", "1"),
+                .header("X-MonetBrowser-Session-Format", "1"),
             b"overwrite".to_vec(),
         )
         .await;
@@ -7395,7 +7395,7 @@ mod tests {
         let (code, _, _) = bytes_answer(
             &st,
             compat(ask("PUT", "/me/profiles/own-c/session?base_session_rev=0", &vera), "chr")
-                .header("X-ShardBrowser-Session-Format", "2"),
+                .header("X-MonetBrowser-Session-Format", "2"),
             b"own-fmt2".to_vec(),
         )
         .await;
@@ -7420,10 +7420,10 @@ mod tests {
             assert_eq!((code, body["code"].as_str()), (StatusCode::BAD_REQUEST, Some(code::BAD_REQUEST)));
         }
 
-        // Malformed / empty / unsupported X-ShardBrowser-Session-Formats on /lease and /session returns 400 (never falls back to [1] or sets min=20).
+        // Malformed / empty / unsupported X-MonetBrowser-Session-Formats on /lease and /session returns 400 (never falls back to [1] or sets min=20).
         for bad_hdr in ["", "   ", "2a", "1,", "0", "3", "20", "1,20"] {
             let req = on(ask("POST", "/profiles/p1/lease", &vera), "chr", "Chromix")
-                .header("X-ShardBrowser-Session-Formats", bad_hdr);
+                .header("X-MonetBrowser-Session-Formats", bad_hdr);
             let (code, body) = answer(&st, req, None).await;
             assert_eq!((code, body["code"].as_str()), (StatusCode::BAD_REQUEST, Some(code::BAD_REQUEST)), "lease {bad_hdr:?}");
         }
@@ -7432,7 +7432,7 @@ mod tests {
         assert_eq!(
             answer(
                 &st,
-                on(ask("POST", "/profiles/p1/lease", &vera), "chr", "Chromix").header("X-ShardBrowser-Session-Formats", "1,2"),
+                on(ask("POST", "/profiles/p1/lease", &vera), "chr", "Chromix").header("X-MonetBrowser-Session-Formats", "1,2"),
                 None,
             )
             .await
@@ -7443,7 +7443,7 @@ mod tests {
             let (code, _, raw) = bytes_answer(
                 &st,
                 on(ask("GET", "/profiles/p1/session", &vera), "chr", "Chromix")
-                    .header("X-ShardBrowser-Session-Formats", bad_hdr),
+                    .header("X-MonetBrowser-Session-Formats", bad_hdr),
                 vec![],
             )
             .await;
@@ -7452,7 +7452,7 @@ mod tests {
             let (code, _, raw) = bytes_answer(
                 &st,
                 on(ask("PUT", "/profiles/p1/session?base_session_rev=0", &vera), "chr", "Chromix")
-                    .header("X-ShardBrowser-Session-Formats", bad_hdr),
+                    .header("X-MonetBrowser-Session-Formats", bad_hdr),
                 b"bytes".to_vec(),
             )
             .await;
@@ -7462,8 +7462,8 @@ mod tests {
             let (code, _, raw) = bytes_answer(
                 &st,
                 on(ask("PUT", "/profiles/p1/session?base_session_rev=0", &vera), "chr", "Chromix")
-                    .header("X-ShardBrowser-Session-Formats", "1,2")
-                    .header("X-ShardBrowser-Session-Format", bad_fmt),
+                    .header("X-MonetBrowser-Session-Formats", "1,2")
+                    .header("X-MonetBrowser-Session-Format", bad_fmt),
                 b"bytes".to_vec(),
             )
             .await;
@@ -7474,7 +7474,7 @@ mod tests {
         let (_, row) = answer(&st, ask("GET", "/profiles/p1", &vera), None).await;
         assert!(row.get("min_session_format").is_none());
 
-        // Untagged upload (X-ShardBrowser-Session-Formats: 1,2 without X-ShardBrowser-Session-Format)
+        // Untagged upload (X-MonetBrowser-Session-Formats: 1,2 without X-MonetBrowser-Session-Format)
         // must be rejected with 426 once min_session_format = 2 is set, and duplicate format headers return 400.
         let mut p_cut = profile_json("Cutover", "Ads", b"settings");
         p_cut["min_session_format"] = json!(2);
@@ -7483,7 +7483,7 @@ mod tests {
             answer(
                 &st,
                 on(ask("POST", "/profiles/p3/lease", &vera), "chr", "Chromix")
-                    .header("X-ShardBrowser-Session-Formats", "1,2"),
+                    .header("X-MonetBrowser-Session-Formats", "1,2"),
                 None,
             )
             .await
@@ -7493,7 +7493,7 @@ mod tests {
         let (code, _, raw) = bytes_answer(
             &st,
             on(ask("PUT", "/profiles/p3/session?base_session_rev=0", &vera), "chr", "Chromix")
-                .header("X-ShardBrowser-Session-Formats", "1,2"),
+                .header("X-MonetBrowser-Session-Formats", "1,2"),
             b"untagged".to_vec(),
         )
         .await;
@@ -7502,9 +7502,9 @@ mod tests {
         let (code, _, raw) = bytes_answer(
             &st,
             on(ask("PUT", "/profiles/p3/session?base_session_rev=0", &vera), "chr", "Chromix")
-                .header("X-ShardBrowser-Session-Formats", "1,2")
-                .header("X-ShardBrowser-Session-Format", "2")
-                .header("X-ShardBrowser-Session-Format", "1"),
+                .header("X-MonetBrowser-Session-Formats", "1,2")
+                .header("X-MonetBrowser-Session-Format", "2")
+                .header("X-MonetBrowser-Session-Format", "1"),
             b"dup".to_vec(),
         )
         .await;

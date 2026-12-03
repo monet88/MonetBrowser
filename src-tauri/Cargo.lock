@@ -3727,6 +3727,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "monetbrowser-team-server"
+version = "1.0.0"
+dependencies = [
+ "aes-gcm",
+ "anyhow",
+ "axum",
+ "base64 0.22.1",
+ "ed25519-dalek",
+ "hyper",
+ "hyper-util",
+ "jsonwebtoken",
+ "rand 0.8.8",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "team-model",
+ "team-wire",
+ "tokio",
+ "tokio-rustls",
+ "tokio-test",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
 name = "mongocrypt"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5822,6 +5850,7 @@ dependencies = [
  "iana-time-zone",
  "jsonwebtoken",
  "libc",
+ "monetbrowser-team-server",
  "mongodb",
  "mysql",
  "pbkdf2 0.12.2",
@@ -5837,7 +5866,6 @@ dependencies = [
  "serde_json",
  "sha1 0.10.7",
  "sha2 0.10.9",
- "shardbrowser-team-server",
  "tar",
  "tauri",
  "tauri-build",
@@ -5863,34 +5891,6 @@ dependencies = [
  "wreq-util",
  "zeroize",
  "zip 2.6.1",
-]
-
-[[package]]
-name = "shardbrowser-team-server"
-version = "2.1.6"
-dependencies = [
- "aes-gcm",
- "anyhow",
- "axum",
- "base64 0.22.1",
- "ed25519-dalek",
- "hyper",
- "hyper-util",
- "jsonwebtoken",
- "rand 0.8.8",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "team-model",
- "team-wire",
- "tokio",
- "tokio-rustls",
- "tokio-test",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "uuid",
 ]
 
 [[package]]
@@ -6669,14 +6669,14 @@ dependencies = [
 
 [[package]]
 name = "team-model"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "team-wire"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "ring",

@@ -4470,7 +4470,7 @@ mod tests {
     #[test]
     fn the_database_is_readable_by_the_server_alone() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("shardx-store-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-store-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
@@ -4717,7 +4717,7 @@ mod tests {
 
     #[test]
     fn an_older_database_gains_the_card_columns_and_reads_an_empty_card() {
-        let dir = std::env::temp_dir().join(format!("shardx-store-old-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-store-old-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("team.sqlite");
@@ -4862,7 +4862,7 @@ mod tests {
 
     #[test]
     fn a_large_session_is_written_and_read_without_holding_the_store_for_it() {
-        let dir = std::env::temp_dir().join(format!("shardx-store-big-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-store-big-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let s = Store::open(&dir.join("team.sqlite"), Vault::for_tests()).unwrap();
@@ -4971,7 +4971,7 @@ mod tests {
 
     #[test]
     fn blobs_an_older_server_kept_whole_move_into_chunks() {
-        let dir = std::env::temp_dir().join(format!("shardx-store-whole-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-store-whole-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (path, key) = (dir.join("team.sqlite"), dir.join("server.key"));
@@ -5108,7 +5108,7 @@ mod tests {
 
     #[test]
     fn an_older_database_gains_last_seen_and_reads_its_members_as_never_seen() {
-        let dir = std::env::temp_dir().join(format!("shardx-store-seen-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-store-seen-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("team.sqlite");
@@ -5205,7 +5205,7 @@ mod tests {
 
     #[test]
     fn an_older_database_gains_the_date_columns_and_leaves_its_rows_undated() {
-        let dir = std::env::temp_dir().join(format!("shardx-store-made-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-store-made-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("team.sqlite");
