@@ -6,8 +6,6 @@ use std::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Settings {
-    /// Legacy executable path override (unused on Chromix/Chrome).
-    pub browser_path: Option<String>,
     /// Computer-local browser engine selection ("chromix" | "chrome").
     /// Stored in `local_root()/engine.json`; never written to `settings.json`.
     #[serde(default, deserialize_with = "deserialize_legacy_engine")]
@@ -115,7 +113,6 @@ static LOAD_ERROR: Mutex<Option<String>> = Mutex::new(None);
 /// The settings a fresh install starts with — the serde defaults, spelled out.
 fn defaults() -> Settings {
     Settings {
-        browser_path: None,
         browser_engine: None,
         chrome_path: None,
         theme: default_theme(),

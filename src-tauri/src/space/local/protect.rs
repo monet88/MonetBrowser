@@ -236,29 +236,15 @@ pub(in crate::space) fn unprotect(id: &str, password: &str) -> Result<()> {
     let legacy_sealed = legacy_data_path(id)?;
     if legacy_sealed.exists() {
         let legacy_udd = store::legacy_user_data_dir(id)?;
-        let is_empty = legacy_udd.is_dir()
-            && fs::read_dir(&legacy_udd)
-                .map(|mut rd| rd.next().is_none())
-                .unwrap_or(false);
-        if !legacy_udd.exists() || is_empty {
-            if is_empty {
-                fs::remove_dir(&legacy_udd)?;
-            }
-            let tmp = legacy_udd.with_file_name(format!("{id}.opening"));
-            let _ = fs::remove_dir_all(&tmp);
-            let res = (|| -> Result<()> {
-                seal::open_dir(&legacy_sealed, &tmp, id, &key)?;
-                fs::rename(&tmp, &legacy_udd)?;
-                Ok(())
-            })();
-            if res.is_err() {
-                let _ = fs::remove_dir_all(&tmp);
+        match unseal_into(id, &key, &legacy_sealed, &legacy_udd) {
+            Ok(true) => opened_udds.push(legacy_udd),
+            Ok(false) => {}
+            Err(e) => {
                 for u in opened_udds {
                     let _ = fs::remove_dir_all(u);
                 }
-                return res;
+                return Err(e);
             }
-            opened_udds.push(legacy_udd);
         }
         unsealed_paths.push(legacy_sealed);
     }
@@ -305,36 +291,47 @@ pub(in crate::space) fn save_full(full: &StoredProfile, key: &DataKey) -> Result
     profile::write_raw(&stub_of(&next, key, &lock)?)
 }
 
+/// Unseal `sealed` into `udd` via a temporary `.opening` directory if `udd` is absent or empty.
+/// Returns `Ok(true)` if `sealed` was unpacked into `udd`, or `Ok(false)` if `udd` already had data
+/// or `sealed` does not exist.
+fn unseal_into(
+    id: &str,
+    key: &DataKey,
+    sealed: &std::path::Path,
+    udd: &std::path::Path,
+) -> Result<bool> {
+    let is_empty = udd.is_dir()
+        && fs::read_dir(udd)
+            .map(|mut rd| rd.next().is_none())
+            .unwrap_or(false);
+    if (udd.exists() && !is_empty) || !sealed.exists() {
+        return Ok(false);
+    }
+    if is_empty {
+        fs::remove_dir(udd).with_context(|| format!("remove empty {}", udd.display()))?;
+    }
+    let tmp = udd.with_file_name(format!("{id}.opening"));
+    let _ = fs::remove_dir_all(&tmp);
+    let res = (|| -> Result<()> {
+        seal::open_dir(sealed, &tmp, id, key)?;
+        fs::rename(&tmp, udd).with_context(|| format!("place {}", udd.display()))?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = fs::remove_dir_all(&tmp);
+    }
+    res?;
+    Ok(true)
+}
+
 /// The browser data of `id` for `engine`, opened for a start. A non-empty folder already there is
 /// what a crash left while it ran, newer than the archive, and is used as it is; an empty
 /// placeholder directory does not suppress unpacking `sealed`.
 pub(crate) fn open_data_for(id: &str, key: &DataKey, engine: BrowserEngine) -> Result<PathBuf> {
     let udd = udd_of_for(id, engine)?;
-    let is_empty = udd.is_dir()
-        && fs::read_dir(&udd)
-            .map(|mut rd| rd.next().is_none())
-            .unwrap_or(false);
-    if !udd.exists() || is_empty {
-        let sealed = data_path_for(id, engine)?;
-        if sealed.exists() {
-            if is_empty {
-                fs::remove_dir(&udd)
-                    .with_context(|| format!("remove empty {}", udd.display()))?;
-            }
-            let tmp = store::user_data_root_for(engine)?.join(format!("{id}.opening"));
-            let _ = fs::remove_dir_all(&tmp);
-            let res = (|| -> Result<()> {
-                seal::open_dir(&sealed, &tmp, id, key)?;
-                fs::rename(&tmp, &udd).with_context(|| format!("place {}", udd.display()))?;
-                Ok(())
-            })();
-            if res.is_err() {
-                let _ = fs::remove_dir_all(&tmp);
-            }
-            res?;
-        } else if !udd.exists() {
-            fs::create_dir_all(&udd)?;
-        }
+    let sealed = data_path_for(id, engine)?;
+    if !unseal_into(id, key, &sealed, &udd)? && !udd.exists() {
+        fs::create_dir_all(&udd)?;
     }
     Ok(udd)
 }

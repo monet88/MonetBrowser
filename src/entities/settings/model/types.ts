@@ -17,7 +17,6 @@ export type EngineStatus = {
 };
 
 export type Settings = {
-  browser_path: string | null;
   browser_engine?: BrowserEngine | null;
   chrome_path?: string | null;
   theme: string;

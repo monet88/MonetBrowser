@@ -158,7 +158,6 @@ mod device {
         let kind = live_engine_kind();
         let mut st = crate::settings_get()?;
         st.browser_engine = Some(kind);
-        st.browser_path = None;
         crate::settings_save(st)?;
         let text = if fp.is_file() {
             std::fs::read_to_string(fp).map_err(|e| format!("{}: {e}", fp.display()))?
@@ -2656,11 +2655,10 @@ mod win_qual {
         Ok((cookie_pairs(&cookies, &host), ls_val))
     }
 
-    async fn set_engine(eng: Option<BrowserEngine>, chrome_path: Option<String>, browser_path: Option<String>) -> R<()> {
+    async fn set_engine(eng: Option<BrowserEngine>, chrome_path: Option<String>) -> R<()> {
         let mut st = crate::settings_get()?;
         st.browser_engine = eng;
         st.chrome_path = chrome_path;
-        st.browser_path = browser_path;
         crate::settings_save(st)
     }
 
@@ -2785,7 +2783,7 @@ mod win_qual {
         }, None).await.unwrap();
         crate::profile_bind_proxy(p1.clone(), Some(px_plain.id.clone()), None).await.unwrap();
 
-        set_engine(Some(BrowserEngine::Chromix), None, Some(r"C:\nonexistent\ignored-browser.exe".into())).await.unwrap();
+        set_engine(Some(BrowserEngine::Chromix), None).await.unwrap();
         let l1 = crate::launch::launch_profile(&p1, true, false).await;
         match l1 {
             Ok(out1) => {
@@ -2793,7 +2791,7 @@ mod win_qual {
                 let hits0 = http_proxy.log.lock().unwrap().len();
                 let set1 = cdp_set_cookie_and_ls(&ws1, &format!("http://live.test:{}", site.port), "eng", "chromix").await;
                 let hits: Vec<String> = http_proxy.log.lock().unwrap()[hits0..].iter().filter(|h| h.contains("live.test")).cloned().collect();
-                report.check(set1.is_ok() && !hits.is_empty(), format!("Chromix started with ignored browser_path and routed via proxy: {set1:?} hits={hits:?}"));
+                report.check(set1.is_ok() && !hits.is_empty(), format!("Chromix started and routed via proxy: {set1:?} hits={hits:?}"));
                 let _ = crate::process_kill(p1.clone()).await;
                 let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
                 let chromix_udd = crate::store::user_data_dir_for(&p1, BrowserEngine::Chromix).unwrap();
@@ -2805,11 +2803,11 @@ mod win_qual {
             }
         }
 
-        // Switch to Google Chrome (auto-detected, ignoring legacy browser_path).
+        // Switch to Google Chrome (auto-detected).
         let detected = crate::engine::detect_chrome();
         report.note(format!("detect_chrome() = {detected:?}"));
         if detected.is_some() {
-            set_engine(Some(BrowserEngine::Chrome), None, Some(r"C:\nonexistent\ignored-browser.exe".into())).await.unwrap();
+            set_engine(Some(BrowserEngine::Chrome), None).await.unwrap();
             let lc = crate::launch::launch_profile(&p1, true, false).await;
             match lc {
                 Ok(outc) => {
@@ -2842,7 +2840,7 @@ mod win_qual {
                     report.check(set_chrome.is_ok(), format!("Chrome set site cookie/storage cleanly: {set_chrome:?}"));
 
                     // Settings edit while running must leave Chrome running; second Start refused; Stop kills Chrome.
-                    set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+                    set_engine(Some(BrowserEngine::Chromix), None).await.unwrap();
                     report.check(
                         crate::process::Tracker::shared().is_running(&p1) && harness::pid_alive(outc.pid),
                         "changing Settings to Chromix while Chrome is running leaves Chrome session alive",
@@ -2859,7 +2857,7 @@ mod win_qual {
             }
 
             // Switch back to Chromix: resumes Chromix data without Chrome data.
-            set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+            set_engine(Some(BrowserEngine::Chromix), None).await.unwrap();
             if let Ok(out2) = crate::launch::launch_profile(&p1, true, false).await {
                 let ws2 = out2.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
                 let read2 = cdp_read_site(&ws2, &format!("http://live.test:{}", site.port)).await;
@@ -2884,14 +2882,14 @@ mod win_qual {
         // ---- W3: Chrome refusals + Chromix HTTP-auth relay + Chromix SOCKS5-auth ----
         report.begin("W3", "Chrome refusals (missing/invalid, auth proxy, webrtc=block, synced) & Chromix HTTP-auth + SOCKS5-auth proxies");
         // Chrome refusals:
-        set_engine(Some(BrowserEngine::Chrome), Some(r"C:\nonexistent\bad-chrome.exe".into()), None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chrome), Some(r"C:\nonexistent\bad-chrome.exe".into())).await.unwrap();
         let r_missing = crate::launch::launch_profile(&p1, true, false).await;
         report.check(
             r_missing.as_ref().is_err_and(|e| e.to_string().contains("does not exist")),
             format!("Chrome missing binary refused: {:?}", r_missing.err()),
         );
 
-        set_engine(Some(BrowserEngine::Chrome), Some(chromix_exe.display().to_string()), None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chrome), Some(chromix_exe.display().to_string())).await.unwrap();
         let r_chromix_as_chrome = crate::launch::launch_profile(&p1, true, false).await;
         report.check(
             r_chromix_as_chrome
@@ -2916,7 +2914,7 @@ mod win_qual {
             notes: String::new(),
         }, None).await.unwrap();
         crate::profile_bind_proxy(p1.clone(), Some(px_http_auth.id.clone()), None).await.unwrap();
-        set_engine(Some(BrowserEngine::Chrome), None, None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chrome), None).await.unwrap();
         let r_auth = crate::launch::launch_profile(&p1, true, false).await;
         report.check(
             r_auth.as_ref().is_err_and(|e| e.to_string().contains("proxies that require authentication")),
@@ -2936,7 +2934,7 @@ mod win_qual {
         );
 
         // Chromix webrtc=block refusal:
-        set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chromix), None).await.unwrap();
         let r_cx_webrtc = crate::launch::launch_profile(&p1, true, false).await;
         report.check(
             r_cx_webrtc.as_ref().is_err_and(|e| {
@@ -2953,7 +2951,7 @@ mod win_qual {
         crate::save_profile_core(None, p1_raw, false, crate::space::Door("profile_save"), &t).await.unwrap();
 
         // Chromix HTTP-auth proxy (via proxy_relay.rs):
-        set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chromix), None).await.unwrap();
         crate::profile_bind_proxy(p1.clone(), Some(px_http_auth.id.clone()), None).await.unwrap();
         match crate::launch::launch_profile(&p1, true, false).await {
             Ok(out_ha) => {
@@ -3182,7 +3180,7 @@ mod win_qual {
         }
 
         // Launch P3 on real Chromix 157: triggers verified-copy migration and opens migrated cookies in real browser!
-        set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chromix), None).await.unwrap();
         match crate::launch::launch_profile(&p3, true, false).await {
             Ok(out3) => {
                 let ws3 = out3.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
@@ -3242,7 +3240,7 @@ mod win_qual {
         );
 
         // Isolation verification on P3: clear engine override back to default (Chromix), confirm legacy and Chromix dirs remain separate.
-        set_engine(None, None, None).await.unwrap();
+        set_engine(None, None).await.unwrap();
         let p3_cx = crate::store::user_data_dir_for(&p3, BrowserEngine::Chromix).unwrap();
         let p3_sx_conn = rusqlite::Connection::open_with_flags(
             p3_sx.join("Default/Cookies"),

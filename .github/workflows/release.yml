@@ -39,7 +39,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to publish (e.g. v0.1.0). Required for manual runs.'
+        description: 'Tag to publish (e.g. v1.0.0). Required for manual runs.'
         required: true
 
 permissions:
@@ -144,9 +144,9 @@ jobs:
           # releases still build cleanly before a signing keypair is set up.
           if [ -n "$UPDATER_KEY" ]; then
             echo "UPDATER_KEY: set"
-            echo "updater=yes" >> "$GITHUB_OUTPUT"
+            echo 'build_args=--config '\''{"bundle":{"createUpdaterArtifacts":true}}'\''' >> "$GITHUB_OUTPUT"
           else
-            echo "updater=no" >> "$GITHUB_OUTPUT"
+            echo "build_args=" >> "$GITHUB_OUTPUT"
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set — skipping signed updater artifacts until a signing keypair is configured"
           fi
           missing=""
@@ -184,12 +184,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: bash
-        run: |
-          if [ "${{ steps.signing.outputs.updater }}" = "yes" ]; then
-            npx tauri build --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
-          else
-            npx tauri build --target ${{ matrix.target }}
-          fi
+        run: npx tauri build --target ${{ matrix.target }} ${{ steps.signing.outputs.build_args }}
 
       # One submission, for the file people actually download. The .app inside
       # the image carries the same signature, and stapling the image is what
@@ -277,12 +272,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          if [ "${{ steps.signing.outputs.updater }}" = "yes" ]; then
-            npx tauri build --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
-          else
-            npx tauri build --target ${{ matrix.target }}
-          fi
+        run: npx tauri build --target ${{ matrix.target }} ${{ steps.signing.outputs.build_args }}
 
       - name: Collect bundles
         shell: bash

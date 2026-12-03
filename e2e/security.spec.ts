@@ -25,7 +25,7 @@ test("SEC-05: navigating the app sends no analytics or external requests", async
   const outbound: string[] = [];
   await page.route("**/*", (route) => {
     const url = route.request().url();
-    if (/^https?:\/\//.test(url) && !/^https?:\/\/(127\.0\.0\.1|localhost|local\.adguard\.org)(:|\/|$)/.test(url)) outbound.push(url);
+    if (/^https?:\/\//.test(url) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url)) outbound.push(url);
     return route.continue();
   });
   await openApp(page);
