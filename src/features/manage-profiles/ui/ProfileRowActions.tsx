@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Button, cn, IconButton, IconSwap, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, cn, IconButton, IconSwap, Tooltip } from "@monet/ui-kit";
 import { MoreIcon, SpinnerIcon } from "../../../shared/icons";
 import { RUN_BUTTON_MIN, setRunButtonWidth, startRefusal, useProfile, useSaving, type ProfileMeta } from "../../../entities/profile";
 import { useT } from "../../../shared/i18n";

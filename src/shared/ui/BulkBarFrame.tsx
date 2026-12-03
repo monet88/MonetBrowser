@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { usePresence } from "@proxyshard/shardx-ui-kit";
+import { usePresence } from "@monet/ui-kit";
 
 /** The space the list keeps under its rows while a bar shows: the bar
  *  (35 px) + its 12 px gap to the column's bottom + the air above it. */

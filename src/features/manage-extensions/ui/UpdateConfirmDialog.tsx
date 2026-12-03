@@ -1,4 +1,4 @@
-import { DialogModal, useLatched } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, useLatched } from "@monet/ui-kit";
 import { extensionName, hoursSince, useExtensionUpdates, type ExtensionUpdate } from "../../../entities/extension";
 import { useT, type T } from "../../../shared/i18n";
 import { fmtBytes } from "../../../shared/lib/format";

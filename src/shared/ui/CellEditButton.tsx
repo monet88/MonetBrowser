@@ -1,4 +1,4 @@
-import { cn, IconButton } from "@proxyshard/shardx-ui-kit";
+import { cn, IconButton } from "@monet/ui-kit";
 import { rowActionIcons } from "./rowActionIcons";
 import { rowButtonHoverClass } from "./RowHoverActions";
 import { rowTint, type RowTone } from "./rowFill";

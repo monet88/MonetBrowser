@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 // Loading the definitions registers them: every surface finds its commands
 // from the first render. The app's keys come from them too.
 import { useAppKeys } from "../features/commands";
@@ -14,7 +14,6 @@ import { UnsavedGuard } from "../widgets/UnsavedGuard/UnsavedGuard";
 import { StarModal } from "../widgets/StarModal/StarModal";
 import { HelperWatcher } from "../widgets/HelperWatcher";
 import { WhatsNewGate } from "../widgets/WhatsNewGate";
-import { PsTrialModal } from "../features/proxyshard";
 import { ProfilesPage } from "../pages/profiles";
 import { ShellWindowControls } from "../widgets/WindowControls/WindowControls";
 import { AssignProxiesHost, FolderDialog } from "../features/manage-profiles";
@@ -42,7 +41,6 @@ import { useStoreChanged } from "../shared/hooks/useStoreChanged";
 import { useQuitGuard } from "../shared/hooks/useQuitGuard";
 import { useLauncherUpdatePrompt } from "../features/launcher-update";
 import { useLauncherWarning } from "../shared/hooks/useLauncherWarning";
-import { trackSection } from "../shared/lib/analytics";
 import { focusIsLost, focusPageStart, landOnPage } from "../shared/lib/focus";
 import { shellPadClass, titleBarOnMouseDown } from "../shared/lib/dragWindow";
 import { storeBus } from "../shared/lib/storeBus";
@@ -64,7 +62,6 @@ import "./wireStores";
 // itself holds back for its first moments, so a quick load shows the header
 // only.
 const loadProxies = () => import("../pages/proxies");
-const loadProxyShard = () => import("../pages/proxyshard");
 const loadFingerprints = () => import("../pages/fingerprints");
 const loadExtensions = () => import("../pages/extensions");
 const loadBookmarks = () => import("../pages/bookmarks");
@@ -74,7 +71,6 @@ const loadWhatsNew = () => import("../widgets/WhatsNewDialog");
 const loadAutomation = () => import("../pages/automation");
 const loadTeam = () => import("../pages/team");
 const ProxiesPage = lazy(() => loadProxies().then((m) => ({ default: m.ProxiesPage })));
-const ProxyShardPage = lazy(() => loadProxyShard().then((m) => ({ default: m.ProxyShardPage })));
 const FingerprintsPage = lazy(() => loadFingerprints().then((m) => ({ default: m.FingerprintsPage })));
 const ExtensionsPage = lazy(() => loadExtensions().then((m) => ({ default: m.ExtensionsPage })));
 const BookmarksPage = lazy(() => loadBookmarks().then((m) => ({ default: m.BookmarksPage })));
@@ -85,7 +81,6 @@ const AutomationPage = lazy(() => loadAutomation().then((m) => ({ default: m.Aut
 const TeamPage = lazy(() => loadTeam().then((m) => ({ default: m.TeamPage })));
 const WARM: Partial<Record<string, () => Promise<unknown>>> = {
   proxies: loadProxies,
-  proxyshard: loadProxyShard,
   fingerprints: loadFingerprints,
   extensions: loadExtensions,
   bookmarks: loadBookmarks,
@@ -97,14 +92,13 @@ const WARM: Partial<Record<string, () => Promise<unknown>>> = {
   space: loadTeam,
 };
 /** The order the idle preload fetches them in: the pages most sessions open first. */
-const PRELOAD = [loadProxies, loadFingerprints, loadExtensions, loadBookmarks, loadProxyShard, loadTrash, loadSettings, loadAutomation];
+const PRELOAD = [loadProxies, loadFingerprints, loadExtensions, loadBookmarks, loadTrash, loadSettings, loadAutomation];
 
 /** What each lazy page shows while its code loads: its own header (so its
  *  title and heading are there from the first frame) over its own loading
  *  look, cards or rows, at its own width. */
 const LOADING: Partial<Record<Section, { title: (t: ReturnType<typeof useT>) => string; look: "rows" | "cards" | "form"; width?: "form" }>> = {
   proxies: { title: (t) => t("proxies.title"), look: "rows" },
-  proxyshard: { title: () => "ShardX", look: "rows" },
   fingerprints: { title: (t) => t("fingerprints.title"), look: "cards" },
   extensions: { title: (t) => t("extensions.title"), look: "cards" },
   bookmarks: { title: (t) => t("bookmarks.heading"), look: "rows" },
@@ -215,9 +209,6 @@ function useWarmPages() {
 }
 
 export function App() {
-  const section = useNav((s) => s.section);
-
-  useEffect(() => { void trackSection(section); }, [section]);
   useLauncherWarning();
   // The profile list loads while the engine check runs, not after it (PERF-18):
   // it reads files only. The fingerprint library is read again after a first
@@ -339,7 +330,6 @@ function Shell() {
         <EngineUpdateBanner />
         {section === "profiles" && <ProfilesPage />}
         {section === "proxies" && <LazyPage section="proxies"><ProxiesPage /></LazyPage>}
-        {section === "proxyshard" && <LazyPage section="proxyshard"><ProxyShardPage /></LazyPage>}
         {section === "fingerprints" && <LazyPage section="fingerprints"><FingerprintsPage /></LazyPage>}
         {section === "extensions" && <LazyPage section="extensions"><ExtensionsPage /></LazyPage>}
         {section === "bookmarks" && <LazyPage section="bookmarks"><BookmarksPage /></LazyPage>}
@@ -364,7 +354,6 @@ function Shell() {
       <CommandPalette />
       <ShortcutSheet />
       <WelcomeDialog />
-      <PsTrialModal />
       <TourLayer />
       <TourEndCard />
       <ShellWindowControls />

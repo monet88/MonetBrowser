@@ -1,4 +1,4 @@
-import { Button, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, Tooltip } from "@monet/ui-kit";
 import { PropertyRow } from "../../../../shared/ui/peek";
 import { useT } from "../../../../shared/i18n";
 import { FileTooBig, MB, pickTextFile } from "../../../../shared/lib/pickFile";

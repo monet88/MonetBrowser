@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button, cn, IconSwap, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, cn, IconSwap, Tooltip } from "@monet/ui-kit";
 import { CheckCircleIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { stampMs } from "../../shared/lib/utils";

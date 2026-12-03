@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { DialogModal, Input, useLatched } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input, useLatched } from "@monet/ui-kit";
 import { KeyIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { explainError } from "../../shared/lib/errors";

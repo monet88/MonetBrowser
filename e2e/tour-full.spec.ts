@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { appModule, openApp, seed } from "./support/app";
 
-// Onboarding Task 3: the full tour. Its 18 steps walk every page and end on
+// Onboarding Task 3: the full tour. Its 17 steps walk every page and end on
 // "You're all set." These specs use the real registry (`fullTour`) on the
 // real pages; the engine itself is tour-engine.spec.ts.
 
@@ -24,16 +24,14 @@ const SEEDED: Record<string, Shows> = {
   sidebar: "target", search: "target", list: "target", newProfile: "target", start: "target",
   panel: "picture", listTools: "target", viewsFolders: "target", problems: "target",
   proxies: "target", fingerprints: "target", extensions: "target", bookmarks: "target",
-  automation: "target", editor: "picture", proxyshard: "either", settings: "target", help: "target",
+  automation: "target", editor: "picture", settings: "target", help: "target",
 };
 
 /** With no profiles (a real first install: the Get started checklist is the whole Profiles body):
  *  the list, Start, the panel, Filters and Display and Problems to fix are all drawn. */
 const EMPTY: Record<string, Shows> = { ...SEEDED, list: "picture", start: "picture", listTools: "picture", problems: "picture" };
 
-/** Steps whose text is true without their element, so a centred card with no picture is right:
- *  an account with no ProxyShard key has no Buy traffic button. */
-const TEXT_ONLY = ["proxyshard"];
+const TEXT_ONLY: string[] = [];
 
 /** Step 9, as `walk` would hand it to `expectShows`. */
 const PROBLEMS: Entry = { id: "problems", section: "profiles", target: "problems", picture: "problemCard" };
@@ -95,12 +93,12 @@ async function expectHoleAround(page: Page, key: string) {
 /** Visits every step in order: waits for its card, calls `check`, then Next (Finish on the last). */
 async function walk(page: Page, check: (entry: Entry, i: number) => Promise<void>) {
   const entries = await page.evaluate(() => (window as unknown as { __tour: TourApi }).__tour.fullTour.map(({ id, section, target, picture }) => ({ id, section, target, picture })));
-  expect(entries).toHaveLength(18);
+  expect(entries).toHaveLength(17);
   for (const [i, entry] of entries.entries()) {
     await expect(card(page)).toHaveAttribute("data-step", entry.id);
     await expect(card(page)).not.toHaveAttribute("data-entering");
-    // "3 of 18", "3 / 18" in Chinese, "3 из 18" in Russian.
-    await expect(card(page)).toContainText(new RegExp(`(?<!\\d)${i + 1} (?:of|/|из) 18(?!\\d)`));
+    // "3 of 17", "3 / 17" in Chinese, "3 из 17" in Russian.
+    await expect(card(page)).toContainText(new RegExp(`(?<!\\d)${i + 1} (?:of|/|из) 17(?!\\d)`));
     await expect(page.locator(`main[data-section='${entry.section}']`)).toBeVisible();
     await check(entry, i);
     // Next, or Finish on the last: the card's last button, in any language.
@@ -111,7 +109,7 @@ async function walk(page: Page, check: (entry: Entry, i: number) => Promise<void
 /** The page names the cards show, which are the sidebar's labels. */
 const PAGE_NAME: Record<string, string> = {
   profiles: "All profiles", proxies: "Proxies", fingerprints: "Fingerprints", extensions: "Extensions",
-  bookmarks: "Bookmarks", automation: "Automation", proxyshard: "ShardX", settings: "Settings", trash: "Trash",
+  bookmarks: "Bookmarks", automation: "Automation", settings: "Settings", trash: "Trash",
 };
 
 /** A quiet line above the step's title: the page's icon (14 px) and name. */
@@ -150,7 +148,7 @@ async function expectShows(page: Page, entry: Entry, shows: Record<string, Shows
   }
 }
 
-test("the full tour walks all 18 steps to the end card on the 8 seeded profiles", async ({ page }) => {
+test("the full tour walks all 17 steps to the end card on the 8 seeded profiles", async ({ page }) => {
   test.setTimeout(120_000);
   await neverToured(page);
   await openApp(page);
@@ -160,7 +158,7 @@ test("the full tour walks all 18 steps to the end card on the 8 seeded profiles"
   await walk(page, (entry) => expectShows(page, entry, SEEDED));
   // Every change of page opened on its item in the sidebar before the step's action.
   const beats = await page.evaluate(() => (window as unknown as { __beats: Record<string, string[]> }).__beats);
-  for (const section of ["proxies", "fingerprints", "extensions", "bookmarks", "automation", "proxyshard", "settings", "trash"]) {
+  for (const section of ["proxies", "fingerprints", "extensions", "bookmarks", "automation", "settings", "trash"]) {
     const nav = (await page.locator(`aside [data-nav='${section}']`).boundingBox())!;
     expect(beats[section]?.some((cut) => {
       const [x, y, w, h] = cut.split(" ").map(Number);
@@ -168,7 +166,7 @@ test("the full tour walks all 18 steps to the end card on the 8 seeded profiles"
     }), `the page change to ${section} opened on its sidebar item`).toBe(true);
   }
   // The tour starts on Profiles, which it is on already, so that page has no beat.
-  expect(Object.keys(beats).sort()).toEqual(["automation", "bookmarks", "extensions", "fingerprints", "proxies", "proxyshard", "settings", "trash"]);
+  expect(Object.keys(beats).sort()).toEqual(["automation", "bookmarks", "extensions", "fingerprints", "proxies", "settings", "trash"]);
   // The end card, and the record: a finished tour is "done" and every page it showed is seen.
   const end = page.getByRole("dialog", { name: "You’re all set." });
   await expect(end).toBeVisible();
@@ -178,7 +176,7 @@ test("the full tour walks all 18 steps to the end card on the 8 seeded profiles"
   await expect(end.getByRole("button", { name: "Done" })).toHaveAttribute("data-primary", "");
   await expect(end.getByRole("button", { name: "New profile" })).not.toHaveAttribute("data-primary");
   await expect.poll(async () => (await onboarding(page)).tour).toBe("done");
-  expect((await onboarding(page)).pagesSeen).toEqual(["profiles", "proxies", "fingerprints", "extensions", "bookmarks", "automation", "proxyshard", "settings", "trash"]);
+  expect((await onboarding(page)).pagesSeen).toEqual(["profiles", "proxies", "fingerprints", "extensions", "bookmarks", "automation", "settings", "trash"]);
   // Done goes to Profiles, where the list (or the Get started checklist) is, not the last page toured.
   await end.getByRole("button", { name: "Done" }).click();
   await expect(end).toHaveCount(0);
@@ -208,7 +206,7 @@ test("step 9 points at Problems to fix while there is something to fix, and show
   await expect(scrim(page)).toHaveAttribute("data-cutout", "none");
 });
 
-test("the full tour walks all 18 steps with no profiles: each shows its element or its picture", async ({ page }) => {
+test("the full tour walks all 17 steps with no profiles: each shows its element or its picture", async ({ page }) => {
   test.setTimeout(120_000);
   // A real first install: no profiles, proxies, bookmarks or extensions; the Get started checklist
   // is the Profiles body, so the list, Filters and Display and Problems to fix are not there.
@@ -230,7 +228,7 @@ test("Create your first profile opens the create form", async ({ page }) => {
   // No profiles: a first install in the data too.
   await emptyInstall(page);
   await openApp(page);
-  await startTour(page, 17);
+  await startTour(page, 16);
   // The card has landed: a press before then is ignored, as the engine holds Next while it looks.
   await expect(card(page)).toHaveAttribute("data-step", "help");
   await expect(card(page)).not.toHaveAttribute("data-entering");
@@ -251,7 +249,7 @@ test("Skip tour marks the tour skipped and the page it showed as seen", async ({
   await neverToured(page);
   await openApp(page);
   await startTour(page);
-  await expect(card(page)).toContainText("1 of 18");
+  await expect(card(page)).toContainText("1 of 17");
   await card(page).getByRole("button", { name: "Skip tour" }).click();
   await expect(page.locator("[data-tour-layer]")).toHaveCount(0);
   await expect.poll(async () => (await onboarding(page)).tour).toBe("skipped");
@@ -266,8 +264,8 @@ test("a page with unsaved changes asks; Cancel ends the tour there", async ({ pa
   const bar = page.locator("[data-save-bar]");
   await page.getByRole("switch", { name: /tray/i }).click();
   await expect(bar).toBeVisible();
-  // From step 16 (ProxyShard): the tour has to leave Settings, so the guard asks first.
-  await startTour(page, 15);
+  // From step 15 (editor): the tour has to leave Settings, so the guard asks first.
+  await startTour(page, 14);
   const guard = page.getByRole("alertdialog", { name: "Save changes to Settings?" });
   await expect(guard).toBeVisible();
   await guard.getByRole("button", { name: "Cancel" }).click();
@@ -281,7 +279,7 @@ test("a page with unsaved changes asks; Cancel ends the tour there", async ({ pa
   expect((await endedOf(page))?.visited).toEqual([]);
 
   // Settings is still unsaved, so its step points at the Save bar ...
-  await startTour(page, 16, 17);
+  await startTour(page, 15, 16);
   await expect(card(page)).toHaveAttribute("data-step", "settings");
   await expectHoleAround(page, "settings-save");
   expect(await page.locator("[data-tour='settings-save']").evaluate((el) => el.hasAttribute("data-save-bar"))).toBe(true);
@@ -290,7 +288,7 @@ test("a page with unsaved changes asks; Cancel ends the tour there", async ({ pa
   // ... and with nothing unsaved, at the page title, in the same words.
   await bar.getByRole("button", { name: "Don’t save" }).click();
   await expect(bar).toHaveCount(0);
-  await startTour(page, 16, 17);
+  await startTour(page, 15, 16);
   await expect(card(page)).toHaveAttribute("data-step", "settings");
   await expectHoleAround(page, "settings-save");
   expect(await page.locator("[data-tour='settings-save']").evaluate((el) => el.hasAttribute("data-page-title"))).toBe(true);
@@ -300,7 +298,7 @@ test("a page with unsaved changes asks; Cancel ends the tour there", async ({ pa
 test("the last step frames the Trash title, not the (i)", async ({ page }) => {
   await neverToured(page);
   await openApp(page);
-  await startTour(page, 17);
+  await startTour(page, 16);
   await expect(card(page)).toHaveAttribute("data-step", "help");
   await expect(card(page)).not.toHaveAttribute("data-entering");
   await expect.poll(async () => {
@@ -320,7 +318,7 @@ test("no step of the tour or of a page tip points at the (i), and the (i) carrie
     return [...t.fullTour, ...Object.values(t.pageTips).flat()].map((e) => e.target);
   });
   expect(targets).not.toContain("help");
-  for (const section of ["profiles", "proxies", "fingerprints", "extensions", "bookmarks", "automation", "proxyshard", "trash", "settings"]) {
+  for (const section of ["profiles", "proxies", "fingerprints", "extensions", "bookmarks", "automation", "trash", "settings"]) {
     await page.locator(`aside [data-nav='${section}']`).click();
     await expect(page.locator(`main[data-section='${section}']`)).toBeVisible();
     const info = page.locator("main header").getByRole("button", { name: "About this page" });

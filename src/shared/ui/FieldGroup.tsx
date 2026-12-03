@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Label } from "@proxyshard/shardx-ui-kit";
+import { Label } from "@monet/ui-kit";
 
 /// A caption over a control that is not a text field (a segment picker). A
 /// <label> there passes a click on the caption to the first segment and

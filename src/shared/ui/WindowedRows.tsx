@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent, type HTMLAttributes, type ReactNode } from "react";
-import { layoutRect, useVirtualList } from "@proxyshard/shardx-ui-kit";
+import { layoutRect, useVirtualList } from "@monet/ui-kit";
 
 /** The nearest ancestor that scrolls vertically. */
 function scrollingParent(el: HTMLElement): HTMLElement {

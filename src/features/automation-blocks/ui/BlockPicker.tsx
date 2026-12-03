@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Button, cn, Input, Modal, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, cn, Input, Modal, Tooltip } from "@monet/ui-kit";
 import {
   automationModules,
   blockIcon,

@@ -1,5 +1,5 @@
 /* ============================================================================
- * Shardx UI Kit — LIBRARY stylesheet (this is what ships as dist/styles.css).
+ * Monet UI Kit — LIBRARY stylesheet (this is what ships as dist/styles.css).
  *
  * Deliberately excludes Tailwind's Preflight and any global `html`/`body`
  * styles, so importing it into a host app does NOT reset/override the host's

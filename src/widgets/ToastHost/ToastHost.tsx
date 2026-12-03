@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, Portal, Toast, cn, lastInput, layoutRect, layoutViewport, pageZoom, usePresence, type ToastStatus,
-} from "@proxyshard/shardx-ui-kit";
+} from "@monet/ui-kit";
 import { toast, frontOf, useToastReach, useToastStore } from "../../shared/model/toast";
 import { announce } from "../../shared/model/announce";
 import { clip } from "../../shared/lib/clipboard";

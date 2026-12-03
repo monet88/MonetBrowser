@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { Tooltip, cn } from "@proxyshard/shardx-ui-kit";
+import { Tooltip, cn } from "@monet/ui-kit";
 import { CloseIcon } from "../icons";
 
 /// One color choice (UI-33): the same size, edge and checked ring wherever a

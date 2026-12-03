@@ -1,4 +1,4 @@
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import type { ProxyEntry } from "../../entities/proxy";
 
 type Kind = ProxyEntry["kind"];

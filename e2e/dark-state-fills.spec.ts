@@ -149,7 +149,7 @@ for (const [kind, text] of [["info", "Mock info toast"], ["ok", "Mock success to
 }
 
 // Fix round 1 (I3): this used to be one test looping both themes on one
-// page. `openApp` only writes `shardx-ui-kit-theme` when the key is absent
+// page. `openApp` only writes `monet.ui-kit-theme` when the key is absent
 // (`e2e/support/app.ts`), so the second `openApp(page, { theme: "dark" })`
 // on the SAME page kept the "light" the ThemeProvider had already stored on
 // the first pass — the "dark" half silently re-checked light. One test per

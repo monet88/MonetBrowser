@@ -1,4 +1,4 @@
-import { Alert, Chip, Switch } from "@proxyshard/shardx-ui-kit";
+import { Alert, Chip, Switch } from "@monet/ui-kit";
 import { HELPER_KINDS, useEngineStatus } from "../../../entities/settings";
 import { useT } from "../../../shared/i18n";
 import { SettingRow, SettingsGroup, type SettingsProps } from "../SettingRow";

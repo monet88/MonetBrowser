@@ -79,28 +79,6 @@ test("the importer's preview is a tile, and its row lines are inset 12 px and sk
   expect((await after(rows.nth(2))).opacity).toBe("0");
 });
 
-test("the ProxyShard import list is a tile: no ring, no header band, one soft divider under the header", async ({ page }) => {
-  await openApp(page, { section: "proxyshard" });
-  const grid = page.locator("[data-ps-card='orders']").getByRole("treegrid", { name: "Orders" });
-  const order = grid.getByRole("row").filter({ hasText: "Datacenter USA" });
-  await order.hover();
-  await order.getByRole("button", { name: "Add to proxies" }).click();
-  const dialog = page.getByRole("dialog");
-  const selectAll = dialog.getByRole("checkbox", { name: "Select all" });
-  await expect(selectAll).toBeVisible();
-  const list = selectAll.locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' tile ')][1]");
-  await expect(list).toHaveClass(new RegExp(`\\b${TILE}\\b`));
-  await expectNoEdge(list, "import list");
-  const header = list.locator("> div").first();
-  await expectNoEdge(header, "select-all row");
-  expect(await fillOf(header), "no band").toBe("rgba(0, 0, 0, 0)");
-  expect((await after(header)).content, "the header draws no line of its own").toBe("none");
-  const first = list.locator("> div").nth(1);
-  await page.mouse.move(1, 1);
-  expect(await after(first), "the one divider under the header").toMatchObject({ left: "12px", right: "12px", height: "1px", top: "0px", opacity: "1" });
-  await expectNoEdge(first, "row");
-});
-
 test("a chosen Folder icon keeps its fill and has no ring", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "New folder" }).click();

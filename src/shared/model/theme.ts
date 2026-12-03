@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useTheme, type Theme } from "@proxyshard/shardx-ui-kit";
+import { useTheme, type Theme } from "@monet/ui-kit";
 
 // The kit keeps the theme in a React context. Commands run outside React, so
 // the shell hands the current theme and its setters over here once.

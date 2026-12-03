@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Portal, clientScale, pageZoom, pointToLayout, rectToLayout } from "@proxyshard/shardx-ui-kit";
+import { Portal, clientScale, pageZoom, pointToLayout, rectToLayout } from "@monet/ui-kit";
 import { placeBefore, sameSet, type ColumnSet, type ColumnsApi } from "../../lib/tableColumns";
 
 type Drag<Id extends string> = { id: Id; title: string; x: number; y: number; line: number | null };

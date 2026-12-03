@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Button, CopyButton, ProgressBar, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, CopyButton, ProgressBar, cn } from "@monet/ui-kit";
 import { clip } from "../../shared/lib/clipboard";
 import { useT } from "../../shared/i18n";
 import { shellPadClass, titleBarOnMouseDown } from "../../shared/lib/dragWindow";

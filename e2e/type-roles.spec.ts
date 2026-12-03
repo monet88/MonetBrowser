@@ -33,12 +33,6 @@ test("Settings names the open section and keeps help at a reading width (TYPE-05
   const help = page.locator("main [data-setting-help]").first();
   expect(await typeOf(help)).toMatchObject({ size: "12px", leading: "18px" });
   expect(await help.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(19);
-  // Help of several lines (the usage statistics disclosure, below its row) keeps its reading width.
-  // It opens behind Learn more (MP4 review, M10).
-  await tab(page, "Other").click();
-  await page.locator("main [data-setting='analytics']").getByRole("button", { name: "Learn more" }).click();
-  const disclosure = page.locator("main [data-setting='analytics'] [data-setting-below] p");
-  expect(await disclosure.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(12 * 36 + 1);
 });
 
 test("a profile's name in the list is the size of the sidebar item (TYPE-02)", async ({ page }) => {

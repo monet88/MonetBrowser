@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Button, DialogModal, Radio } from "@proxyshard/shardx-ui-kit";
+import { Button, DialogModal, Radio } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";
 import { syncError, useSync } from "../../../entities/sync";

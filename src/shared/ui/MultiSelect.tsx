@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Button, Combobox, Popover, type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { Button, Combobox, Popover, type ComboboxOption } from "@monet/ui-kit";
 import { ChevronDownIcon } from "../icons";
 import { useT } from "../i18n";
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { create } from "zustand";
-import { useTheme } from "@proxyshard/shardx-ui-kit";
+import { useTheme } from "@monet/ui-kit";
 import { settingsGet, settingsSave, type Settings } from "../../entities/settings";
 import { clean as cleanTagName, tagNameTaken, useTags, type Tag } from "../../entities/tag";
 import { builtinNames, useViews, viewNameTaken, type ProfileView } from "../../entities/profile";
@@ -9,7 +9,6 @@ import { riskyLaunchArgs } from "../../shared/lib/launchArgs";
 import { confirmModal } from "../../shared/lib/confirm";
 import { toast } from "../../shared/model/toast";
 import { t, useLang } from "../../shared/i18n";
-import { analyticsEnabled } from "../../shared/lib/analytics";
 import { useDirectStart } from "../../shared/model/directStart";
 import { useInterfaceSize } from "../../shared/model/interfaceSize";
 import { useKeyPrefs } from "../../shared/model/keyPrefs";
@@ -432,7 +431,6 @@ export function useSettingsDraft() {
     size,
     reduceMotion,
     singleKeys: prefs.singleKeys ?? singleKeys,
-    analytics: prefs.analytics ?? analyticsEnabled(),
     askDirect: prefs.askDirect ?? askDirect,
   };
   const dirty = ready && isDirty({ edits, tagOps, viewOps, prefs }, tags, views);

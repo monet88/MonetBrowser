@@ -232,10 +232,6 @@ pub fn is_os_litter(name: &std::ffi::OsStr) -> bool {
         )
 }
 
-pub fn psapi_path() -> Result<PathBuf> {
-    Ok(config_root()?.join("psapi.json"))
-}
-
 /// A data root of a test's own, its config dir under it on this thread. Tests
 /// that move the root take turns through this; all is undone on drop.
 #[cfg(test)]

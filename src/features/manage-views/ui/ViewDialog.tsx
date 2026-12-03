@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Input, Switch, useLatched } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input, Switch, useLatched } from "@monet/ui-kit";
 import { FilterIcon } from "../../../shared/icons";
 import { loadAllLangs, useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";

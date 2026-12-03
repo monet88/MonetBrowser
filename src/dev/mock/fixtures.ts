@@ -17,7 +17,6 @@ import type { Bookmark } from "../../entities/bookmark/model/types";
 import type { TrashEntry } from "../../entities/trash/model/types";
 import type { Settings, ApiInfo } from "../../entities/settings/model/types";
 import type { ModuleInfo, Project } from "../../entities/automation/model/types";
-import type { PsOrder, PsProduct, PsActiveProxy } from "../../entities/proxyshard/model/types";
 
 /** Bump when the seed changes shape so stale localStorage state is dropped. */
 export const SEED_VERSION = 7;
@@ -108,8 +107,6 @@ export type MockState = {
   /** As settings.json holds it: the API signing key too (backend B3). */
   settings: Settings & { api_secret: string };
   api: ApiInfo;
-  psKey: string;
-  psOrders: PsOrder[];
   /** As tags.rs keeps them; absent until the first write or import. */
   tags?: MockTags;
   /** As folders.rs keeps them; absent until the first write or import. */
@@ -128,8 +125,6 @@ export type MockState = {
   spaceData?: Record<string, SpaceData>;
   /** Personal sync and what its servers keep (syncServer.ts). */
   sync?: MockSync;
-  /** The wallet in cents once a purchase has charged it; absent: PS_ME's. */
-  psBalance?: number;
   automation: Project[];
   modules: ModuleInfo[];
   /** profile id -> pid + wall-clock start; `cdp` when started with automation (a run, the studio). */
@@ -400,119 +395,6 @@ const TRASH: TrashEntry[] = [
   { id: "t-2", name: "Test profile 3", folder: "", deleted_at: unix(6), expires_at: unix(-1), size_bytes: 12_100_000 },
 ];
 
-// ---- ProxyShard -------------------------------------------------------------
-
-/** wallet_balance is in cents, as user-api returns it (fmtMoney divides). */
-export const PS_ME = { email: "you@example.com", active_orders: 3, wallet_balance: 12840 };
-
-const PS_ORDERS: PsOrder[] = [
-  { order_id: 41822, product_name: "Residential Premium", cycle_name: "monthly", expires_at: iso(-19), auto_renewal: true, tag: "main" },
-  { order_id: 41390, product_name: "Datacenter USA", cycle_name: "monthly", expires_at: iso(-8), auto_renewal: false, tag: "dc-ny" },
-  { order_id: 40977, product_name: "ISP Germany", cycle_name: "monthly", expires_at: iso(-2), auto_renewal: true, tag: null },
-  { order_id: 39105, product_name: "Datacenter Netherlands", cycle_name: "monthly", expires_at: iso(14), auto_renewal: false, tag: "old" },
-];
-
-export const PS_PRODUCTS: PsProduct[] = [
-  { name: "Residential Premium", description: "Real ISP residential IPs, sticky or rotating", location: null, cycles: ["monthly"] },
-  { name: "Residential Standart", description: "Shared residential pool, pay per GB", location: null, cycles: ["monthly"] },
-  { name: "Residential Unlimited", description: "Unmetered residential bandwidth", location: null, cycles: ["monthly"] },
-  { name: "Datacenter USA", location: "US", cycles: ["monthly", "quarterly"] },
-  { name: "Datacenter Germany", location: "DE", cycles: ["monthly", "quarterly"] },
-  { name: "Datacenter Netherlands", location: "NL", cycles: ["monthly", "quarterly"] },
-  { name: "Datacenter Japan", location: "JP", cycles: ["monthly"] },
-  { name: "ISP Germany", location: "DE", cycles: ["monthly"] },
-  { name: "ISP USA", location: "US", cycles: ["monthly"] },
-  { name: "Mobile UK", location: "GB", cycles: ["monthly"] },
-];
-
-export const PS_AVAILABLE = [
-  { country: "US", product: "datacenter", amount: 412 },
-  { country: "DE", product: "datacenter", amount: 96 },
-  { country: "NL", product: "datacenter", amount: 220 },
-  { country: "JP", product: "datacenter", amount: 18 },
-  { country: "DE", product: "isp", amount: 31 },
-  { country: "US", product: "isp", amount: 74 },
-];
-
-export const PS_ACTIVE: Record<number, PsActiveProxy[]> = {
-  41390: [
-    { ip: "203.0.113.18", username: "shard", password: "mock-pass-2", http_port: 8080, socks_port: 1080, until: iso(-8), status: "active", signature: "win11" },
-    { ip: "203.0.113.19", username: "shard", password: "mock-pass-2", http_port: 8080, socks_port: 1080, until: iso(-8), status: "active", signature: null },
-    { ip: "203.0.113.20", username: "shard", password: "mock-pass-2", http_port: 8080, socks_port: 1080, until: iso(-8), status: "active", signature: "macos" },
-  ],
-  40977: [
-    { ip: "198.51.100.7", username: "shard", password: "mock-pass-3", http_port: 8080, socks_port: 1080, until: iso(-2), status: "active", signature: "win10" },
-  ],
-  39105: [
-    { ip: "192.0.2.66", username: "shard", password: "", http_port: 8080, socks_port: 1080, until: iso(14), status: "expired", signature: null },
-  ],
-};
-
-const GB = 1024 ** 3;
-/** In bytes, as fmtBytes reads them, until the backend confirms the unit (backend B17). */
-export const PS_TRAFFIC: Record<string, { data: number; data_remain: number; data_spent: number; proxy_password: string }> = {
-  premium: { data: 50 * GB, data_remain: 31.6 * GB, data_spent: 18.4 * GB, proxy_password: "mock-pass-1" },
-  standart: { data: 20 * GB, data_remain: 13.2 * GB, data_spent: 6.8 * GB, proxy_password: "mock-pass-6" },
-  unlimited: { data: 0, data_remain: 0, data_spent: 0, proxy_password: "" },
-};
-
-/** Usage history for `ps_usage` (backend B40), made up but steady: the same
- *  numbers for the same clock, so screenshots hold. The premium plan and the
- *  Datacenter USA order have history; ISP Germany has none, so its card
- *  shows the No data ghost, as an order the backend has no numbers for. */
-const USAGE_RANGES: Record<string, { step: number; n: number }> = {
-  "24h": { step: 3_600_000, n: 24 },
-  "7d": { step: 6 * 3_600_000, n: 28 },
-  "30d": { step: 86_400_000, n: 30 },
-};
-/** A steady wobble around 1 for bucket i: two waves and a little noise. */
-const wobble = (i: number, seed: number) => {
-  const noise = Math.abs(Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453) % 1;
-  return Math.max(0.15, 1 + 0.35 * Math.sin(i * 0.9 + seed) + 0.25 * Math.sin(i * 0.37 + seed * 2) + 0.5 * (noise - 0.5));
-};
-export function psUsage(range: string) {
-  const { step, n } = USAGE_RANGES[range] ?? USAGE_RANGES["7d"];
-  const from = Math.floor(Date.now() / step) * step - (n - 1) * step;
-  const perDay = step / 86_400_000;
-  const series = (dailyBase: number, seed: number, prevShare: number, round = false) => {
-    const points = Array.from({ length: n }, (_, i) => {
-      const v = dailyBase * perDay * wobble(i, seed);
-      return round ? Math.round(v) : v;
-    });
-    const total = points.reduce((a, b) => a + b, 0);
-    return { points, previous: round ? Math.round(total * prevShare) : total * prevShare };
-  };
-  const requests = series(7000, 3, 1.03, true);
-  const failed = series(26, 7, 1.18, true);
-  return {
-    from,
-    step,
-    traffic: { premium: series(1.67 * GB, 1, 0.85) },
-    requests,
-    failed,
-  };
-}
-
-export const PS_COUNTRIES = [
-  { code: "US", name: "United States" }, { code: "GB", name: "United Kingdom" }, { code: "DE", name: "Germany" },
-  { code: "FR", name: "France" }, { code: "NL", name: "Netherlands" }, { code: "JP", name: "Japan" },
-  { code: "BR", name: "Brazil" }, { code: "IN", name: "India" }, { code: "CA", name: "Canada" }, { code: "AU", name: "Australia" },
-];
-export const PS_REGIONS: Record<string, { code: string; name: string }[]> = {
-  US: [{ code: "ny", name: "New York" }, { code: "ca", name: "California" }, { code: "tx", name: "Texas" }, { code: "fl", name: "Florida" }],
-  GB: [{ code: "eng", name: "England" }, { code: "sct", name: "Scotland" }],
-  DE: [{ code: "he", name: "Hesse" }, { code: "by", name: "Bavaria" }, { code: "be", name: "Berlin" }],
-};
-export const PS_CITIES: Record<string, { code: string; name: string }[]> = {
-  ny: [{ code: "newyork", name: "New York" }, { code: "buffalo", name: "Buffalo" }],
-  ca: [{ code: "losangeles", name: "Los Angeles" }, { code: "sanfrancisco", name: "San Francisco" }],
-  he: [{ code: "frankfurt", name: "Frankfurt am Main" }],
-  eng: [{ code: "london", name: "London" }, { code: "manchester", name: "Manchester" }],
-};
-export const PS_ISPS = [
-  { code: "verizon", name: "Verizon Fios" }, { code: "comcast", name: "Comcast Cable" }, { code: "att", name: "AT&T Internet" },
-];
-
 // ---- Automation -------------------------------------------------------------
 
 const AUTOMATION: Project[] = [
@@ -717,8 +599,6 @@ export function seed(): MockState {
       api_secret: "mock-signing-key-0000000000000000",
     },
     api: { enabled: true, port: 40325, base_url: "http://127.0.0.1:40325", token: "shx_mock_00000000000000000000000000" },
-    psKey: "psk_test_mock_000000000000000000000000",
-    psOrders: PS_ORDERS.map((o) => ({ ...o })),
     automation: AUTOMATION,
     modules: MODULES,
     running,

@@ -1,4 +1,4 @@
-import { SegmentControl, cn } from "@proxyshard/shardx-ui-kit";
+import { SegmentControl, cn } from "@monet/ui-kit";
 import { useT } from "../i18n";
 import { AlertIcon } from "../icons";
 import type { NoiseMode } from "../../entities/profile";

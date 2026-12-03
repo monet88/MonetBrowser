@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Button, Input, ProgressBar, SegmentControl, Switch } from "@proxyshard/shardx-ui-kit";
+import { Button, Input, ProgressBar, SegmentControl, Switch } from "@monet/ui-kit";
 import { proxyList, type ProxyEntry } from "../../../entities/proxy";
 import {
   chromeDetect, chromeValidate, refreshEngineStatus, runtimeInstallEngine, useEngineStatus,

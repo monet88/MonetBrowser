@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Combobox, IconButton, Tooltip, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, Combobox, IconButton, Tooltip, cn } from "@monet/ui-kit";
 import { ChevronDownIcon, CloseIcon } from "../../../shared/icons";
 import { canUpdate, extensionName, iconSrc, useExtensionUpdates, useExtensions, type ExtensionEntry } from "../../../entities/extension";
 import { useNav } from "../../../shared/model/navigation";

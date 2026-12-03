@@ -1,5 +1,5 @@
 import { HOST_OS } from "../lib/utils";
-import { digitOf, letterOf } from "@proxyshard/shardx-ui-kit";
+import { digitOf, letterOf } from "@monet/ui-kit";
 import { isMod } from "../lib/keyboard";
 
 /// The registry's key grammar. A binding is one chord, "S", "Shift+S",

@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { Badge, cn, type BadgeColor } from "@proxyshard/shardx-ui-kit";
+import { Badge, cn, type BadgeColor } from "@monet/ui-kit";
 import type { ProfileStatus, ProfileStatusTone } from "../../entities/profile/lib/status";
 import { useT } from "../i18n";
 import { AlertCircleIcon, SpinnerIcon } from "../icons";

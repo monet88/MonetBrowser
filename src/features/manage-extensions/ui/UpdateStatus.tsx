@@ -1,4 +1,4 @@
-import { Badge, Tooltip, type BadgeColor } from "@proxyshard/shardx-ui-kit";
+import { Badge, Tooltip, type BadgeColor } from "@monet/ui-kit";
 import { AlertCircleIcon } from "../../../shared/icons";
 import { conflictFromSync, goneFromStore, percentOf, type ExtensionUpdate } from "../../../entities/extension";
 import { useT, type T } from "../../../shared/i18n";

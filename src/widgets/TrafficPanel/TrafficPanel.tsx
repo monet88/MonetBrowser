@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Button, Tooltip, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, Tooltip, cn } from "@monet/ui-kit";
 import { toast } from "../../shared/model/toast";
 import { useT } from "../../shared/i18n";
 import { AddIcon } from "../../shared/icons";

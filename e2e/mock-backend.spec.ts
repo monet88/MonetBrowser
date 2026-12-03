@@ -42,14 +42,11 @@ test("store-changed carries the topic as a plain string, as the backend does", a
 test("the fixtures hold no live-looking secrets or addresses", async ({ page }) => {
   await openApp(page);
   const s = await state(page);
-  expect(s.psKey).toMatch(/^psk_test_mock_/);
   expect(s.api.token).toMatch(/^shx_mock_/);
   for (const p of s.proxies) {
     expect(p.host).toMatch(/\.example$|^(203\.0\.113|198\.51\.100|192\.0\.2)\./);
     if (p.password) expect(p.password).toMatch(/^mock-pass-/);
   }
-  const me = (await invoke(page, "ps_me")) as { email: string };
-  expect(me.email).toBe("you@example.com");
 });
 
 test("profile commands from the app announce no store change, and a clone is named as the backend names it", async ({ page }) => {

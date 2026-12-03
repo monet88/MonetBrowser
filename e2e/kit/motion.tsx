@@ -5,7 +5,7 @@
 // part of a build. Read by e2e/motion-tokens.spec.ts.
 import { StrictMode, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { animateFrom, CountRoll } from "@proxyshard/shardx-ui-kit";
+import { animateFrom, CountRoll } from "@monet/ui-kit";
 import { StatusDot } from "../../src/shared/ui/StatusDot";
 import "../../src/app/styles/index.css";
 

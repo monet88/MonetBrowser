@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Checkbox, DialogModal, Input, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Checkbox, DialogModal, Input, useLatched } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useDialogLife } from "../../../shared/lib/useDialogLife";
 import { useProfile } from "../../../entities/profile";

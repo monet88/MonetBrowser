@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, Combobox, Input, Popover } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Combobox, Input, Popover } from "@monet/ui-kit";
 import { AddIcon, AlertIcon } from "../../../../shared/icons";
 import { CountryFlag } from "../../../../shared/ui/CountryFlag";
 import { ProxyFlag } from "../../../../shared/ui/ProxyFlag";

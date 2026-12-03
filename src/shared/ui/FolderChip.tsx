@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { cn, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { cn, Tooltip } from "@monet/ui-kit";
 import { labelColor } from "../constants";
 
 /** The Folder a row (or a picker) shows, tinted in the Folder's own color

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Button, IconButton, Menu, Tooltip, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Menu, Tooltip, type MenuItem } from "@monet/ui-kit";
 import { ChevronDownIcon, MoreIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 

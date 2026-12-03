@@ -1,4 +1,4 @@
-import { SegmentControl } from "@proxyshard/shardx-ui-kit";
+import { SegmentControl } from "@monet/ui-kit";
 import { OS_OPTIONS } from "../../../../shared/constants";
 import { useT } from "../../../../shared/i18n";
 import { FieldGroup } from "../../../../shared/ui/FieldGroup";

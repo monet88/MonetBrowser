@@ -1,4 +1,4 @@
-import { Button } from "@proxyshard/shardx-ui-kit";
+import { Button } from "@monet/ui-kit";
 import { AlertIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { useCreateTeam } from "../../create-team";

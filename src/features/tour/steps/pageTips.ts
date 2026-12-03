@@ -35,10 +35,6 @@ export const pageTips: Partial<Record<Section, TourStep[]>> = {
     { id: "automationEditor", section: "automation", target: "editor-save-run", title: "tour.tips.automation.editor.title", body: "tour.tips.automation.editor.body", picture: "automationEditor" },
     { id: "automationHelp", section: "automation", target: "page-title", title: "tour.tips.automation.help.title", body: "tour.tips.automation.help.body" },
   ],
-  proxyshard: [
-    { id: "proxyshardBuy", section: "proxyshard", target: "buy-traffic", title: "tour.tips.proxyshard.buy.title", body: "tour.tips.proxyshard.buy.body" },
-    { id: "proxyshardHelp", section: "proxyshard", target: "page-title", title: "tour.tips.proxyshard.help.title", body: "tour.tips.proxyshard.help.body" },
-  ],
   settings: [
     { id: "settingsSave", section: "settings", target: "settings-save", title: "tour.tips.settings.save.title", body: "tour.tips.settings.save.body" },
     { id: "settingsHelp", section: "settings", target: "page-title", title: "tour.tips.settings.help.title", body: "tour.tips.settings.help.body" },

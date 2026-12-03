@@ -1,4 +1,4 @@
-import { SegmentControl } from "@proxyshard/shardx-ui-kit";
+import { SegmentControl } from "@monet/ui-kit";
 import { NumField } from "../../../../shared/ui/NumField";
 import { SelectField } from "../../../../shared/ui/SelectField";
 import type { GeoMode, WebRtcMode } from "../../../../entities/profile";

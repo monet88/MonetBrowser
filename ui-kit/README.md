@@ -1,11 +1,10 @@
-# Shardx UI Kit
+# Monet UI Kit
 
-A React + **Tailwind CSS v4** component library shared by the ShardX Launcher
-and the ProxyShard dashboard. The copy in the launcher repo is canonical (ADR
-0001). Every component is **light / dark theme aware** and lives in its own
-folder. The design tokens live in code, in
-[`src/styles/tokens.css`](./src/styles/tokens.css): that file is the source of
-truth, not a design file.
+A React + **Tailwind CSS v4** component library for MonetBrowser.
+The copy in the launcher repo is canonical (ADR 0001). Every component is
+**light / dark theme aware** and lives in its own folder. The design tokens live
+in code, in [`src/styles/tokens.css`](./src/styles/tokens.css): that file is the
+source of truth, not a design file.
 
 ## Tech stack
 
@@ -68,8 +67,7 @@ import { Button, Badge, Input, ThemeProvider } from '@/components'
 
 ## Breaking changes in 0.2.0
 
-A host that mirrors the kit (the ProxyShard dashboard) changes these on the same
-day it takes the new copy:
+A host that mirrors the kit changes these on the same day it takes the new copy:
 
 - **`EmptyState`:** the `tile` prop is removed. A first run's way in is `action`
   (`{ label, icon?, onClick }`, a filled primary button) and a quieter second one
@@ -333,7 +331,7 @@ Emits a consumable package to `dist/`:
 2. Install:
 
    ```bash
-   npm install @YOUR_LOGIN/shardx-ui-kit
+   npm install @monet/ui-kit
    ```
 
 3. Wire up styles. **Pick the mode that matches the host project** — this matters:
@@ -343,7 +341,7 @@ Emits a consumable package to `dist/`:
 Import the standalone, pre-compiled stylesheet once (no Tailwind, no SVGR needed):
 
 ```tsx
-import '@YOUR_LOGIN/shardx-ui-kit/styles.css'
+import '@monet/ui-kit/styles.css'
 ```
 
 ### Mode B — host ALSO uses Tailwind v4 (recommended for such hosts)
@@ -357,17 +355,17 @@ In the host's main Tailwind CSS file:
 
 ```css
 @import "tailwindcss";
-@import "@YOUR_LOGIN/shardx-ui-kit/tokens.css";
+@import "@monet/ui-kit/tokens.css";
 /* let Tailwind scan the kit's compiled classes (adjust the relative path
    so it points at node_modules from this CSS file): */
-@source "../node_modules/@YOUR_LOGIN/shardx-ui-kit/dist";
+@source "../node_modules/@monet/ui-kit/dist";
 ```
 
 Then use components normally:
 
 ```tsx
-import { Button, ThemeProvider } from '@YOUR_LOGIN/shardx-ui-kit'
-import { RiSearchLine } from '@YOUR_LOGIN/shardx-ui-kit/icons'
+import { Button, ThemeProvider } from '@monet/ui-kit'
+import { RiSearchLine } from '@monet/ui-kit/icons'
 
 <ThemeProvider>
   <Button leftIcon={<RiSearchLine className="size-3.5" />}>Search</Button>
@@ -390,7 +388,7 @@ via `LinkProvider`; every kit link then renders through it.
 // app/providers.tsx
 'use client'
 import NextLink from 'next/link'
-import { LinkProvider, ThemeProvider } from '@YOUR_LOGIN/shardx-ui-kit'
+import { LinkProvider, ThemeProvider } from '@monet/ui-kit'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

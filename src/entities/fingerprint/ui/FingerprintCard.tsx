@@ -1,4 +1,4 @@
-import { Badge, cn, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, cn, Tooltip } from "@monet/ui-kit";
 import type { FingerprintEntry } from "../model/types";
 import { useGpuCompat, useGpuCompatReady } from "../../../shared/model/gpuCompat";
 import { useT } from "../../../shared/i18n";

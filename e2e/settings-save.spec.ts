@@ -295,18 +295,18 @@ test("the theme previews at once, is stored only on Save, and Don't save puts th
   await theme.getByRole("radio", { name: "Dark", exact: true }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect(bar(page)).toContainText("Unsaved changes");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
   await dontSave(page).click();
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(theme.getByRole("radio", { name: "Light", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(bar(page)).toHaveCount(0);
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
   // Save stores it.
   await theme.getByRole("radio", { name: "Dark", exact: true }).click();
   await saveButton(page).click();
   await expect(toast(page, "Settings saved")).toBeVisible();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("dark");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("dark");
 });
 
 test("a theme picked from the palette shows at once and replaces the pick waiting in Settings", async ({ page }) => {
@@ -321,7 +321,7 @@ test("a theme picked from the palette shows at once and replaces the pick waitin
   // The pick that waited is gone: nothing left to save, and no Save would put dark back.
   await expect(bar(page)).toHaveCount(0);
   await expect(page.locator("[data-setting='theme']").getByRole("radio", { name: "Light", exact: true })).toHaveAttribute("aria-checked", "true");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
 });
 
 test("leaving by the guard's Don't save restores the previewed theme and motion", async ({ page }) => {
@@ -336,7 +336,7 @@ test("leaving by the guard's Don't save restores the previewed theme and motion"
   await expect(page.locator("main")).toHaveAttribute("data-section", "proxies");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(html(page)).toHaveAttribute("data-reduce-motion", "false");
-  expect(await local(page, "shardx-ui-kit-theme")).toBe("light");
+  expect(await local(page, "monet.ui-kit-theme")).toBe("light");
   expect(await local(page, "shardx.reduceMotion")).not.toBe("true");
 });
 
@@ -375,24 +375,18 @@ test("the language previews at once, the draft survives the rebuild, and Don't s
   expect(await local(page, "shardx.lang")).toBe("en");
 });
 
-test("usage statistics and single keys change nothing until Save, and count as unsaved", async ({ page }) => {
+test("single keys change nothing until Save, and count as unsaved", async ({ page }) => {
   await openApp(page, { section: "settings" });
-  // The two live on different tabs now; a draft spans them both.
-  await tab(page, "Other").click();
-  await page.getByLabel("Share usage statistics").uncheck();
-  await tab(page, "General").click();
   await page.getByRole("switch", { name: "Single-key shortcuts" }).uncheck();
   await expect(bar(page)).toBeVisible();
   await page.waitForTimeout(300);
-  expect(await local(page, "shardx.analytics")).toBeNull();
   expect(await local(page, "shardx.singleKeys")).toBeNull();
-  // The guard counts them.
+  // The guard counts it.
   await nav(page, "proxies");
   await guard(page).getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-section", "settings");
   await saveButton(page).click();
   await expect(toast(page, "Settings saved")).toBeVisible();
-  expect(await local(page, "shardx.analytics")).toBe("off");
   expect(await local(page, "shardx.singleKeys")).toBe("false");
   await expect(bar(page)).toHaveCount(0);
 });

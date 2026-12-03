@@ -105,23 +105,13 @@ test("Profiles: the … menu holds import and New folder (EMIL-20)", async ({ pa
   await expect(page.getByRole("dialog", { name: /New folder/ })).toBeVisible();
 });
 
-test("Proxies: one primary, Buy in the … menu (CRAFT-25)", async ({ page }) => {
+test("Proxies: one primary in the header, import in the … menu (CRAFT-25)", async ({ page }) => {
   await openApp(page, { section: "proxies" });
   await expect(header(page).getByRole("button", { name: /Buy/ })).toHaveCount(0);
   await expect(header(page).getByRole("button", { name: "Add proxies" })).toBeVisible();
   await openMore(page);
   await expect(menuItem(page, "Import proxies from clipboard")).toBeVisible();
-  await expect(menuItem(page, "Buy proxies")).toBeVisible();
-});
-
-// Pair 3 review, Minor 6: Buy proxies swallowed an opener failure; the
-// menu and the empty list now share one handler that says so.
-test("Buy proxies says so when the browser cannot open", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockFail: { "plugin:opener|open_url": 1 } }));
-  await openApp(page, { section: "proxies" });
-  await openMore(page);
-  await menuItem(page, "Buy proxies").click();
-  await expect(page.locator("[data-toast]").filter({ hasText: "Could not open shardx.com" })).toBeVisible();
+  await expect(menuItem(page, "Buy proxies")).toHaveCount(0);
 });
 
 // One line goes through the preview too, so the proxy can be tested before
@@ -200,17 +190,6 @@ test("Trash: Empty Trash sits in the … menu", async ({ page }) => {
   await openMore(page);
   // The palette's words for the same command (E10: one name per command).
   await expect(menuItem(page, "Empty Trash")).toBeVisible();
-});
-
-// Merge point 5 review (Lanes C and E): a one-column page caps its body at
-// 760 px; its header's controls end at that column's right edge too.
-test("a one-column page's header ends where its column ends (ProxyShard)", async ({ page }) => {
-  await openApp(page, { section: "proxyshard" });
-  const last = header(page).locator("button").last();
-  await expect(last).toBeVisible();
-  const end = await last.evaluate((el) => el.getBoundingClientRect().right);
-  const column = await page.locator("main [data-page-body] > div").first().evaluate((el) => el.getBoundingClientRect().right);
-  expect(Math.abs(end - column)).toBeLessThanOrEqual(1);
 });
 
 // Owner, 2026-10-01: every page's content starts on the sidebar's line. The
@@ -313,8 +292,6 @@ test.describe("on a fresh install", () => {
     await oneTile("Add a bookmark");
     await openApp(page, { section: "proxies" });
     await oneTile("Add proxies");
-    // The hint's quiet text button opens the same Buy flow as the header menu.
-    await expect(page.locator("main [data-empty-state] p").getByRole("button", { name: "or buy from ShardX" })).toBeVisible();
   });
 
   test("the Automation tile creates and opens a project", async ({ page }) => {

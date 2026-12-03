@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Button, IconButton, Input, Tag, cn, inputFrameClass } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Input, Tag, cn, inputFrameClass } from "@monet/ui-kit";
 import type { TrafficHeaderOp } from "../../entities/automation";
 import { AddIcon, CloseIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";

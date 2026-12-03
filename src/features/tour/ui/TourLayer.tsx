@@ -14,7 +14,7 @@ import {
   type Position,
   type Presence,
   type Side,
-} from "@proxyshard/shardx-ui-kit";
+} from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { titleBarOnMouseDown } from "../../../shared/lib/dragWindow";
 import { landOnPage, refocusIfLost } from "../../../shared/lib/focus";

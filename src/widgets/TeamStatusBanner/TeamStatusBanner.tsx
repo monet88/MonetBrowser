@@ -1,4 +1,4 @@
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { activeTeam, useSpace } from "../../entities/space";
 import { teamError } from "../../entities/team";
 import { AlertCircleIcon, SyncOffIcon } from "../../shared/icons";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Input } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";
 import { syncError, useSync } from "../../../entities/sync";

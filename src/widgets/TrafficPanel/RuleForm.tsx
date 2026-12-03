@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Button, IconButton, Input, Menu, SegmentControl, Switch, Textarea, cn, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Input, Menu, SegmentControl, Switch, Textarea, cn, type MenuItem } from "@monet/ui-kit";
 import type { TrafficAction, TrafficRule } from "../../entities/automation";
 import { AddIcon, ChevronRightIcon, CloseIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";

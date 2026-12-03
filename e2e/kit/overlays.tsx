@@ -3,7 +3,7 @@
 // Served by the dev server at /e2e/kit/overlays.html; never part of a build.
 import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AlertModal, Button, Combobox, DialogModal, IconButton, Menu, Modal, Popover, Select } from "@proxyshard/shardx-ui-kit";
+import { AlertModal, Button, Combobox, DialogModal, IconButton, Menu, Modal, Popover, Select } from "@monet/ui-kit";
 import { MultiSelect } from "../../src/shared/ui/MultiSelect";
 import "../../src/app/styles/index.css";
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   helperFields, helperFill, helperClose, helperDismiss, type HelperField,
 } from "../../entities/profile/model/api";
-import { Button, IconButton } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton } from "@monet/ui-kit";
 import { CloseIcon } from "../../shared/icons";
 import { FloatingPanel } from "../../shared/ui/FloatingPanel";
 import { useT } from "../../shared/i18n";

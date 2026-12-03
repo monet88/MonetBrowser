@@ -1,4 +1,4 @@
-import { Menu, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Menu, type MenuItem } from "@monet/ui-kit";
 import { selectVisible, useFolderMeta, useFolders, useProfile, useProfileUi, type ProfileMeta } from "../../../entities/profile";
 import { FolderChip } from "../../../shared/ui/FolderChip";
 import { FolderAddIconApp } from "../../../shared/icons";

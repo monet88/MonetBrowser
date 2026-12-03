@@ -124,7 +124,7 @@ describe('Menu heading', () => {
   it('keeps a space at the split between the two pieces', () => {
     // The 15th character from the end is a space: it ends the first piece.
     const tail = 'dashboard-page'
-    const heading = 'ProxyShard Smart Proxy Manager, the long name of an extension ' + tail
+    const heading = 'Monet Smart Proxy Manager, the long name of an extension ' + tail
     expect(heading.at(-15)).toBe(' ')
     render(<Headed heading={heading} truncate="middle" />)
     const [start, end] = [...headingOf().children]

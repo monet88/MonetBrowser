@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, DataList, EmptyState } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState } from "@monet/ui-kit";
 import { AddIcon, DownloadIcon, AppleOsIcon, WindowsOsIcon, LinuxOsIcon, AndroidOsIcon, ComputerIcon, NavFingerprintsIcon } from "../../shared/icons";
 import { fingerprintOs, useFingerprint, useVisibleFingerprintGroups, FingerprintCard, type FingerprintEntry } from "../../entities/fingerprint";
 import { useT } from "../../shared/i18n";

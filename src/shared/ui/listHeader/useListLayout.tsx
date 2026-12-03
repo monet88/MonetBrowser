@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { cn, Tooltip, type DataListColumn, type DataListLayout, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { cn, Tooltip, type DataListColumn, type DataListLayout, type MenuItem } from "@monet/ui-kit";
 import { useT } from "../../i18n";
 import {
   defaultSet, fromStored, isDefaultSet, keptWidth, layoutColumns, sameWidths, toStored,

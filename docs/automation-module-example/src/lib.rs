@@ -1,4 +1,4 @@
-//! An example module for the ShardX automation runner.
+//! An example module for the MonetBrowser automation runner.
 //!
 //! The module DRIVES: it asks for one action at a time and is told the result,
 //! so it can read a page, count what it found, notice a 429, and decide what to

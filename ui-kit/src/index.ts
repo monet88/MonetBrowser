@@ -1,9 +1,9 @@
 /**
- * Shardx UI Kit — public entry point.
+ * Monet UI Kit — public entry point.
  *
  * Consume from another project:
- *   import { Button, ThemeProvider } from 'shardx-ui-kit'
- *   import 'shardx-ui-kit/styles.css'
+ *   import { Button, ThemeProvider } from '@monet/ui-kit'
+ *   import '@monet/ui-kit/styles.css'
  */
 export * from './components'
 export * as Icons from './icons'

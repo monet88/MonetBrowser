@@ -258,7 +258,6 @@ test("dark: the page panel, a list tile and its header keep their step-1 backgro
 const TABLES = [
   { section: "profiles", name: "Profiles" },
   { section: "bookmarks", name: "Bookmarks" },
-  { section: "proxyshard", name: "Orders" },
 ] as const;
 
 /** A table's header row as it reads: its height, first label's type, the
@@ -295,13 +294,11 @@ for (const theme of ["light", "dark"] as Theme[]) {
         .toEqual({ height: profiles.height, size: profiles.size, weight: profiles.weight, color: profiles.color, radius: profiles.radius });
     }
     expect(profiles).toMatchObject({ height: 32, size: "12px", weight: "500", radius: "0px" });
-    // The label's offset from the list's edge: all three tables are tiles
-    // (Profiles since vf-f, merge point 12), so the first label sits 16 px in.
-    // Profiles selects, and its select box has its own slot before Name (owner,
-    // 2026-10-07): its first label sits 38 px further in, the lists that select
-    // nothing keep the 16. Bookmarks selects too since bulk delete (2.1.3).
-    expect(facts.Orders.offset).toBe(16);
-    expect(facts.Profiles.offset).toBe(facts.Orders.offset + 38);
+    // The label's offset from the list's edge: both tables are tiles
+    // (Profiles since vf-f, merge point 12), so the tile padding is 16 px.
+    // Both Profiles and Bookmarks select, and their select box has its own
+    // 38 px slot before Name: their first label sits 54 px (16 + 38) in.
+    expect(facts.Profiles.offset).toBe(54);
     expect(facts.Bookmarks.offset).toBe(facts.Profiles.offset);
   });
 

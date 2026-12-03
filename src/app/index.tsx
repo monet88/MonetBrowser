@@ -2,11 +2,10 @@
 import "./fonts";
 import React, { type ReactElement } from "react";
 import ReactDOM from "react-dom/client";
-import { ThemeProvider } from "@proxyshard/shardx-ui-kit";
+import { ThemeProvider } from "@monet/ui-kit";
 import "./styles/index.css";
 import "./styles/app.css";
 import { KitLabels } from "./KitLabels";
-import { initAnalytics } from "../shared/lib/analytics";
 import { loadLang, useLang } from "../shared/i18n";
 import { applyStoredMotion } from "../shared/model/motion";
 import { applyStoredInterfaceSize } from "../shared/model/interfaceSize";
@@ -25,9 +24,6 @@ const panelParams = new URLSearchParams(
 const helperProfile = panelParams.get("helperPanel");
 const fleet = panelParams.get("fleet");
 
-// The launcher window only — a panel is a second window on the same bundle and
-// would otherwise report a second user for one person.
-if (!helperProfile && !fleet) void initAnalytics();
 // The launcher only: its engine gate asks while React draws its first frame.
 if (!helperProfile && !fleet) askEngineEarly();
 // The launcher only: its window opens hidden and shows once it has painted a

@@ -11,7 +11,7 @@
  *  capitalizes (6.2), the What's new dialog, products, platforms and keys. */
 export const PROPER = new Set([
   "Trash", "Settings", "Peek", "What’s", "What's",
-  "ShardBrowser", "ProxyShard", "ShardX", "Chromix", "Cloudflare", "Shard", "Helper", "Launcher", "GitHub", "Google", "Chrome", "Chromium", "Web", "Store", "Widevine",
+  "ShardBrowser", "ShardX", "Chromix", "Cloudflare", "Shard", "Helper", "Launcher", "GitHub", "Google", "Chrome", "Chromium", "Web", "Store", "Widevine",
   "Node.js", "README", "PowerShell", "Finder", "Explorer", "Microsoft", "Apple", "Intel", "Edge",
   "macOS", "Windows", "Linux", "Android", "iOS",
   "Cmd", "Ctrl", "Shift", "Alt", "Option", "Enter", "Esc", "Tab", "Space", "Backspace", "Delete", "Home", "End",
@@ -63,7 +63,6 @@ export const COMMAND_KEYS = [
   "fingerprintsMenu.importFile", "fingerprintsMenu.pasteJson",
   "folderCellMenu.newFolder",
   "profileFilterBar.saveView",
-  "psBuyCard.open", "psKey.changeItem",
   "resetPending.cancel", "resetPending.finish", "resetPending.setAside", "resetPending.setAsideConfirm",
   "resetPending.showFolder", "resetPending.undo",
   "sidebar.newFolder", "sidebar.viewRename",

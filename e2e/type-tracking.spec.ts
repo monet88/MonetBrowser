@@ -62,8 +62,8 @@ test("in English every text role tracks -0.01em to -0.02em; key caps stay at 0",
   await balanced(f.label, "a section label");
   await expect(page.locator("aside kbd").first()).toBeVisible();
   expect(await em(page.locator("aside kbd").first())).toBe(0);
-  await openApp(page, { section: "proxyshard", theme: "light" });
-  const stat = page.locator("main :is(.text-stat, .text-stat-sm)").first();
+  await page.locator("[role='row'][data-profile-id]", { hasText: "Amazon US seller" }).locator("[data-cell='name']").click();
+  const stat = page.locator("aside[data-peek='profile'] [data-stat-value]").first();
   await expect(stat).toBeVisible();
   await balanced(stat, "a stat number");
 });

@@ -2,10 +2,7 @@
 // mock state in place and return what the Rust command would return; a throw
 // rejects the invoke the way a Rust `Err` does (the app renders `String(e)`).
 import type { MockFolders, MockState, MockTags, StoredProfile } from "./fixtures";
-import {
-  seed, metaOf, PS_ME, PS_PRODUCTS, PS_AVAILABLE, PS_ACTIVE, PS_TRAFFIC, psUsage,
-  PS_COUNTRIES, PS_REGIONS, PS_CITIES, PS_ISPS,
-} from "./fixtures";
+import { seed, metaOf } from "./fixtures";
 import { newId, sleep } from "./store";
 import { joinTeamServer, teamHandlers } from "./teamServer";
 import { teamCreateRefusal, teamStartRefusal } from "./teamRights";
@@ -203,7 +200,7 @@ const runs: Record<string, RunState> = {};
 const runTimers: Record<string, ReturnType<typeof setInterval>> = {};
 
 /** Steps that write a profile on this machine: a team's run refuses them (runner.rs, space/mod.rs PERSONAL_ONLY). */
-const WRITES_PROFILE = new Set(["profile.keep", "proxy.set", "proxy.generate", "proxy.residential"]);
+const WRITES_PROFILE = new Set(["profile.keep", "proxy.set"]);
 
 function startRun(state: MockState, project: Project, ctx: Ctx): RunState {
   const ids = state.order.slice(0, Math.max(1, project.run.threads));
@@ -366,18 +363,6 @@ function sameConfig(a: StoredProfile, b: StoredProfile): boolean {
   return body(a) === body(b);
 }
 
-/** The price of an order in cents, as user-api calculates it. The promo code
- *  "INVALID" is one it does not know (the way the app shows such an error). */
-function psPrice(product: string, quantity: number, promoCode: unknown) {
-  const promo = typeof promoCode === "string" ? promoCode.trim() : "";
-  if (/^invalid$/i.test(promo)) throw "400 Bad Request: promo code not found";
-  const unit = /premium/i.test(product) ? 1400 : /unlimited/i.test(product) ? 9900 : /standart/i.test(product) ? 700 : /isp/i.test(product) ? 390 : /mobile/i.test(product) ? 4500 : 180;
-  const original = unit * Math.max(1, quantity);
-  const discount = promo ? 15 : quantity >= 10 ? 10 : 0;
-  const final = Math.round(original * (1 - discount / 100));
-  return { original_price: original, final_price: final, discount_percent: discount, addons_price: 0, total_with_addons: final };
-}
-
 /** What Delete all data would move, as app_reset_plan answers. The stamp
  *  is UTC, so a test's frozen clock gives the same path everywhere. */
 function resetPlan(state: MockState) {
@@ -403,10 +388,9 @@ function emptyAfterReset(s: MockState, backups: string[]) {
   Object.assign(s, {
     profiles: {}, order: [], proxies: [], snapshots: {}, extensions: [], bookmarks: [], trash: [],
     trashed: {}, trashedAt: {}, fingerprints: s.fingerprints.filter((f) => f.builtin),
-    settings: fresh.settings, api: fresh.api, psKey: "", psOrders: [], automation: [], modules: [], running: {},
+    settings: fresh.settings, api: fresh.api, automation: [], modules: [], running: {},
     backup: backups[0],
   });
-  delete s.psBalance;
   // tags.json and folders.json go to the backup with the settings.
   delete s.tags;
   delete s.folders;
@@ -1242,60 +1226,6 @@ export const handlers: Record<string, Handler> = {
 
   // ---- A profile's own password (locks.ts) ------------------------------------
   ...lockHandlers,
-
-  // ---- ProxyShard account -----------------------------------------------------
-  ps_get_key: (_a, { state }) => state.psKey,
-  // No trial in the mock: the offer is the server's call, and inventing one
-  // here would put a modal on every screenshot of the Proxies page.
-  // What the site API answers about a trial. A test sets
-  // `window.__shardxMockTrialOffer` before the page asks; unset, no offer is
-  // going, which is what a developer should see.
-  ps_trial_offer: async () => (window as { __shardxMockTrialOffer?: unknown }).__shardxMockTrialOffer ?? { show: false },
-  ps_set_key: ({ key }, ctx) => { ctx.state.psKey = String(key ?? ""); ctx.save(); return null; },
-  ps_me: async (_a, { state }) => { await sleep(400); if (!state.psKey) throw "401 Unauthorized: API key missing"; if (!state.psKey.startsWith("psk_")) throw "401 Unauthorized: key rejected by user-api.shardx.com"; return { ...PS_ME, wallet_balance: state.psBalance ?? PS_ME.wallet_balance, active_orders: state.psOrders.filter((o) => o.expires_at && Date.parse(o.expires_at) > Date.now()).length }; },
-  ps_orders: ({ status = "all", offset = 0, limit = 20 }, { state }) => {
-    const active = (o: { expires_at: string | null }) => !!o.expires_at && Date.parse(o.expires_at) > Date.now();
-    const all = state.psOrders.filter((o) => status === "all" ? true : status === "active" ? active(o) : status === "cancelled" ? !active(o) : false);
-    const page = all.slice(offset, offset + limit);
-    return { orders: page, next: offset + limit < all.length ? `/orders?offset=${offset + limit}` : null, total: all.length };
-  },
-  ps_order: ({ id }, { state }) => { const o = state.psOrders.find((x) => x.order_id === id); if (!o) throw `order ${id} not found`; return { order: { ...o, proxies_count: (PS_ACTIVE[id] ?? []).length, slots: { avail: 5, used: (PS_ACTIVE[id] ?? []).length } } }; },
-  ps_renew: async ({ id }, ctx) => { await sleep(500); const o = ctx.state.psOrders.find((x) => x.order_id === id); if (!o) throw `order ${id} not found`; const d = new Date(Math.max(Date.now(), o.expires_at ? Date.parse(o.expires_at) : Date.now())); d.setMonth(d.getMonth() + 1); o.expires_at = d.toISOString(); ctx.save(); return null; },
-  ps_products: () => ({ products: PS_PRODUCTS }),
-  ps_calculate: ({ product, quantity = 1, promoCode }) => psPrice(String(product), quantity, promoCode),
-  ps_purchase: async ({ body }, ctx) => {
-    await sleep(900);
-    const id = 42000 + ctx.state.psOrders.length;
-    const d = new Date(); d.setMonth(d.getMonth() + 1);
-    // As the account: the order is charged to the wallet.
-    const price = psPrice(String(body?.product ?? "Datacenter USA"), Number(body?.quantity ?? 1), body?.promo_code);
-    ctx.state.psBalance = (ctx.state.psBalance ?? PS_ME.wallet_balance) - price.final_price;
-    ctx.state.psOrders.unshift({ order_id: id, product_name: String(body?.product ?? "Datacenter USA"), cycle_name: String(body?.cycle ?? "monthly"), expires_at: d.toISOString(), auto_renewal: false, tag: null });
-    ctx.save();
-    return { ok: true, order_id: id };
-  },
-  ps_available_count: () => PS_AVAILABLE,
-  ps_active: ({ orderId }, { state }) => ({ data: PS_ACTIVE[orderId] ?? [], order_tag: state.psOrders.find((o) => o.order_id === orderId)?.tag ?? "none" }),
-  ps_signature_set: ({ orderId, items }) => { for (const it of items as { ip: string; signature: string }[]) { const row = (PS_ACTIVE[orderId] ?? []).find((r) => r.ip === it.ip); if (row) row.signature = it.signature || null; } return null; },
-  ps_set_tag: ({ id, tag }, ctx) => { const o = ctx.state.psOrders.find((x) => x.order_id === id); if (o) o.tag = tag; ctx.save(); return null; },
-  ps_add_bandwidth: async () => { await sleep(500); return null; },
-  // `window.__shardxMockTraffic = { premium: { data, data_remain, data_spent } }`,
-  // set before load, replaces a tier's traffic (a plan running low).
-  ps_profile_traffic: ({ proxyType }) =>
-    (window as { __shardxMockTraffic?: Record<string, unknown> }).__shardxMockTraffic?.[String(proxyType)]
-    ?? PS_TRAFFIC[String(proxyType)] ?? PS_TRAFFIC.premium,
-  // Backend B40. `window.__shardxMockUsage = null`, set before load, is an
-  // account with no history (every card shows the No data ghost).
-  ps_usage: async ({ range }) => {
-    await sleep(250);
-    const o = (window as { __shardxMockUsage?: unknown }).__shardxMockUsage;
-    if (o === null) throw "ps_usage: no history";
-    return o ?? psUsage(String(range));
-  },
-  ps_countries: () => ({ results: PS_COUNTRIES }),
-  ps_regions: ({ countryCode }) => ({ results: PS_REGIONS[String(countryCode).toUpperCase()] ?? [] }),
-  ps_cities: ({ regionCode }) => ({ results: PS_CITIES[String(regionCode)] ?? [] }),
-  ps_resi_isps: () => ({ results: PS_ISPS }),
 
   // ---- automation ---------------------------------------------------------------
   automation_available: () => true,

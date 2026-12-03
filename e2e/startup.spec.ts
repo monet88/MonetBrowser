@@ -21,7 +21,7 @@ type First = { theme?: string | null; bg?: string };
  */
 async function firstFrame(page: Page, stored: string) {
   await page.addInitScript((stored) => {
-    localStorage.setItem("shardx-ui-kit-theme", stored);
+    localStorage.setItem("monet.ui-kit-theme", stored);
     const first: First = {};
     (window as unknown as { __first: First }).__first = first;
     requestAnimationFrame(() => { first.theme = document.documentElement.getAttribute("data-theme"); });

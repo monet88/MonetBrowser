@@ -6,7 +6,7 @@
  * Brand marks (Shard, GitHub) stay hand-drawn.
  */
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ICON_STROKE } from "@proxyshard/shardx-ui-kit";
+import { ICON_STROKE } from "@monet/ui-kit";
 import {
   ArrowLeft01Icon,
   UserIcon,
@@ -134,7 +134,6 @@ const make = (icon: HugeiconsIconProps["icon"], name?: string) =>
 /* ── Navigation / section icons ── */
 export const NavBrowsersIcon = make(BrowserIcon);
 export const NavProxiesIcon = make(Route01Icon);
-export const NavShopIcon = make(ShoppingCart01Icon);
 export const NavFingerprintsIcon = make(FingerPrintIcon);
 export const NavSettingsIcon = make(Settings01Icon);
 export const DocsIcon = make(BookOpen01Icon);

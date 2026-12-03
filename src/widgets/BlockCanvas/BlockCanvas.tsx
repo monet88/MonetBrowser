@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, IconButton, Popover, Tooltip, layoutRect, pageZoom, pointerToLayout } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Popover, Tooltip, layoutRect, pageZoom, pointerToLayout } from "@monet/ui-kit";
 import {
   branchKind,
   specFor,

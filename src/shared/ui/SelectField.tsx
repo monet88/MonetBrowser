@@ -1,4 +1,4 @@
-import { Select, type SelectOption } from "@proxyshard/shardx-ui-kit";
+import { Select, type SelectOption } from "@monet/ui-kit";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 

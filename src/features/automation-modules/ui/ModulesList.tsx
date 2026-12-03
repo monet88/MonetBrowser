@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, DataList, EmptyState, IconButton, Tooltip, type DataListColumn } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, IconButton, Tooltip, type DataListColumn } from "@monet/ui-kit";
 import {
   automationModuleGrant,
   automationModulePermissions,
