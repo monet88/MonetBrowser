@@ -439,13 +439,17 @@ fn launch_input_for(
     // A protected profile is opened for this start only, and sealed again when its browser closes.
     let (stored, udd, sealed) = if profile::is_protected(profile_id) {
         let pw = password.ok_or_else(|| anyhow::anyhow!(crate::space::profile::PASSWORD_REQUIRED))?;
-        // For Chrome, validate proxy and WebRTC constraints on the unlocked JSON
-        // BEFORE unpacking/creating user-data-chrome/<id> so a refused start
+        // For Chrome and Chromix, validate constraints on the unlocked JSON
+        // BEFORE unpacking/creating the user-data dir so a refused start
         // never creates or seals an empty directory.
-        let (mut full, udd, open) = if engine == BrowserEngine::Chrome {
+        let (mut full, udd, open) = if engine != BrowserEngine::ShardX {
             let (full, key) = profile::unlock_with_key(profile_id, pw)?;
-            let preview_proxy = bound_proxy(&full, profile_id, proxy::get)?;
-            validate_chrome_stored(profile_id, &full, preview_proxy.as_ref(), false)?;
+            if engine == BrowserEngine::Chrome {
+                let preview_proxy = bound_proxy(&full, profile_id, proxy::get)?;
+                validate_chrome_stored(profile_id, &full, preview_proxy.as_ref(), false)?;
+            } else {
+                validate_chromix_stored(&full)?;
+            }
             profile::open_protected_with_key_for(profile_id, full, key, engine)?
         } else {
             profile::open_protected_for(profile_id, pw, engine)?
@@ -647,7 +651,16 @@ fn validate_chrome_stored(
     }
     if stored.config.get("webrtc").and_then(|v| v.as_str()) == Some("block") {
         anyhow::bail!(
-            "Google Chrome cannot enforce WebRTC \"block\" policy — switch Browser engine to Chromix in Settings or change WebRTC mode to \"tcp_only\" or \"auto\"."
+            "Google Chrome cannot enforce WebRTC \"block\" policy — switch Browser engine to ShardX in Settings or change WebRTC mode to \"tcp_only\" or \"auto\"."
+        );
+    }
+    Ok(())
+}
+
+fn validate_chromix_stored(stored: &profile::StoredProfile) -> Result<()> {
+    if stored.config.get("webrtc").and_then(|v| v.as_str()) == Some("block") {
+        anyhow::bail!(
+            "Chromix cannot enforce WebRTC \"block\" policy — switch Browser engine to ShardX in Settings or change WebRTC mode to \"tcp_only\" or \"auto\"."
         );
     }
     Ok(())
@@ -655,10 +668,16 @@ fn validate_chrome_stored(
 
 /// Validate profile/proxy/WebRTC compatibility before spawning `engine`.
 fn validate_launch_for_engine(input: &LaunchInput) -> Result<()> {
-    if input.engine != BrowserEngine::Chrome {
-        return Ok(());
+    match input.engine {
+        BrowserEngine::Chrome => validate_chrome_stored(
+            &input.profile_id,
+            &input.stored,
+            input.proxy.as_ref(),
+            input.team,
+        ),
+        BrowserEngine::Chromix => validate_chromix_stored(&input.stored),
+        BrowserEngine::ShardX => Ok(()),
     }
-    validate_chrome_stored(&input.profile_id, &input.stored, input.proxy.as_ref(), input.team)
 }
 
 /// The launch, with the engine found by `binary` (tests hand in their own).
@@ -734,6 +753,15 @@ async fn launch_using(
                 let mig_id = profile_id.to_string();
                 let mig_pw = opts.password.map(str::to_string);
                 tokio::task::spawn_blocking(move || {
+                    let preview = if profile::is_protected(&mig_id) {
+                        let pw = mig_pw
+                            .as_deref()
+                            .ok_or_else(|| anyhow::anyhow!(crate::space::profile::PASSWORD_REQUIRED))?;
+                        profile::unlock_with_key(&mig_id, pw)?.0
+                    } else {
+                        profile::load_raw(&mig_id)?
+                    };
+                    validate_chromix_stored(&preview)?;
                     crate::profile_migration::ensure_chromix_migrated(&mig_id, mig_pw.as_deref())
                 })
                 .await
@@ -906,17 +934,24 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
         let json = serde_json::to_string(&raw).context("serialize profile")?;
         // Pass fingerprint by file path — inline JSON overflows Windows' 32767-char CreateProcess limit.
         std::fs::write(&fp_file, &json).context("write fingerprint.json")?;
-    } else if engine == BrowserEngine::Chrome {
-        // Google Chrome 158 ignores `--force-webrtc-ip-handling-policy`, so persist
-        // `webrtc.ip_handling_policy` into `<udd>/Default/Preferences` before spawn.
+    } else {
+        // Chromium 157/158 may ignore `--force-webrtc-ip-handling-policy`, so sync
+        // `webrtc.ip_handling_policy` into `<udd>/Default/Preferences` (and clear stale
+        // `disable_non_proxied_udp` when a profile switches back to unrestricted `auto`).
         let webrtc_mode = raw.get("webrtc").and_then(|v| v.as_str()).unwrap_or("auto");
-        if input.proxy.is_some() || webrtc_mode == "tcp_only" || webrtc_mode == "block" {
-            let prefs_udd = input.udd.clone();
-            tokio::task::spawn_blocking(move || ensure_chrome_webrtc_preferences(&prefs_udd))
-                .await
-                .map_err(|e| anyhow::anyhow!("WebRTC prefs task panicked: {e}"))?
-                .context("write Google Chrome WebRTC preferences")?;
-        }
+        let disable_non_proxied_udp = needs_webrtc_disable_non_proxied_udp(
+            engine,
+            input.proxy.is_some(),
+            proxy_udp_ok,
+            webrtc_mode,
+        );
+        let prefs_udd = input.udd.clone();
+        tokio::task::spawn_blocking(move || {
+            sync_chrome_webrtc_preferences(&prefs_udd, disable_non_proxied_udp)
+        })
+        .await
+        .map_err(|e| anyhow::anyhow!("WebRTC prefs task panicked: {e}"))?
+        .context("write WebRTC preferences")?;
     }
 
     if engine != BrowserEngine::Chrome {
@@ -1271,11 +1306,37 @@ fn chromix_socks5_auth_json(p: &proxy::ProxyEntry) -> Option<String> {
     }
 }
 
+fn needs_webrtc_disable_non_proxied_udp(
+    engine: BrowserEngine,
+    has_proxy: bool,
+    proxy_udp_ok: bool,
+    webrtc_mode: &str,
+) -> bool {
+    match engine {
+        BrowserEngine::Chrome => {
+            has_proxy || webrtc_mode == "tcp_only" || webrtc_mode == "block"
+        }
+        BrowserEngine::Chromix => {
+            webrtc_mode == "tcp_only"
+                || webrtc_mode == "block"
+                || (has_proxy && !proxy_udp_ok)
+        }
+        BrowserEngine::ShardX => false,
+    }
+}
+
+#[cfg(test)]
 fn ensure_chrome_webrtc_preferences(udd: &Path) -> Result<()> {
+    sync_chrome_webrtc_preferences(udd, true)
+}
+
+fn sync_chrome_webrtc_preferences(udd: &Path, disable_non_proxied_udp: bool) -> Result<()> {
     use std::io::Write;
     let default_dir = udd.join("Default");
-    std::fs::create_dir_all(&default_dir)?;
     let prefs_path = default_dir.join("Preferences");
+    if !disable_non_proxied_udp && !prefs_path.exists() {
+        return Ok(());
+    }
     let mut root: serde_json::Map<String, serde_json::Value> = if prefs_path.exists() {
         let text = std::fs::read_to_string(&prefs_path)
             .with_context(|| format!("read {}", prefs_path.display()))?;
@@ -1292,16 +1353,35 @@ fn ensure_chrome_webrtc_preferences(udd: &Path) -> Result<()> {
         serde_json::Map::new()
     };
 
-    let mut webrtc = root
-        .get("webrtc")
-        .and_then(|v| v.as_object())
-        .cloned()
-        .unwrap_or_default();
-    webrtc.insert(
-        "ip_handling_policy".into(),
-        serde_json::Value::String("disable_non_proxied_udp".into()),
-    );
-    root.insert("webrtc".into(), serde_json::Value::Object(webrtc));
+    if disable_non_proxied_udp {
+        std::fs::create_dir_all(&default_dir)?;
+        let mut webrtc = root
+            .get("webrtc")
+            .and_then(|v| v.as_object())
+            .cloned()
+            .unwrap_or_default();
+        webrtc.insert(
+            "ip_handling_policy".into(),
+            serde_json::Value::String("disable_non_proxied_udp".into()),
+        );
+        root.insert("webrtc".into(), serde_json::Value::Object(webrtc));
+    } else {
+        let is_disabled = root
+            .get("webrtc")
+            .and_then(|v| v.as_object())
+            .and_then(|w| w.get("ip_handling_policy"))
+            .and_then(|v| v.as_str())
+            == Some("disable_non_proxied_udp");
+        if !is_disabled {
+            return Ok(());
+        }
+        if let Some(webrtc) = root.get_mut("webrtc").and_then(|v| v.as_object_mut()) {
+            webrtc.remove("ip_handling_policy");
+            if webrtc.is_empty() {
+                root.remove("webrtc");
+            }
+        }
+    }
 
     let body = serde_json::to_string_pretty(&serde_json::Value::Object(root))?;
     let tmp = prefs_path.with_file_name(format!(
@@ -1659,6 +1739,7 @@ fn command_line_chromix(
     let webrtc_mode = ready.raw.get("webrtc").and_then(|v| v.as_str()).unwrap_or("auto");
     match webrtc_mode {
         "block" => {
+            // `validate_launch_for_engine` refuses `"block"` before spawn; keep as defense-in-depth.
             args.push("--force-webrtc-ip-handling-policy=disable_non_proxied_udp".into());
         }
         "tcp_only" => {
@@ -3357,6 +3438,60 @@ mod tests {
         assert_eq!(merged["profile"]["name"], "KeepMe");
         assert_eq!(merged["webrtc"]["multiple_routes_enabled"], false);
         assert_eq!(merged["webrtc"]["ip_handling_policy"], "disable_non_proxied_udp");
+
+        // Switching back to unrestricted `auto` clears `disable_non_proxied_udp` without losing other keys.
+        super::sync_chrome_webrtc_preferences(&udd, false).unwrap();
+        let cleared: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&prefs_path).unwrap()).unwrap();
+        assert_eq!(cleared["profile"]["name"], "KeepMe");
+        assert_eq!(cleared["webrtc"]["multiple_routes_enabled"], false);
+        assert!(cleared["webrtc"].get("ip_handling_policy").is_none());
+
+        // Fresh directory with `disable_non_proxied_udp = false` does not create Preferences.
+        let fresh = root.path.join("user-data-chromix").join("p-fresh");
+        super::sync_chrome_webrtc_preferences(&fresh, false).unwrap();
+        assert!(!fresh.join("Default").join("Preferences").exists());
+    }
+
+    #[tokio::test]
+    async fn chromix_webrtc_block_refuses_before_migration() {
+        let _serial = crate::migrate::serial();
+        let _root = crate::store::test_root("chromix-block-no-mig");
+        let id = format!("cx-blk-{}", uuid::Uuid::new_v4().simple());
+        let body = json!({
+            "_meta": { "id": id, "rev": 1 },
+            "name": "BlockNoMig",
+            "webrtc": "block"
+        });
+        std::fs::write(
+            crate::store::profiles_dir().unwrap().join(format!("{id}.json")),
+            body.to_string(),
+        )
+        .unwrap();
+        let src_default = crate::store::user_data_dir_for(&id, super::BrowserEngine::ShardX)
+            .unwrap()
+            .join("Default");
+        std::fs::create_dir_all(&src_default).unwrap();
+        std::fs::write(src_default.join("Marker"), b"shardx").unwrap();
+
+        let mut s = crate::settings::load().unwrap();
+        s.browser_engine = Some(super::BrowserEngine::Chromix);
+        crate::settings::save(&s).unwrap();
+
+        let err = super::launch_with(PathBuf::from("unused-chromix"), &id, false)
+            .await
+            .err()
+            .expect("webrtc=block must be refused")
+            .to_string();
+        assert!(err.contains("Chromix"), "{err}");
+        assert!(err.contains("block"), "{err}");
+        assert!(
+            !crate::store::user_data_root_for(super::BrowserEngine::Chromix)
+                .unwrap()
+                .join(&id)
+                .exists(),
+            "refused webrtc=block start must not migrate user-data-chromix"
+        );
     }
 
     #[test]
@@ -3394,12 +3529,55 @@ mod tests {
         p_webrtc.engine = super::BrowserEngine::Chrome;
         let err2 = super::validate_launch_for_engine(&p_webrtc).unwrap_err().to_string();
         assert!(err2.contains("block"), "{err2}");
+        assert!(err2.contains("ShardX"), "{err2}");
+        assert!(!err2.contains("Chromix"), "{err2}");
 
         let mut p_team = input(json!({ "_meta": { "id": "ch4" }, "name": "Team" }), None);
         p_team.engine = super::BrowserEngine::Chrome;
         p_team.team = true;
         let err3 = super::validate_launch_for_engine(&p_team).unwrap_err().to_string();
         assert!(err3.contains("team"), "{err3}");
+    }
+
+    #[test]
+    fn chromix_refuses_webrtc_block_before_spawn_and_persists_webrtc_prefs() {
+        for team in [false, true] {
+            let mut p_block = input(
+                json!({ "_meta": { "id": "cx-block" }, "name": "WebRtcBlock", "webrtc": "block" }),
+                None,
+            );
+            p_block.engine = super::BrowserEngine::Chromix;
+            p_block.team = team;
+            let err = super::validate_launch_for_engine(&p_block).unwrap_err().to_string();
+            assert!(err.contains("Chromix"), "{err}");
+            assert!(err.contains("block"), "{err}");
+            assert!(err.contains("ShardX"), "{err}");
+            assert!(!err.contains("Google Chrome"), "{err}");
+        }
+
+        for mode in ["tcp_only", "auto"] {
+            let mut p_ok = input(
+                json!({ "_meta": { "id": "cx-ok" }, "name": "WebRtcOk", "webrtc": mode }),
+                None,
+            );
+            p_ok.engine = super::BrowserEngine::Chromix;
+            assert!(super::validate_launch_for_engine(&p_ok).is_ok());
+        }
+
+        let mut p_shardx = input(
+            json!({ "_meta": { "id": "sx-block" }, "name": "ShardXBlock", "webrtc": "block" }),
+            None,
+        );
+        p_shardx.engine = super::BrowserEngine::ShardX;
+        assert!(super::validate_launch_for_engine(&p_shardx).is_ok());
+
+        use super::BrowserEngine::{Chrome, Chromix, ShardX};
+        assert!(super::needs_webrtc_disable_non_proxied_udp(Chromix, false, false, "tcp_only"));
+        assert!(!super::needs_webrtc_disable_non_proxied_udp(Chromix, false, false, "auto"));
+        assert!(super::needs_webrtc_disable_non_proxied_udp(Chromix, true, false, "auto"));
+        assert!(!super::needs_webrtc_disable_non_proxied_udp(Chromix, true, true, "auto"));
+        assert!(super::needs_webrtc_disable_non_proxied_udp(Chrome, true, true, "auto"));
+        assert!(!super::needs_webrtc_disable_non_proxied_udp(ShardX, true, false, "tcp_only"));
     }
 
     #[test]

@@ -129,6 +129,7 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:google )?chrome\b.*\b(?:proxies?.*(?:authentication|username|password)|proxy auth|authenticated proxy|proxy username|proxy password|cannot honor.*proxy)\b|\bproxy auth\w*\b.*\b(?:google )?chrome\b/i, "errors.chromeProxyAuthRefused"],
   [/\b(?:google )?chrome\b.*\binvalid proxy\b/i, "errors.chromeCapabilityRefused"],
   [/\b(?:google )?chrome\b.*\bwebrtc\b|\bwebrtc\b.*\b(?:block|blocked)\b.*\b(?:google )?chrome\b/i, "errors.chromeWebrtcBlockRefused"],
+  [/\bchromix\b.*\bwebrtc\b|\bwebrtc\b.*\b(?:block|blocked)\b.*\bchromix\b/i, "errors.chromixWebrtcBlockRefused"],
   [/\bgoogle chrome discovery is unsupported on this platform\b/i, "errors.engineNoPlatform"],
   [/\b(?:google )?chrome\b.*\b(?:cannot honor|does not support|unsupported)\b/i, "errors.chromeCapabilityRefused"],
   [
@@ -180,6 +181,7 @@ const CODES: Readonly<Record<string, string>> = {
   chrome_proxy_auth_refused: "errors.chromeProxyAuthRefused",
   chrome_webrtc_block_refused: "errors.chromeWebrtcBlockRefused",
   chromix_not_installed: "errors.chromixNotInstalled",
+  chromix_webrtc_block_refused: "errors.chromixWebrtcBlockRefused",
   chromix_migration_abe: "errors.chromixMigrationAbe",
   chromix_migration_busy: "errors.chromixMigrationBusy",
   chromix_migration_failed: "errors.chromixMigrationFailed",

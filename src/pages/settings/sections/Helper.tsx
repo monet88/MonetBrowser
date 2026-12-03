@@ -6,13 +6,18 @@ import { SettingRow, SettingsGroup, type SettingsProps } from "../SettingRow";
 export function HelperSection({ s, setS }: SettingsProps) {
   const t = useT();
   const on = s.helper_enabled ?? true;
-  const chromeActive = useEngineStatus()?.active_engine === "chrome";
+  const activeEngine = useEngineStatus()?.active_engine;
+  const inactive = activeEngine === "chrome" || activeEngine === "chromix";
   return (
     <div className="flex flex-col gap-3.5">
-      {chromeActive && (
-        <div data-chrome-inactive="helper">
-          <Alert status="information" variant="lighter" title={t("settings.chromeHelperTitle")}>
-            {t("settings.chromeHelperBody")}
+      {inactive && (
+        <div data-engine-inactive="helper">
+          <Alert
+            status="information"
+            variant="lighter"
+            title={activeEngine === "chrome" ? t("settings.chromeHelperTitle") : t("settings.chromixHelperTitle")}
+          >
+            {activeEngine === "chrome" ? t("settings.chromeHelperBody") : t("settings.chromixHelperBody")}
           </Alert>
         </div>
       )}

@@ -2973,6 +2973,17 @@ mod win_qual {
             format!("Chrome webrtc=block refused: {:?}", r_webrtc.err()),
         );
 
+        // Chromix webrtc=block refusal:
+        set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+        let r_cx_webrtc = crate::launch::launch_profile(&p1, true, false).await;
+        report.check(
+            r_cx_webrtc.as_ref().is_err_and(|e| {
+                let s = e.to_string();
+                s.contains("Chromix") && s.contains("WebRTC \"block\" policy")
+            }),
+            format!("Chromix webrtc=block refused: {:?}", r_cx_webrtc.err()),
+        );
+
         // Restore webrtc=auto; synced & team profile refusals on Chrome are verified against real team-server in W6.
         let mut p1_raw = crate::profile_get(p1.clone()).await.unwrap();
         p1_raw["webrtc"] = json!("auto");

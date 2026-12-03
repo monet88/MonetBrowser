@@ -784,10 +784,15 @@ export const handlers: Record<string, Handler> = {
         }
       }
       if (storedProfile.webrtc === "block") {
-        throw "Google Chrome cannot honor WebRTC block policy: select Chromix in Settings.";
+        throw "Google Chrome cannot enforce WebRTC \"block\" policy — switch Browser engine to ShardX in Settings or change WebRTC mode to \"tcp_only\" or \"auto\".";
       }
-    } else if (engine === "chromix" && !chromixInstalled()) {
-      throw "Chromix is not installed yet. Download it in Settings or restart ShardBrowser.";
+    } else if (engine === "chromix") {
+      if (!chromixInstalled()) {
+        throw "Chromix is not installed yet. Download it in Settings or restart ShardBrowser.";
+      }
+      if (storedProfile.webrtc === "block") {
+        throw "Chromix cannot enforce WebRTC \"block\" policy — switch Browser engine to ShardX in Settings or change WebRTC mode to \"tcp_only\" or \"auto\".";
+      }
     }
     // What the engine starts with is read now, as the backend does: recorded for tests.
     const w = window as { __shardxMockLaunches?: { id: string; proxy_id: string | null }[]; __shardxMockStartPayloads?: { id: string; extensions: string[]; bookmarks: string[] }[] };

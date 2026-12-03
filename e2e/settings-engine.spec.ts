@@ -158,19 +158,23 @@ test("on-demand Download Chromix installs Chromix in pre-cutover build", async (
   expect(await callCount(page, "runtime_install_engine")).toBe(1);
 });
 
-test("Google Chrome mode shows Chromix-only inactivity indicators without clearing saved fingerprint values", async ({ page }) => {
+test("Google Chrome mode shows engine inactivity indicators without clearing saved fingerprint values", async ({ page }) => {
   await openApp(page, { section: "settings" });
   await engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true }).click();
   await saveBtn(page).click();
   await expect(toast(page, "Settings saved")).toBeVisible();
 
   await tab(page, "Profile defaults").click();
-  await expect(page.locator("[data-chrome-inactive='profile-defaults']")).toContainText(
-    "Some defaults are inactive in Google Chrome mode",
+  const profileDefaultsBanner = page.locator("[data-engine-inactive='profile-defaults']");
+  await expect(profileDefaultsBanner).toContainText("Some defaults are inactive in Google Chrome mode");
+  await expect(profileDefaultsBanner).toContainText(
+    "Screen size stays intact for Chromix and ShardX; the other three apply in ShardX.",
   );
 
   await tab(page, "Helper").click();
-  await expect(page.locator("[data-chrome-inactive='helper']")).toContainText("Inactive in Google Chrome mode");
+  const helperBanner = page.locator("[data-engine-inactive='helper']");
+  await expect(helperBanner).toContainText("Inactive in Google Chrome mode");
+  await expect(helperBanner).toContainText("Your saved choices stay intact for ShardX.");
 
   await nav(page, "profiles");
   await row(page, "FB Ads acc-02").locator("[data-cell='name']").click();
@@ -184,6 +188,61 @@ test("Google Chrome mode shows Chromix-only inactivity indicators without cleari
   await expect(form.locator("[data-chrome-inactive='fingerprint']")).toContainText("Inactive in Google Chrome mode");
   // Saved fingerprint settings remain intact for the next Chromix start.
   await expect(form.getByRole("combobox", { name: "Timezone" })).toContainText("America/New_York");
+});
+
+test("Chromix mode shows ShardX-only banners on Helper and Profile defaults, keeps fingerprints active, and refuses WebRTC block", async ({ page }) => {
+  await openApp(page, { section: "settings" });
+  await engineRow(page).getByRole("radio", { name: "Chromix", exact: true }).click();
+  await saveBtn(page).click();
+  await expect(toast(page, "Settings saved")).toBeVisible();
+
+  await tab(page, "Profile defaults").click();
+  const profileDefaultsBanner = page.locator("[data-engine-inactive='profile-defaults']");
+  await expect(profileDefaultsBanner).toContainText("Some defaults are inactive in Chromix mode");
+  await expect(profileDefaultsBanner).toContainText(
+    "ShardBrowser camera, profile name in the browser and the “Change IP” shortcut are inactive in Chromix. Your saved choices stay intact for ShardX.",
+  );
+  await expect(profileDefaultsBanner).not.toContainText("Screen size");
+
+  await tab(page, "Helper").click();
+  const helperBanner = page.locator("[data-engine-inactive='helper']");
+  await expect(helperBanner).toContainText("Inactive in Chromix mode");
+  await expect(helperBanner).toContainText("Your saved choices stay intact for ShardX.");
+
+  await nav(page, "profiles");
+  await row(page, "FB Ads acc-02").locator("[data-cell='name']").click();
+  const peek = page.locator("aside[data-peek]");
+  await expect(peek.locator("[data-chrome-inactive='peek']")).toHaveCount(0);
+
+  const form = await openEditForm(page, "Sandbox", "Fingerprint");
+  await expect(form.locator("[data-chrome-inactive='fingerprint']")).toHaveCount(0);
+  await form.getByRole("combobox", { name: "WebRTC" }).click();
+  await page.getByRole("option", { name: "Block", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(toast(page, "Sandbox saved")).toBeVisible();
+
+  const startRow = async (name: string) => {
+    const r = row(page, name);
+    await r.hover();
+    await r.getByRole("button", { name: "Start", exact: true }).click();
+  };
+
+  await startRow("Sandbox");
+  await expect(
+    toast(page, /Chromix can’t block WebRTC as configured\. Change the WebRTC setting, or switch the browser engine to ShardX in Settings\./),
+  ).toBeVisible();
+
+  await nav(page, "settings");
+  await tab(page, "General").click();
+  await engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true }).click();
+  await saveBtn(page).click();
+  await expect(toast(page, "Settings saved")).toBeVisible();
+
+  await nav(page, "profiles");
+  await startRow("Sandbox");
+  await expect(
+    toast(page, /Google Chrome can’t block WebRTC as configured\. Change the WebRTC setting, or switch the browser engine to ShardX in Settings\./),
+  ).toBeVisible();
 });
 
 test("Google Chrome mode refuses missing binary, authenticated proxy, synced profile, and team profile", async ({ page }) => {

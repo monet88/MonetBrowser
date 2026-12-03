@@ -7,13 +7,18 @@ import { SettingRow, SettingsGroup, type SettingsProps } from "../SettingRow";
 
 export function ProfileDefaultsSection({ s, setS, p, setP }: SettingsProps) {
   const t = useT();
-  const chromeActive = useEngineStatus()?.active_engine === "chrome";
+  const activeEngine = useEngineStatus()?.active_engine;
+  const inactive = activeEngine === "chrome" || activeEngine === "chromix";
   return (
     <div className="flex flex-col gap-3.5">
-      {chromeActive && (
-        <div data-chrome-inactive="profile-defaults">
-          <Alert status="information" variant="lighter" title={t("settings.chromeProfileDefaultsTitle")}>
-            {t("settings.chromeProfileDefaultsBody")}
+      {inactive && (
+        <div data-engine-inactive="profile-defaults">
+          <Alert
+            status="information"
+            variant="lighter"
+            title={activeEngine === "chrome" ? t("settings.chromeProfileDefaultsTitle") : t("settings.chromixProfileDefaultsTitle")}
+          >
+            {activeEngine === "chrome" ? t("settings.chromeProfileDefaultsBody") : t("settings.chromixProfileDefaultsBody")}
           </Alert>
         </div>
       )}
