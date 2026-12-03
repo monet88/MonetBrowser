@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 // A module that imports none of these still runs — the host keeps the older
 // contract for ever. Importing `do_action` is what lets a module react to what
 // its own actions did, and exporting `step` is what tells the host so.
-#[link(wasm_import_module = "shardx")]
+#[link(wasm_import_module = "monet")]
 extern "C" {
     fn log(ptr: i32, len: i32);
     /// Perform one step of the launcher's own vocabulary and answer with the
