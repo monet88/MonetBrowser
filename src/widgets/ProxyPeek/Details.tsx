@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { IconButton } from "@proxyshard/shardx-ui-kit";
+import { IconButton } from "@monet/ui-kit";
 import { EyeIcon, EyeOffIcon } from "../../shared/icons";
 import { CountryFlag } from "../../shared/ui/CountryFlag";
 import { PropertyRow, PropertySheet, PropertyValue } from "../../shared/ui/peek";

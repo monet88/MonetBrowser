@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { cn, IconButton, layoutRect, layoutToPointer, Menu, Portal, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { cn, IconButton, layoutRect, layoutToPointer, Menu, Portal, type MenuItem } from "@monet/ui-kit";
 import { ColumnsIcon, MoveLeftIcon, MoveRightIcon, RefreshIcon, SortAscIcon, SortDescIcon, UndoIcon } from "../../icons";
 import { useT } from "../../i18n";
 import {

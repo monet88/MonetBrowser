@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { IconButton, Tooltip, cn } from "@proxyshard/shardx-ui-kit";
+import { IconButton, Tooltip, cn } from "@monet/ui-kit";
 import { CloseIcon, TickIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { decide, idle, isTeamLevel, nextCell, pressCell, sameScope, scopeKey, setCell, toCells, type Cell, type Decision, type Target } from "../lib/decide";

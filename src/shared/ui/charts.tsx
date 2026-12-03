@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { textWidth } from "../lib/measureText";
 
 /// The app's charts, one look (owner, "more air, clearer hierarchy"): a thin

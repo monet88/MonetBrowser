@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { Badge, cn } from "@proxyshard/shardx-ui-kit";
+import { Badge, cn } from "@monet/ui-kit";
 import { loadOverviewRoom, overviewRoomHeight, saveOverviewRoom, setContinueByHand, useOverviewFolds, useProfileUi, viewFolds } from "../../entities/profile";
 import { useSignalSources, useSignalState } from "../../entities/signals";
 import { useT } from "../../shared/i18n";

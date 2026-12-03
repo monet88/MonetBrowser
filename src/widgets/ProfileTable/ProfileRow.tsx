@@ -2,7 +2,7 @@ import { memo, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEve
 import { useShallow } from "zustand/react/shallow";
 import { flushSync } from "react-dom";
 import { focusCellButton, focusProfileRow } from "../../shared/lib/focusRow";
-import { Checkbox, clientScale, cn, pageZoom, rectToLayout, swallowFollowUpClick, Tooltip, useLongPress, type ContextMenuApi } from "@proxyshard/shardx-ui-kit";
+import { Checkbox, clientScale, cn, pageZoom, rectToLayout, swallowFollowUpClick, Tooltip, useLongPress, type ContextMenuApi } from "@monet/ui-kit";
 import { PasswordIcon, PinIconApp, SyncConflictIcon, SyncedIcon } from "../../shared/icons";
 import { ProxyFlag } from "../../shared/ui/ProxyFlag";
 import { StatusPill } from "../../shared/ui/StatusPill";

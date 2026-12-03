@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Modal } from "@proxyshard/shardx-ui-kit";
+import { Button, Modal } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useNav } from "../../../shared/model/navigation";
 import { useProfile } from "../../../entities/profile";

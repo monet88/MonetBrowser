@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useState } from "react";
-import { Kbd, Modal } from "@proxyshard/shardx-ui-kit";
+import { Kbd, Modal } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useNav } from "../../../shared/model/navigation";
 import { useShortcutSheet } from "../../../shared/model/shortcutSheet";

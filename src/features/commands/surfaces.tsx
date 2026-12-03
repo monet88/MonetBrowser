@@ -1,4 +1,4 @@
-import type { MenuItem } from "@proxyshard/shardx-ui-kit";
+import type { MenuItem } from "@monet/ui-kit";
 import { t } from "../../shared/i18n";
 import { useNav } from "../../shared/model/navigation";
 import { useKeyPrefs } from "../../shared/model/keyPrefs";

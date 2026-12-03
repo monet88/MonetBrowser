@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input } from "@proxyshard/shardx-ui-kit";
+import { Input } from "@monet/ui-kit";
 import { KeyIcon } from "../../../shared/icons";
 import { splitInvite } from "../lib/invite";
 

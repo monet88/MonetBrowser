@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { cn, inputFrameClass, Label, Tag } from "@proxyshard/shardx-ui-kit";
+import { cn, inputFrameClass, Label, Tag } from "@monet/ui-kit";
 import { useT } from "../i18n";
 import { registerCommittable } from "../lib/commitField";
 

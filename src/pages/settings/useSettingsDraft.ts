@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { create } from "zustand";
-import { useTheme } from "@proxyshard/shardx-ui-kit";
+import { useTheme } from "@monet/ui-kit";
 import { settingsGet, settingsSave, type Settings } from "../../entities/settings";
 import { clean as cleanTagName, tagNameTaken, useTags, type Tag } from "../../entities/tag";
 import { builtinNames, useViews, viewNameTaken, type ProfileView } from "../../entities/profile";

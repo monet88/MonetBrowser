@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { useToastReach } from "../model/toast";
 import { BULK_BAR_SPACE } from "./BulkBarFrame";
 

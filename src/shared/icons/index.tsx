@@ -6,7 +6,7 @@
  * Brand marks (Shard, GitHub) stay hand-drawn.
  */
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ICON_STROKE } from "@proxyshard/shardx-ui-kit";
+import { ICON_STROKE } from "@monet/ui-kit";
 import {
   ArrowLeft01Icon,
   UserIcon,

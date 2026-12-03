@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, Button, Card, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Card, Tooltip } from "@monet/ui-kit";
 import { PageBody, PageHeader } from "../../widgets/PageHeader";
 import { AddIcon, UploadIcon } from "../../shared/icons";
 import { FileTooBig, MB } from "../../shared/lib/pickFile";

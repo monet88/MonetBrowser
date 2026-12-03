@@ -1,5 +1,5 @@
 import { forwardRef, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { textWidth } from "../../lib/measureText";
 
 /// The rows of one Peek's property sheet share one label column, as wide as

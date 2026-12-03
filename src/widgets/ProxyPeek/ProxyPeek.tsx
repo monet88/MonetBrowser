@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Badge, Button, Label, Tooltip, usePresence, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Label, Tooltip, usePresence, useLatched } from "@monet/ui-kit";
 import { BuildingIcon, ClockIcon, EditIcon, GlobeIcon, RefreshIcon } from "../../shared/icons";
 import { CountryFlag } from "../../shared/ui/CountryFlag";
 import { ProxyTestPill } from "../../shared/ui/StatusPill";

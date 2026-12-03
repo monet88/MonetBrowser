@@ -11,7 +11,7 @@ import { useNav, type SettingsTab } from "../../shared/model/navigation";
 import { usePalette } from "../../shared/model/palette";
 import { useShortcutSheet } from "../../shared/model/shortcutSheet";
 import { useWhatsNew } from "../../shared/model/whatsNew";
-import type { Theme } from "@proxyshard/shardx-ui-kit";
+import type { Theme } from "@monet/ui-kit";
 import { setThemeFromCommand } from "../../shared/model/theme";
 import { dropPref } from "../../pages/settings/useSettingsDraft";
 import { focusPageFilter, hasPageFilter } from "../../shared/lib/pageFilter";

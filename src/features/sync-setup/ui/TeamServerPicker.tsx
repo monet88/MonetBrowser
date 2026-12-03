@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@proxyshard/shardx-ui-kit";
+import { Button } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { useSpace } from "../../../entities/space";

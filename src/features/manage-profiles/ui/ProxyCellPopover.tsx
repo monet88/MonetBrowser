@@ -1,4 +1,4 @@
-import { Button, Popover } from "@proxyshard/shardx-ui-kit";
+import { Button, Popover } from "@monet/ui-kit";
 import { useProfile, type ProfileMeta } from "../../../entities/profile";
 import { teamRefusal, useRightsChange } from "../../../entities/space";
 import { useT } from "../../../shared/i18n";

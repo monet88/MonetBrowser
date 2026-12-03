@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { listen } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { AlertModal, Button, DialogModal, Input, useLatched } from "@proxyshard/shardx-ui-kit";
+import { AlertModal, Button, DialogModal, Input, useLatched } from "@monet/ui-kit";
 import { appResetPending, appResetPlan, type ResetPlan } from "../../../entities/settings";
 import { useT } from "../../../shared/i18n";
 import { titleBarOnMouseDown } from "../../../shared/lib/dragWindow";

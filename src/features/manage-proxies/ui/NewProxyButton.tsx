@@ -1,4 +1,4 @@
-import { Button, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, Tooltip } from "@monet/ui-kit";
 import { AddIcon } from "../../../shared/icons";
 import { keyWorksOn } from "../../../shared/commands";
 import { useNav } from "../../../shared/model/navigation";

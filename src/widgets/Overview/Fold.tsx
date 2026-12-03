@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 
 /// A piece of the overview that opens and closes in place: its height moves
 /// from where it is to its content's height (or to nothing) on the spring,

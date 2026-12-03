@@ -1,5 +1,5 @@
 import { useId, useRef, type MouseEvent, type ReactNode } from "react";
-import { Card } from "@proxyshard/shardx-ui-kit";
+import { Card } from "@monet/ui-kit";
 import type { Settings } from "../../entities/settings";
 import type { LocalPrefs, PrefKey } from "./localPrefs";
 

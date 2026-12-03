@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Badge, Button, DataList, EmptyState, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, Tooltip } from "@monet/ui-kit";
 import { PageBody, PageHeader } from "../../widgets/PageHeader";
 import { useHeldLoading } from "../../shared/hooks/useHeldLoading";
 import { DeleteIcon, NavTrashIcon, RestoreIcon, SearchIcon } from "../../shared/icons";

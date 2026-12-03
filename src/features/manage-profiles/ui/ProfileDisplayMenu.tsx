@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Button, Checkbox, Popover, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, Checkbox, Popover, Tooltip } from "@monet/ui-kit";
 import { DisplayIcon } from "../../../shared/icons";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { PROFILE_COLUMNS, useProfileLayout, useProfileUi, type ProfileSort } from "../../../entities/profile";

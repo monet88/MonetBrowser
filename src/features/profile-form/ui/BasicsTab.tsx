@@ -1,5 +1,5 @@
 import { useId, useState, type RefObject } from "react";
-import { Input } from "@proxyshard/shardx-ui-kit";
+import { Input } from "@monet/ui-kit";
 import { PropertySheet } from "../../../shared/ui/peek";
 import { useT } from "../../../shared/i18n";
 import { addTagName, chooseTemplate, patchDraft, patchForm, problemsOf, setFormPassword, useProfileForm, type ProfileFormDraft } from "../model/useProfileForm";

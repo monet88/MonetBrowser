@@ -1,4 +1,4 @@
-import { Button, IconButton, Tooltip, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Tooltip, useLatched } from "@monet/ui-kit";
 import { CloseIcon, DeleteIcon } from "../../shared/icons";
 import { BulkBarFrame } from "../../shared/ui/BulkBarFrame";
 import { useBookmarks, type Bookmark } from "../../entities/bookmark";

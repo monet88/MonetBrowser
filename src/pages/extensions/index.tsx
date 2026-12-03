@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, DataList, DialogModal, EmptyState, Input, Tooltip, useLatched, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, DialogModal, EmptyState, Input, Tooltip, useLatched, type MenuItem } from "@monet/ui-kit";
 import { PageBody, PageHeader } from "../../widgets/PageHeader";
 import { AddExtensionMenu, LinkStoreDialog, UpdateConfirmDialog, UpdateStatus, stopAndUpdate } from "../../features/manage-extensions";
 import { useStoreChanged } from "../../shared/hooks/useStoreChanged";

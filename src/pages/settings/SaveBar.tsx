@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { Button, usePresence } from "@proxyshard/shardx-ui-kit";
+import { Button, usePresence } from "@monet/ui-kit";
 import { SpinnerIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 

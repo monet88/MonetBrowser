@@ -1,4 +1,4 @@
-import { Button, Modal, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, Modal, useLatched } from "@monet/ui-kit";
 import { useConfirmStore } from "../../shared/model/confirm";
 
 /// Global confirm dialog — UI-kit Modal fed by the zustand confirm store.

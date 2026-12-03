@@ -1,4 +1,4 @@
-import { Button, IconButton } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton } from "@monet/ui-kit";
 import { useDiffersFromAll, useProfile, useProfileUi } from "../../../entities/profile";
 import { SaveViewIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";

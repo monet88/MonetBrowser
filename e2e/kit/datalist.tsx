@@ -4,7 +4,7 @@
 // /e2e/kit/datalist.html; never part of a build. Read by e2e/datalist.spec.ts.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DataList } from "@proxyshard/shardx-ui-kit";
+import { DataList } from "@monet/ui-kit";
 import { useListLayout, type ListColumnDef } from "../../src/shared/ui/listHeader";
 import "../../src/app/styles/index.css";
 // The pinned parts' rules (`list-pin-*`), as the app loads them.

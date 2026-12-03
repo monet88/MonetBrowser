@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { Badge, Button, DataList, EmptyState, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, Tooltip } from "@monet/ui-kit";
 import { HeaderMenu, PageBody, PageHeader } from "../../widgets/PageHeader";
 import { TrashBulkBar } from "../../widgets/TrashBulkBar";
 import { useStoreChanged } from "../../shared/hooks/useStoreChanged";

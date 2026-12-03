@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Combobox, Popover, type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { Combobox, Popover, type ComboboxOption } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";
 import { TAG_NAME_MAX, useTags } from "../../../entities/tag";

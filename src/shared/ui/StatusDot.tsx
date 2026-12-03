@@ -1,4 +1,4 @@
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 
 /// The six looks a status dot can have (owner feedback 5i: colors on top of
 /// the word, never instead of it). `success`/`info`/`warning`/`error` use

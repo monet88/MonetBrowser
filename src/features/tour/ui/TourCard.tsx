@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type RefObject } from "react";
-import { Button, cn, type Side } from "@proxyshard/shardx-ui-kit";
+import { Button, cn, type Side } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import type { TourPage } from "../lib/pageName";
 import type { TourRun, TourStep } from "../model/types";

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Combobox, IconButton, Popover, Tooltip, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, Combobox, IconButton, Popover, Tooltip, useLatched } from "@monet/ui-kit";
 import { BackIcon, FilterIcon } from "../../icons";
 import { useT } from "../../i18n";
 import type { FilterField } from "./types";

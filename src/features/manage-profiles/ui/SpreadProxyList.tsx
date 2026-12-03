@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Checkbox, Combobox, type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { Checkbox, Combobox, type ComboboxOption } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useProfile } from "../../../entities/profile";
 import { duplicateLabels, proxyStatus, useProxy } from "../../../entities/proxy";

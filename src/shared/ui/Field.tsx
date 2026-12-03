@@ -1,4 +1,4 @@
-import { Input } from "@proxyshard/shardx-ui-kit";
+import { Input } from "@monet/ui-kit";
 import type { FieldProps } from "../types";
 
 /// Labelled text field — UI-kit Input with the app's simple onChange API.

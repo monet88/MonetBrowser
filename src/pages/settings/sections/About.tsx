@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Button } from "@proxyshard/shardx-ui-kit";
+import { Button } from "@monet/ui-kit";
 import { GH_REPO_URL, SITE_HOST, siteUrl } from "../../../shared/lib/utils";
 import type { RtUpdate } from "../../../shared/types";
 import { useWhatsNew } from "../../../shared/model/whatsNew";

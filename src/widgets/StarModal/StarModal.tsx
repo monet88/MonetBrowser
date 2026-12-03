@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Button, Modal } from "@proxyshard/shardx-ui-kit";
+import { Button, Modal } from "@monet/ui-kit";
 import { GithubMark, StarOutlineIcon } from "../../shared/icons";
 import { GH_REPO_URL } from "../../shared/lib/utils";
 import { useT } from "../../shared/i18n";

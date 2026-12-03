@@ -1,4 +1,4 @@
-import { Alert, Input, Switch, Textarea } from "@proxyshard/shardx-ui-kit";
+import { Alert, Input, Switch, Textarea } from "@monet/ui-kit";
 import { useEngineStatus } from "../../../entities/settings";
 import { useT } from "../../../shared/i18n";
 import { riskyLaunchArgs, type LaunchArgRisk } from "../../../shared/lib/launchArgs";

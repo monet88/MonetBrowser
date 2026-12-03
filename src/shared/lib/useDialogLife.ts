@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePresence } from "@proxyshard/shardx-ui-kit";
+import { usePresence } from "@monet/ui-kit";
 
 /// A dialog or popover that its parent opens and closes. `mounted` keeps its
 /// body, with its state and data loads, alive through the overlay's exit and

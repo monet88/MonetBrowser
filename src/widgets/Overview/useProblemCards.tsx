@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { BadgeColor } from "@proxyshard/shardx-ui-kit";
+import type { BadgeColor } from "@monet/ui-kit";
 import { may, useProfile, useProfileUi } from "../../entities/profile";
 import { useProxy } from "../../entities/proxy";
 import { hideSignal, type Signal, type SignalInput, type SignalKind } from "../../entities/signals";

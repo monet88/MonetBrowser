@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { prefersReducedMotion } from "@proxyshard/shardx-ui-kit";
+import { prefersReducedMotion } from "@monet/ui-kit";
 
 // One watcher for every reader: the OS setting and Settings' switch (which
 // writes data-reduce-motion on <html>).

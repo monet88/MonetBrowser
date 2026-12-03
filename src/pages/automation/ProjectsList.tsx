@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from "react";
-import { Badge, Button, DataList, EmptyState, Tooltip, cn, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, Tooltip, cn, type MenuItem } from "@monet/ui-kit";
 import { blockIcon, runOrder, type LastRun, type LastRuns, type Project, type RunningOn } from "../../entities/automation";
 import { formatExactRun, formatRelativeRun } from "../../entities/profile";
 import { teamRefusal, useRightsChange } from "../../entities/space";

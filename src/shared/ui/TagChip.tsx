@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Tooltip } from "@monet/ui-kit";
 import { labelColor } from "../constants";
 
 /// A tag as a small chip: the whole chip tinted in its label color (owner
