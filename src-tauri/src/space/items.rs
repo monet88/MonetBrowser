@@ -223,7 +223,7 @@ struct Stage(PathBuf);
 
 impl Stage {
     fn new() -> Result<Stage> {
-        let p = std::env::temp_dir().join(format!("shardx-team-ext-{}", uuid::Uuid::new_v4().simple()));
+        let p = std::env::temp_dir().join(format!("monet-team-ext-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&p)?;
         Ok(Stage(p))
     }

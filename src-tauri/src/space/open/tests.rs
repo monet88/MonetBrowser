@@ -787,7 +787,7 @@ async fn a_team_profiles_debugging_address_shows_only_with_cookies_and_only_in_i
 // ---- the reaper ----
 
 /// What a test launcher of its own process is to open, as JSON.
-const LAUNCHER: &str = "SHARDX_TEST_LAUNCHER";
+const LAUNCHER: &str = "MONET_TEST_LAUNCHER";
 
 /// A launcher in a process of its own, to be killed: it opens one team profile
 /// with its reaper and a fake browser, says so, and waits.
@@ -1127,14 +1127,14 @@ async fn a_run_starts_a_team_profile_only_with_start_and_cookies() {
     let mut s = crate::settings::load().unwrap();
     s.browser_engine = Some(crate::engine::BrowserEngine::Chromix);
     crate::settings::save(&s).unwrap();
-    let prev_engine_env = std::env::var_os("SHARDX_ENGINE");
-    std::env::set_var("SHARDX_ENGINE", &t.engine);
+    let prev_engine_env = std::env::var_os("MONET_ENGINE");
+    std::env::set_var("MONET_ENGINE", &t.engine);
     struct EnvRestore(Option<std::ffi::OsString>);
     impl Drop for EnvRestore {
         fn drop(&mut self) {
             match &self.0 {
-                Some(v) => std::env::set_var("SHARDX_ENGINE", v),
-                None => std::env::remove_var("SHARDX_ENGINE"),
+                Some(v) => std::env::set_var("MONET_ENGINE", v),
+                None => std::env::remove_var("MONET_ENGINE"),
             }
         }
     }
@@ -1272,7 +1272,7 @@ async fn chromix_failed_format_1_migration_releases_lease_without_overwriting_ar
     let id = t.profile().await;
     t.read().await;
 
-    // Upload a format-1 (ShardX) archive containing corrupt SQLite files so migration fails.
+    // Upload a format-1 (legacy 158) archive containing corrupt SQLite files so migration fails.
     let src = t.root.path.join("corrupt-v1");
     fs::create_dir_all(src.join("Default/Network")).unwrap();
     fs::write(src.join("Local State"), b"{}").unwrap();

@@ -376,9 +376,9 @@ function snapshot(p: ProxyEntry, minutesAgo: number, ok = true): ProxyTestSnapsh
 // ---- Library ----------------------------------------------------------------
 
 const EXTENSIONS: ExtensionEntry[] = [
-  { id: "ublock", name: "uBlock Origin Lite", version: "2025.1.14.1103", description: "An efficient content blocker. Easy on CPU and memory.", icon: "", path: "/Users/you/Library/Application Support/ShardX/extensions/ublock", size_bytes: 3_412_990, added_at: `@${unix(30)}`, source: { kind: "webstore", id: "ddkjiahejlhfcafbddmgiahcphecmpfh" } },
-  { id: "cookie-editor", name: "Cookie-Editor", version: "1.13.0", description: "Simple yet powerful Cookie Editor. Create, edit and delete cookies without leaving your tab.", icon: "", path: "/Users/you/Library/Application Support/ShardX/extensions/cookie-editor", size_bytes: 612_400, added_at: `@${unix(14)}`, source: { kind: "webstore", id: "hlkenndednhfkekhgcdicdfddnkalmdm" } },
-  { id: "metamask", name: "MetaMask", version: "12.9.3", description: "An Ethereum Wallet in your Browser.", icon: "", path: "/Users/you/Library/Application Support/ShardX/extensions/metamask", size_bytes: 41_320_112, added_at: `@${unix(6)}` },
+  { id: "ublock", name: "uBlock Origin Lite", version: "2025.1.14.1103", description: "An efficient content blocker. Easy on CPU and memory.", icon: "", path: "/Users/you/Library/Application Support/monetbrowser/extensions/ublock", size_bytes: 3_412_990, added_at: `@${unix(30)}`, source: { kind: "webstore", id: "ddkjiahejlhfcafbddmgiahcphecmpfh" } },
+  { id: "cookie-editor", name: "Cookie-Editor", version: "1.13.0", description: "Simple yet powerful Cookie Editor. Create, edit and delete cookies without leaving your tab.", icon: "", path: "/Users/you/Library/Application Support/monetbrowser/extensions/cookie-editor", size_bytes: 612_400, added_at: `@${unix(14)}`, source: { kind: "webstore", id: "hlkenndednhfkekhgcdicdfddnkalmdm" } },
+  { id: "metamask", name: "MetaMask", version: "12.9.3", description: "An Ethereum Wallet in your Browser.", icon: "", path: "/Users/you/Library/Application Support/monetbrowser/extensions/metamask", size_bytes: 41_320_112, added_at: `@${unix(6)}` },
 ];
 
 const BOOKMARKS: Bookmark[] = [
@@ -436,7 +436,7 @@ const MODULES: ModuleInfo[] = [
   {
     id: "sheets",
     name: "Google Sheets",
-    path: "/Users/you/Library/Application Support/ShardX/modules/sheets.wasm",
+    path: "/Users/you/Library/Application Support/monetbrowser/modules/sheets.wasm",
     error: "",
     blocks: [
       { kind: "sheets.append", label: "Append row", about: "Appends a row to a sheet using a service account.", group: "data", params: [

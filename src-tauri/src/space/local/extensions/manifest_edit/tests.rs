@@ -14,7 +14,7 @@ impl Drop for Dir {
 }
 
 fn temp() -> Dir {
-    let d = std::env::temp_dir().join(format!("shardx-manifest-{}", uuid::Uuid::new_v4().simple()));
+    let d = std::env::temp_dir().join(format!("monet-manifest-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&d).unwrap();
     Dir(d)
 }

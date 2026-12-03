@@ -1175,7 +1175,7 @@ fn unpack_into_target(
     fs::create_dir_all(&stage_unpack)?;
     let res = (|| -> Result<()> {
         let unpacked = pack::unpack_for_engine(zip, &stage_unpack, engine)?;
-        let ready = if unpacked.legacy_shardx {
+        let ready = if unpacked.legacy_v1 {
             crate::profile_migration::migrate_staging_dir(&stage_unpack, &stage_migrating)?;
             &stage_migrating
         } else {

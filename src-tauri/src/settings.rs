@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Settings {
-    /// Absolute path to the ShardX executable (legacy ShardX mode only).
+    /// Legacy executable path override (unused on Chromix/Chrome).
     pub browser_path: Option<String>,
     /// Computer-local browser engine selection ("chromix" | "chrome").
     /// Stored in `local_root()/engine.json`; never written to `settings.json`.
@@ -40,14 +40,14 @@ pub struct Settings {
     #[serde(default)]
     pub change_ip_hotkey: Option<String>,
     /// "fingerprint" (use the screen from the bound fingerprint) or
-    /// "real" (let ShardX use the host's real screen).
+    /// "real" (let the browser use the host's real screen).
     #[serde(default)]
     pub screen_resolution_mode: Option<String>,
     /// Offer to fill fields a generated identity fits. Never applies to a
     /// synchronised launch — input is already mirrored there.
     #[serde(default = "default_true")]
     pub helper_enabled: bool,
-    /// Profile's camera is ShardX's rather than the machine's. On by default:
+    /// Profile's camera is the virtual camera rather than the machine's. On by default:
     /// the host's real camera contradicts the fingerprint and links profiles.
     #[serde(default = "default_true")]
     pub camera_enabled: bool,
@@ -453,13 +453,13 @@ mod tests {
     }
 
     #[test]
-    fn legacy_shardx_engine_falls_back_to_none_without_dropping_chrome_path() {
-        let _root = store::test_root("settings-legacy-shardx");
+    fn unknown_engine_falls_back_to_none_without_dropping_chrome_path() {
+        let _root = store::test_root("settings-unknown-engine");
         let engine_path = engine_local_path().unwrap();
         fs::create_dir_all(engine_path.parent().unwrap()).unwrap();
         fs::write(
             &engine_path,
-            r#"{"browser_engine":"shardx","chrome_path":"C:\\Chrome\\chrome.exe"}"#,
+            r#"{"browser_engine":"legacy","chrome_path":"C:\\Chrome\\chrome.exe"}"#,
         )
         .unwrap();
         let reloaded = load().unwrap();

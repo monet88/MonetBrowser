@@ -271,7 +271,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "reaches Google's update and download servers"]
     async fn widevine_live_fetch_puts_a_signed_cdm_in_place() {
-        let dir = std::env::temp_dir().join(format!("shardx-widevine-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-widevine-{}", std::process::id()));
         let cache = dir.join("widevine-cdm");
         let got = fetch(None, "158.0.8127.36", None, &cache, false).await.unwrap();
         let v = got.expect("an offer for a profile with none");
@@ -286,14 +286,14 @@ mod tests {
     }
 
     /// By hand, with a proxy line in any form the proxy list accepts:
-    /// `SHARDX_TEST_PROXY=host:port:user:pass cargo test --lib widevine_live -- --ignored --nocapture`.
+    /// `MONET_TEST_PROXY=host:port:user:pass cargo test --lib widevine_live -- --ignored --nocapture`.
     #[tokio::test]
-    #[ignore = "reaches Google's servers through the proxy in SHARDX_TEST_PROXY"]
+    #[ignore = "reaches Google's servers through the proxy in MONET_TEST_PROXY"]
     async fn widevine_live_fetch_goes_through_the_profile_proxy() {
         use crate::space::local::proxy::{parse_single, ProxyKind};
-        let Ok(line) = std::env::var("SHARDX_TEST_PROXY") else { return };
+        let Ok(line) = std::env::var("MONET_TEST_PROXY") else { return };
         let base = parse_single(&line).expect("a proxy line");
-        let dir = std::env::temp_dir().join(format!("shardx-widevine-proxy-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-widevine-proxy-{}", std::process::id()));
         // A proxy that is not there fails the fetch: nothing goes around it.
         let dead = ProxyEntry { host: "127.0.0.1".into(), port: 9, ..base.clone() };
         assert!(fetch(Some(&dead), "158.0.8127.36", None, &dir.join("dead"), false).await.is_err());

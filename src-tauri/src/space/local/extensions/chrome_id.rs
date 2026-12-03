@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn path_id_follows_links_and_key_wins() {
-        let dir = std::env::temp_dir().join(format!("shardx-chromeid-{}", uuid::Uuid::new_v4().simple()));
+        let dir = std::env::temp_dir().join(format!("monet-chromeid-{}", uuid::Uuid::new_v4().simple()));
         let real = dir.join("real");
         std::fs::create_dir_all(&real).unwrap();
         std::fs::write(real.join("manifest.json"), r#"{"name":"x","version":"1","manifest_version":3}"#).unwrap();

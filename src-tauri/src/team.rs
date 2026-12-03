@@ -457,7 +457,7 @@ pub async fn join(server: &str, token: &str) -> Result<SpaceState> {
         Err(e) => bail!(join_refused(&base, &e)),
     };
     if !crate::space::perm::is_key(&me.perm_key) {
-        bail!("{base} gave no key to check permissions with: is it a ShardBrowser team server?");
+        bail!("{base} gave no key to check permissions with: is it a MonetBrowser team server?");
     }
     if c.server_key().as_deref() != Some(me.perm_key.as_str()) {
         bail!("{base} checks permissions with another key than the one it proved itself with");

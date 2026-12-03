@@ -869,7 +869,7 @@ fn two_renames(p: &Paths, ops: &Ops) -> Result<(), Failure> {
         if ops.move_to(&aside, &live).is_err() {
             return Err(Failure::new(
                 Kind::Swap,
-                format!("the update failed ({e}), and the installed version could not be put back yet; it is put back the next time ShardBrowser starts"),
+                format!("the update failed ({e}), and the installed version could not be put back yet; it is put back the next time MonetBrowser starts"),
             ));
         }
         return Err(Failure::new(Kind::Swap, format!("the update failed ({e}); the installed version is unchanged and the update is kept")));

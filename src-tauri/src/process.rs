@@ -1,4 +1,4 @@
-// Tracker for launched ShardX child processes; keyed by profile_id.
+// Tracker for launched browser child processes; keyed by profile_id.
 
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -793,7 +793,7 @@ mod tests {
 
     #[cfg(unix)]
     fn tmp_udd() -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("shardx-stop-{}", uuid::Uuid::new_v4().simple()));
+        let p = std::env::temp_dir().join(format!("monet-stop-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&p).unwrap();
         p
     }
