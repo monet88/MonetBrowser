@@ -10,24 +10,10 @@ import {
   type ParamSpec,
   type Project,
 } from "../../entities/automation";
-import { MultiSelect, type MSOption } from "../../shared/ui/MultiSelect";
 import { StepIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
-import {
-  psCountries,
-  psRegions,
-  psCities,
-  psResiIsps,
-} from "../../entities/proxyshard";
 import { SelectField } from "../../shared/ui/SelectField";
 import { NumField } from "../../shared/ui/NumField";
-
-/** The one code in a comma list, if there is exactly one — dependent lists
- *  (region needs a country, city needs a region…) only load for a single pick. */
-function single(v: unknown): string {
-  const list = String(v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return list.length === 1 ? list[0] : "";
-}
 
 /** Every saved project, loaded once and shared by the pickers below. */
 function useProjects(): Project[] {
@@ -113,74 +99,6 @@ function ProjectStepField({
     </div>
   );
 }
-
-/** A searchable multi-select for a residential location dimension, with options
- *  loaded from ProxyShard and each level depending on the one above it. */
-function ResiLocField({
-  source,
-  block,
-  onChange,
-}: {
-  source: "country" | "region" | "city" | "isp";
-  block: Block;
-  onChange: (v: string) => void;
-}) {
-  const t = useT();
-  const plan = String(block.params.plan ?? "standart");
-  const country = single(block.params.country);
-  const region = single(block.params.region);
-  const city = single(block.params.city);
-  const [opts, setOpts] = useState<MSOption[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  // The parent picks this level needs. Empty when it cannot load yet.
-  const gate =
-    source === "country" ? plan
-    : source === "region" ? (country ? `${plan}/${country}` : "")
-    : source === "city" ? (country && region ? `${plan}/${country}/${region}` : "")
-    : (plan === "premium" && country && region && city ? `${plan}/${country}/${region}/${city}` : "");
-
-  useEffect(() => {
-    if (!gate) { setOpts([]); return; }
-    let alive = true;
-    setLoading(true);
-    const req =
-      source === "country" ? psCountries(plan)
-      : source === "region" ? psRegions(plan, country)
-      : source === "city" ? psCities(plan, country, region)
-      : psResiIsps(plan, country, region, city);
-    req
-      .then((r: { results?: { code: string; name: string }[] }) => {
-        if (!alive) return;
-        setOpts((r.results ?? []).map((l) => ({ value: l.code, label: l.name || l.code })));
-      })
-      .catch(() => alive && setOpts([]))
-      .finally(() => alive && setLoading(false));
-    return () => { alive = false; };
-  }, [gate]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const need =
-    source === "region" && !country ? t("stepDetails.needCountry")
-    : source === "city" && !region ? t("stepDetails.needRegion")
-    : source === "isp" && plan !== "premium" ? t("stepDetails.ispPremiumOnly")
-    : source === "isp" && !city ? t("stepDetails.needCity")
-    : "";
-
-  return (
-    <MultiSelect
-      value={String(block.params[source] ?? "")}
-      onChange={onChange}
-      options={opts}
-      loading={loading}
-      disabled={!!need}
-      placeholder={need || t("stepDetails.anyPlaceholder")}
-      // Only the country picks several (a random one each run). The deeper
-      // levels are a single choice, and only when exactly one country is set.
-      single={source !== "country"}
-    />
-  );
-}
-
 
 /** The browser's element picker, for the step's target. */
 export type PickControl = {
@@ -436,15 +354,7 @@ function ParamField({ block, prm, onParam, onSecret }: {
     <label className="flex flex-col gap-1.5">
       <span className={CAPTION}>{label}</span>
       {row(
-        prm.kind === "resiloc" ? (
-          <div className="min-w-0 flex-1">
-            <ResiLocField
-              source={prm.name as "country" | "region" | "city" | "isp"}
-              block={block}
-              onChange={(v) => onParam(block.id, prm.name, v)}
-            />
-          </div>
-        ) : prm.kind === "textarea" ? (
+        prm.kind === "textarea" ? (
           <Textarea
             wrapperClassName="min-w-0 flex-1"
             className="mono"

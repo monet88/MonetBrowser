@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { IconButton } from "@proxyshard/shardx-ui-kit";
 import { EyeIcon, EyeOffIcon } from "../../shared/icons";
 import { CountryFlag } from "../../shared/ui/CountryFlag";
-import { SelectField } from "../../shared/ui/SelectField";
 import { PropertyRow, PropertySheet, PropertyValue } from "../../shared/ui/peek";
-import { toast } from "../../shared/model/toast";
 import { useT } from "../../shared/i18n";
 import type { ProxyEntry } from "../../entities/proxy";
-import { PS_SIGNATURES, psActive, psSignatureSet } from "../../entities/proxyshard";
 
 const KIND = { socks5: "SOCKS5", http: "HTTP", https: "HTTPS" } as const;
 
@@ -71,44 +68,6 @@ export function Details({ proxy: p }: { proxy: ProxyEntry }) {
         </PropertyRow>
         {row("notes", t("proxyPeek.notes"), p.notes || t("peek.noNotes"), { empty: !p.notes, wrap: true, selectable: !!p.notes })}
       </div>
-      <Signature proxy={p} />
     </PropertySheet>
-  );
-}
-
-/// A proxy from a ProxyShard DC/ISP order (its notes carry the order id) can
-/// change the p0f OS signature of its IP. It applies at once, as a command
-/// does: it changes the order at ProxyShard, not this proxy's saved fields.
-function Signature({ proxy }: { proxy: ProxyEntry }) {
-  const t = useT();
-  const orderId = useMemo(() => {
-    const m = proxy.notes.match(/ProxyShard (?:order|订单) (\d+)/);
-    return m ? Number(m[1]) : null;
-  }, [proxy.notes]);
-  const [current, setCurrent] = useState("");
-  useEffect(() => {
-    if (!orderId) return;
-    let alive = true;
-    psActive(orderId)
-      .then((r) => { if (alive) setCurrent((r.data ?? []).find((d: { ip: string }) => d.ip === proxy.host)?.signature ?? ""); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [orderId, proxy.host]);
-  if (!orderId) return null;
-  return (
-    <div className="mt-stack-md">
-      <SelectField
-        label={t("proxyEditor.signatureLabel", { n: orderId })}
-        value={current}
-        placeholder={t("proxyEditor.signatureKeep")}
-        options={PS_SIGNATURES}
-        onChange={(sig) => {
-          if (!sig || sig === current) return;
-          psSignatureSet(orderId, [{ ip: proxy.host, signature: sig }])
-            .then(() => { setCurrent(sig); toast.ok(t("proxyEditor.p0fSet", { sig })); })
-            .catch((e) => toast.fail({ title: t("proxyEditor.p0fFailed"), detail: e }));
-        }}
-      />
-    </div>
   );
 }

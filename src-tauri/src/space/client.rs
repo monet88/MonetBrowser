@@ -1516,11 +1516,10 @@ mod tests {
     }
 
     /// Files that talk HTTP or open sockets for something other than a team.
-    const OTHER_TRAFFIC: [(&str, &str); 12] = [
+    const OTHER_TRAFFIC: [(&str, &str); 11] = [
         ("process/close.rs", "Stop's Browser.close on a launched browser's own devtools"),
         ("live_e2e.rs", "the live end-to-end harness, run by hand: a test site, a proxy, CDP, the server raw"),
         ("runtime.rs", "engine and launcher downloads"),
-        ("psapi.rs", "the ProxyShard billing API"),
         ("mcp_setup.rs", "the MCP server download"),
         ("gpu_caps.rs", "the engine's own devtools on localhost"),
         ("cdp.rs", "CDP to the launched browsers"),

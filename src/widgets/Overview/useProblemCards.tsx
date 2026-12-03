@@ -2,9 +2,7 @@ import { useMemo } from "react";
 import type { BadgeColor } from "@proxyshard/shardx-ui-kit";
 import { may, useProfile, useProfileUi } from "../../entities/profile";
 import { useProxy } from "../../entities/proxy";
-import { isLifetime, type PlanUsage } from "../../entities/proxyshard";
 import { hideSignal, type Signal, type SignalInput, type SignalKind } from "../../entities/signals";
-import { tierLabel } from "../../features/proxyshard";
 import { AUTO_LANG, AUTO_TZ, LOCALES } from "../../shared/constants";
 import { intlLocale, translate, useLang, type Lang } from "../../shared/i18n";
 import { countryWord } from "../../shared/lib/geo";
@@ -53,15 +51,7 @@ function useLangT(): { t: T; lang: Lang } {
   return useMemo(() => ({ t: (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars), lang }), [lang]);
 }
 
-const DAY = 86_400_000;
-
-/** "1.2 GB", "10 GB": one decimal at most. */
-function gb(bytes: number, lang: Lang, unit = true): string {
-  const n = new Intl.NumberFormat(intlLocale(lang), { maximumFractionDigits: 1 }).format(bytes / 1024 ** 3);
-  return unit ? `${n} GB` : n;
-}
 const clock = (ms: number, lang: Lang) => new Intl.DateTimeFormat(intlLocale(lang), { hour: "numeric", minute: "2-digit" }).format(ms);
-const day = (ms: number, lang: Lang) => new Intl.DateTimeFormat(intlLocale(lang), { month: "short", day: "numeric" }).format(ms);
 
 /** A backend's reason in plain words, where it is a known one. */
 function reasonOf(raw: string, t: T): string {
@@ -109,17 +99,16 @@ function retest(ids: string[]) {
   return useProxy.getState().bulkTest(ids);
 }
 
-/** The cards for the true signals, in risk order. `topUp` opens the Top up
- *  dialog for a plan. */
-export function useProblemCards(signals: Signal[], input: SignalInput, scopeKey: string, topUp: (plan: PlanUsage) => void): CardModel[] {
+/** The cards for the true signals, in risk order. */
+export function useProblemCards(signals: Signal[], input: SignalInput, scopeKey: string): CardModel[] {
   const { t, lang } = useLangT();
   return useMemo(
-    () => signals.map((s) => cardOf(s, input, t, lang, () => hideSignal(s, scopeKey), topUp)),
-    [signals, input, scopeKey, t, lang, topUp],
+    () => signals.map((s) => cardOf(s, input, t, lang, () => hideSignal(s, scopeKey))),
+    [signals, input, scopeKey, t, lang],
   );
 }
 
-function cardOf(s: Signal, input: SignalInput, t: T, lang: Lang, hide: () => void, topUp: (plan: PlanUsage) => void): CardModel {
+function cardOf(s: Signal, input: SignalInput, t: T, lang: Lang, hide: () => void): CardModel {
   const profiles = (n: number) => (n === 1 ? t("overview.profilesOne", { n }) : t("overview.profilesMany", { n }));
   const more = (n: number) => (n > 0 ? t("overview.more", { n }) : null);
   const names = new Map(input.profiles.map((p) => [p.id, p.name]));
@@ -165,50 +154,6 @@ function cardOf(s: Signal, input: SignalInput, t: T, lang: Lang, hide: () => voi
           : t("overview.leakLanguageOn", { name: first.name, language: languageName, ip }),
         fix: { id: "match", label: t("overview.matchProxy"), run: () => matchProxy(mismatch.map((m) => m.id), names, t) },
         more: more(mismatch.length - 1),
-      };
-    }
-    case "proxyBalance": {
-      const { plan, low, daysLeft } = s.detail;
-      const label = t("overview.balance");
-      const name = t("overview.planName", { tier: tierLabel(t, plan.tier) });
-      const now = input.now;
-      const endsIn = plan.endsAt !== null ? Math.ceil((plan.endsAt - now) / DAY) : null;
-      const pill = low && plan.remain !== null
-        ? t("overview.balanceLeft", { amount: gb(plan.remain, lang) })
-        : endsIn === null || endsIn < 0 ? t("overview.balanceEnded")
-        : endsIn === 0 ? t("overview.balanceEndsToday")
-        : endsIn === 1 ? t("overview.balanceEndsTomorrow")
-        : t("overview.balanceEndsIn", { n: endsIn });
-      let what: string;
-      if (low) {
-        what = daysLeft === null ? t("overview.balanceAlmostOut", { plan: name })
-          : daysLeft <= 1 ? t("overview.balanceRunsOutDay", { plan: name })
-          : t("overview.balanceRunsOut", { plan: name, n: daysLeft });
-      } else {
-        const date = plan.endsAt !== null ? day(plan.endsAt, lang) : "";
-        what = plan.endsAt !== null && plan.endsAt < now ? t("overview.balanceEndedOn", { plan: name, date }) : t("overview.balanceEndsOn", { plan: name, date });
-      }
-      // Running low, ended, or ending soon: what the profiles on the plan then lose.
-      const why = low ? t("overview.mattersBalanceLow") : plan.endsAt !== null && plan.endsAt < now ? t("overview.mattersBalanceEnded") : t("overview.mattersBalanceEnds");
-      const usage = plan.total !== null && plan.spent !== null
-        ? {
-          share: Math.min(1, Math.max(0, plan.spent / plan.total)),
-          used: t("overview.balanceUsed", { used: gb(plan.spent, lang, false), total: gb(plan.total, lang) }),
-          // A plan with no end (residential traffic; the API's 2125) has no date to print.
-          ends: plan.endsAt !== null && !isLifetime(plan, now) ? t("overview.balanceEnds", { date: day(plan.endsAt, lang) }) : null,
-        }
-        : null;
-      const fix: CardAction = low && plan.orderId !== null
-        ? { id: "topUp", label: t("overview.topUp"), run: () => topUp(plan) }
-        : { id: "open", label: t("overview.openProxyShard"), run: () => useNav.getState().setSection("proxyshard") };
-      return {
-        kind: s.kind, label, pill: { color: "warning", text: pill }, what, why, usage,
-        detail: usage ? `${usage.used}${usage.ends ? `, ${usage.ends}` : ""}` : "",
-        fix,
-        more: s.count === 0 ? null : s.count === 1 ? t("overview.usedByOne", { n: 1 }) : t("overview.usedByMany", { n: s.count }),
-        // No profile here uses it: the plan's own page.
-        show: s.ids.length > 0 ? () => showOnly(label, s.ids) : () => useNav.getState().setSection("proxyshard"),
-        hide, risk: false,
       };
     }
     case "failedToday": {

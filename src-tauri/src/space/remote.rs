@@ -391,12 +391,53 @@ pub fn row_after(w: &Written, card: Option<Card>, before: Option<&ProfileRow>) -
     }
 }
 
+/// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+/// An ISO 8601 timestamp (`Z`, offset, or naive UTC) as unix seconds.
+fn parse_iso_ts(s: &str) -> Option<i64> {
+    let s = s.trim();
+    let b = s.as_bytes();
+    if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || (b[10] != b'T' && b[10] != b' ') {
+        return None;
+    }
+    let num = |a: usize, z: usize| s.get(a..z)?.parse::<i64>().ok();
+    let secs = days_from_civil(num(0, 4)?, num(5, 7)?, num(8, 10)?) * 86400
+        + num(11, 13)? * 3600
+        + num(14, 16)? * 60
+        + num(17, 19)?;
+    let mut rest = &s[19..];
+    if let Some(r) = rest.strip_prefix('.') {
+        rest = r.trim_start_matches(|c: char| c.is_ascii_digit());
+    }
+    let offset = match rest.as_bytes().first() {
+        None | Some(b'Z') | Some(b'z') => 0,
+        Some(&sign @ (b'+' | b'-')) => {
+            let digits: String = rest[1..].chars().filter(|c| c.is_ascii_digit()).collect();
+            let h: i64 = digits.get(0..2)?.parse().ok()?;
+            let m: i64 = digits.get(2..4).and_then(|x| x.parse().ok()).unwrap_or(0);
+            let off = h * 3600 + m * 60;
+            if sign == b'+' { off } else { -off }
+        }
+        _ => return None,
+    };
+    Some(secs - offset)
+}
+
 /// A launcher date ("@<unix seconds>", or ISO from older or imported data) as unix seconds.
 pub fn stamp_secs(stamp: Option<&str>) -> Option<u64> {
     let s = stamp?.trim();
     let secs = match s.strip_prefix('@') {
         Some(n) => n.parse::<i64>().ok()?,
-        None => crate::psapi::parse_ts(&Value::String(s.to_string()))?,
+        None => parse_iso_ts(s)?,
     };
     u64::try_from(secs).ok().filter(|&t| t > 0)
 }
@@ -732,6 +773,8 @@ mod tests {
         assert_eq!(stamp_secs(Some("@1700000000")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2023-11-14T22:13:20Z")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2023-11-15T00:13:20+02:00")), Some(1_700_000_000));
+        assert_eq!(stamp_secs(Some("2026-10-21T10:00:00.123456Z")), Some(1_792_576_800));
+        assert_eq!(stamp_secs(Some("2026-10-21 10:00:00")), Some(1_792_576_800));
         for junk in [None, Some(""), Some("@"), Some("@-5"), Some("@0"), Some("yesterday")] {
             assert_eq!(stamp_secs(junk), None, "{junk:?}");
         }

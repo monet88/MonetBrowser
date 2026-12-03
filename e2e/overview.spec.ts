@@ -202,62 +202,6 @@ test("Location leak (b): a hand-set timezone on another country's IP; Match prox
   expect(await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.profiles["c31d92f1"].timezone)).toBe("auto");
 });
 
-test("Proxy balance: a plan under 15 % says how long it lasts, shows its usage, and Top up opens the dialog", async ({ page }) => {
-  await page.addInitScript((gb) => {
-    (window as unknown as { __shardxMockTraffic: unknown }).__shardxMockTraffic = { premium: { data: 10 * gb, data_remain: 1.2 * gb, data_spent: 8.8 * gb, proxy_password: "" } };
-  }, GB);
-  await openApp(page);
-  const balance = card(page, "proxyBalance");
-  await expect(balance.getByText("1.2 GB left")).toBeVisible();
-  await expect(balance).toContainText("Premium residential runs out in about a day");
-  // A residential plan has no end to print (owner, 2026-10-07: Lifetime).
-  await expect(balance.locator("[data-card-usage]")).toHaveText(/^8\.8 of 10 GB used$/);
-  await expect(balance).not.toContainText("Ends");
-  await expect(balance.locator("[data-card-more]")).toHaveText("2 profiles use it");
-  // Money comes after an account at risk.
-  expect(await overview(page).locator("[data-problem-card]").evaluateAll((els) => els.map((el) => el.getAttribute("data-problem-card")))).toEqual(["locationLeak", "proxyBalance"]);
-  await balance.getByRole("button", { name: "Top up" }).click();
-  await expect(page.getByRole("dialog", { name: "Buy traffic" })).toBeVisible();
-});
-
-// Review I3: a plan changed elsewhere does not stay wrong for days. The plans
-// are read again when the window comes back (at most every five minutes) and
-// right after a top-up here; the card changes in place, the list stays put.
-test("Proxy balance follows its plan: read again on focus after five minutes and after a top-up, in place", async ({ page }) => {
-  const traffic = (remain: number) => ({ premium: { data: 10 * GB, data_remain: remain * GB, data_spent: (10 - remain) * GB, proxy_password: "" } });
-  await page.addInitScript((t) => { (window as unknown as { __shardxMockTraffic: unknown }).__shardxMockTraffic = t; }, traffic(1.2));
-  await openApp(page);
-  const balance = card(page, "proxyBalance");
-  await expect(balance.getByText("1.2 GB left")).toBeVisible();
-  const first = row(page, "Amazon US seller");
-  const y = (await boxOf(first)).y;
-  const setTraffic = (remain: number) => page.evaluate((t) => { (window as unknown as { __shardxMockTraffic: unknown }).__shardxMockTraffic = t; }, traffic(remain));
-  const reads = () => page.evaluate(() => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls.ps_profile_traffic ?? 0);
-  const focus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
-
-  // Back within five minutes: no read.
-  await setTraffic(1.1);
-  const before = await reads();
-  await focus();
-  await waitForIdle(page);
-  expect(await reads()).toBe(before);
-  // Six minutes on: read again, and the card says so in place.
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.setFixedTime(now + 6 * 60_000);
-  await focus();
-  await expect(balance.getByText("1.1 GB left")).toBeVisible();
-  expect((await boxOf(first)).y).toBe(y);
-
-  // A top-up here: read again at once.
-  await setTraffic(1.4);
-  await balance.getByRole("button", { name: "Top up" }).click();
-  const dialog = page.getByRole("dialog", { name: "Buy traffic" });
-  await dialog.getByRole("button", { name: "Buy 5 GB" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(balance.getByText("1.4 GB left")).toBeVisible();
-  expect((await boxOf(first)).y).toBe(y);
-});
-
 test("Failed today: a start that fails says why in words, with Try again; the tile says Failed to start", async ({ page }) => {
   await page.addInitScript(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["aed41005"]; });
   await openApp(page);

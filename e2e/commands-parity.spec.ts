@@ -128,11 +128,10 @@ test("the palette's first group prints the row menu's names and keys for the sam
 // aria-keyshortcuts value or a menu of actions by hand.
 //
 // Still built by hand, listed (ORDER R19), because the registry has no
-// commands for their areas yet: the Proxies header's "Buy proxies" (a link
-// out), the Trash header's "Restore all", the Fingerprints and ProxyShard
-// header menus and "Add extension" (F3), Fingerprint Peek's menu (F12a), and
-// the Bookmarks, Extensions and Fingerprints row and card menus (F26, F27).
-// None of them prints a key.
+// commands for their areas yet: the Trash header's "Restore all", the
+// Fingerprints header menu and "Add extension" (F3), Fingerprint Peek's menu
+// (F12a), and the Bookmarks, Extensions and Fingerprints row and card menus
+// (F26, F27). None of them prints a key.
 // Read from the repo root, where Playwright runs (as security.spec does).
 const SRC = join(process.cwd(), "src");
 const ALLOWED = [/^features\/commands\//, /^shared\/commands\//, /^dev\//];

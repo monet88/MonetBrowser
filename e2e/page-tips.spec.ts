@@ -154,14 +154,13 @@ test("every page has its tip: two or three steps, each on its element or its pic
     ["extensions", ["extensionsAdd", "extensionsHelp"]],
     ["bookmarks", ["bookmarksAdd", "bookmarksHelp"]],
     ["automation", ["automationProject", "automationEditor", "automationHelp"]],
-    ["proxyshard", ["proxyshardBuy", "proxyshardHelp"]],
     ["settings", ["settingsSave", "settingsHelp"]],
     ["trash", ["trashPage", "trashHelp"]],
   ];
   // Profiles has none: its part is the start of the full tour.
   expect(registry).toEqual(Object.fromEntries(plan));
-  // A step may stand in the middle with no element: no project open, no ProxyShard key.
-  const loose = new Set(["automationEditor", "proxyshardBuy"]);
+  // A step may stand in the middle with no element: no project open.
+  const loose = new Set(["automationEditor"]);
   for (const [section, ids] of plan) {
     await goTo(page, section);
     for (const [i, id] of ids.entries()) {

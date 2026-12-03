@@ -148,13 +148,12 @@ export function reviewLines(blocks: Block[], rules: TrafficRule[] = [], modules:
       // operator chose — not worth reviewing.
       const path = typeof p.path === "string" ? p.path.trim() : "";
       if (path) out.push({ step, what: t("automationReview.screenshot", { path: text(path) }) });
-    } else if (b.kind === "proxy.set" || b.kind === "proxy.generate" || b.kind === "proxy.residential") {
+    } else if (b.kind === "proxy.set") {
       out.push({ step, what: t("automationReview.proxyChange") });
     } else if (b.kind === "proxy.swap") {
       // Hot-swaps the running browser's proxy for this run only — it saves
-      // nothing to the profile (runner.rs:1687-1697), unlike proxy.set/
-      // generate/residential above. An empty proxy means a direct connection
-      // from this computer's own address.
+      // nothing to the profile (runner.rs:1687-1697), unlike proxy.set above.
+      // An empty proxy means a direct connection from this computer's own address.
       const proxy = typeof p.proxy === "string" ? p.proxy.trim() : "";
       out.push({ step, what: proxy ? t("automationReview.proxySwap") : t("automationReview.proxySwapDirect") });
     } else if (b.kind === "profile.delete") {

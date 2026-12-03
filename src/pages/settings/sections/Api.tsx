@@ -7,7 +7,6 @@ import { DetailRow, DetailsCard } from "../../../shared/ui/DetailsCard";
 import { NumField } from "../../../shared/ui/NumField";
 import { toast } from "../../../shared/model/toast";
 import { confirmModal } from "../../../shared/lib/confirm";
-import { withUtm } from "../../../shared/lib/utils";
 import { apiRegenerateToken, apiServerAtStart, mcpDownload, type ApiInfo, type Settings } from "../../../entities/settings";
 import { LoadError } from "../../../shared/ui/ListStates";
 import { useT } from "../../../shared/i18n";
@@ -77,7 +76,7 @@ export function ApiSection({ s, saved, setS, api, setApi, apiError, retryApi }: 
               <a
                 href={API_DOCS}
                 className="text-primary-text underline underline-offset-2"
-                onClick={(e) => { e.preventDefault(); openUrl(withUtm(API_DOCS)).catch(() => {}); }}
+                onClick={(e) => { e.preventDefault(); openUrl(API_DOCS).catch(() => {}); }}
               >
                 {t("settings.apiLearnMore")}
               </a>

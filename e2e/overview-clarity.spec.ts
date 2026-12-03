@@ -12,7 +12,6 @@ type Mock = {
     save: () => void;
   };
 };
-const GB = 1024 ** 3;
 const overview = (page: Page) => page.locator("[data-overview]");
 const card = (page: Page, kind: string) => overview(page).locator(`[data-problem-card='${kind}']`);
 const heading = (page: Page, name: RegExp) => overview(page).getByRole("button", { name });
@@ -36,21 +35,14 @@ test("the section reads \"Problems to fix\", not \"Needs you\"", async ({ page }
 });
 
 test("each card shows what is wrong, why it matters and one fix", async ({ page }) => {
-  await page.addInitScript((gb) => {
-    (window as unknown as { __shardxMockTraffic: unknown }).__shardxMockTraffic = { premium: { data: 10 * gb, data_remain: 1.2 * gb, data_spent: 8.8 * gb, proxy_password: "" } };
-  }, GB);
   await openApp(page);
   const leak = card(page, "locationLeak");
   await expect(leak).toContainText("1 of 2 profiles starts on your real IP");
   await expect(leak.locator("[data-card-why]")).toHaveText("Sites can see your real IP and link your profiles to you.");
   await expect(leak.getByRole("button", { name: "Assign proxy" })).toHaveCount(1);
-  const balance = card(page, "proxyBalance");
-  await expect(balance).toContainText("Premium residential runs out in about a day");
-  await expect(balance.locator("[data-card-why]")).toHaveText("Profiles on this plan stop loading pages when the traffic runs out.");
-  await expect(balance.getByRole("button", { name: "Top up" })).toHaveCount(1);
   // Every card, whatever its kind: a title, a severity word, what, why and a fix.
   const cards = overview(page).locator("[data-problem-card]");
-  expect(await cards.count()).toBeGreaterThanOrEqual(2);
+  expect(await cards.count()).toBeGreaterThanOrEqual(1);
   for (const c of await cards.all()) {
     await expect(c.locator("[data-card-main]")).not.toHaveText("");
     await expect(c.locator("[data-card-why]")).not.toHaveText("");

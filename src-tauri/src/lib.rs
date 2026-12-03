@@ -12,7 +12,6 @@ mod launch;
 mod mcp_setup;
 mod migrate;
 mod process;
-mod psapi;
 mod runtime;
 mod settings;
 mod store;
@@ -2305,72 +2304,6 @@ fn api_regenerate_token() -> Result<Value, String> {
     }))
 }
 
-// ---- ProxyShard billing API ----
-
-/// Saved billing-API key (empty string when unset).
-#[tauri::command]
-fn ps_get_key() -> Result<String, String> {
-    psapi::get_key().map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn ps_set_key(key: String) -> Result<(), String> {
-    psapi::set_key(key).map_err(|e| e.to_string())
-}
-
-/// Account profile (email, active_orders, wallet_balance cents) — also acts
-/// as the "is the key valid?" probe.
-#[tauri::command]
-async fn ps_me() -> Result<Value, String> {
-    psapi::call("GET", "/user/api/me", &[], None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_orders(status: String, offset: Option<i64>, limit: Option<i64>) -> Result<Value, String> {
-    let mut q = vec![("status".to_string(), status)];
-    if let Some(o) = offset {
-        q.push(("offset".into(), o.to_string()));
-    }
-    if let Some(l) = limit {
-        q.push(("limit".into(), l.to_string()));
-    }
-    psapi::call("GET", "/user/api/orders", &q, None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_order(id: i64) -> Result<Value, String> {
-    psapi::call("GET", &format!("/user/api/orders/{id}"), &[], None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_active(order_id: i64) -> Result<Value, String> {
-    psapi::call(
-        "GET",
-        "/user/api/proxies/active",
-        &[("order_id".into(), order_id.to_string())],
-        None,
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// Pull an order's active proxies into the local proxy list. Returns count added.
-#[tauri::command]
-async fn ps_import_order(order_id: i64, kind: String, epoch: Option<u64>) -> Result<usize, String> {
-    let t = ticket(epoch)?;
-    psapi::import_order_proxies(&t, order_id, kind)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-/// The public trial offer. No API key: the one call in this app that asks the
-/// site API rather than the billing API.
 /// The space the launcher works in, the teams it has joined, and this device's
 /// name. No token ever comes back from here.
 #[tauri::command]
@@ -2580,198 +2513,6 @@ async fn team_my_access(team_id: String) -> Result<Vec<team_model::Grant>, Strin
     space::admin::my_access(&team_id).await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-async fn ps_trial_offer() -> Result<Value, String> {
-    psapi::trial_offer().await.map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_products() -> Result<Value, String> {
-    psapi::call("GET", "/user/api/proxies/products", &[], None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_available_count() -> Result<Value, String> {
-    psapi::call("GET", "/user/api/proxies/available-count", &[], None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_resi_isps(
-    tier: String,
-    country: String,
-    region: String,
-    city: String,
-) -> Result<Value, String> {
-    // Registered in every configuration — the handler list is one literal and
-    // cannot be gated per entry — so say so when the code behind it is absent.
-    #[cfg(not(feature = "automation"))]
-    {
-        let _ = (tier, country, region, city);
-        return Err("this build has no ProxyShard support".into());
-    }
-    #[cfg(feature = "automation")]
-    psapi::resi_isps(&tier, &country, &region, &city)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_calculate(
-    product: String,
-    location: Option<String>,
-    cycle: Option<String>,
-    quantity: Option<i64>,
-    promo_code: Option<String>,
-    addons_json: Option<String>,
-) -> Result<Value, String> {
-    let mut q = vec![("product".to_string(), product)];
-    if let Some(v) = location.filter(|s| !s.is_empty()) {
-        q.push(("location".into(), v));
-    }
-    if let Some(v) = cycle.filter(|s| !s.is_empty()) {
-        q.push(("cycle".into(), v));
-    }
-    if let Some(v) = quantity {
-        q.push(("quantity".into(), v.to_string()));
-    }
-    if let Some(v) = promo_code.filter(|s| !s.is_empty()) {
-        q.push(("promo_code".into(), v));
-    }
-    // JSON array of add-ons, e.g. [{"addon_key":"p0f_slots","qty":5}].
-    // reqwest URL-encodes the value.
-    if let Some(v) = addons_json.filter(|s| !s.is_empty()) {
-        q.push(("addons_json".into(), v));
-    }
-    psapi::call("GET", "/user/api/orders/calculate", &q, None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_purchase(body: Value) -> Result<Value, String> {
-    psapi::call("POST", "/user/api/orders/purchase", &[], Some(body))
-        .await
-        .map_err(|e| e.to_string())
-}
-
-/// Buy extra GB of residential traffic for an order.
-#[tauri::command]
-async fn ps_add_bandwidth(id: i64, amount: i64, promo_code: Option<String>) -> Result<Value, String> {
-    let mut body = serde_json::json!({ "amount": amount });
-    if let Some(p) = promo_code.filter(|s| !s.is_empty()) {
-        body["promo_code"] = Value::String(p);
-    }
-    psapi::call(
-        "POST",
-        &format!("/user/api/orders/{id}/add-bandwidth"),
-        &[],
-        Some(body),
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// Account-owner traffic for a residential proxy type ("standart" | "premium").
-/// The ProxyShard page's Usage section (`psapi::usage`).
-#[tauri::command]
-async fn ps_usage(range: String) -> Result<Value, String> {
-    psapi::usage(&range).await.map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_profile_traffic(proxy_type: String) -> Result<Value, String> {
-    psapi::call(
-        "GET",
-        "/user/api/proxies/profile",
-        &[("proxy_type".into(), proxy_type)],
-        None,
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_renew(id: i64) -> Result<Value, String> {
-    psapi::call("POST", &format!("/user/api/orders/{id}/renew"), &[], None)
-        .await
-        .map_err(|e| e.to_string())
-}
-
-/// Residential location reference data (for the proxy generator).
-#[tauri::command]
-async fn ps_countries(proxy_type: String) -> Result<Value, String> {
-    psapi::call(
-        "GET",
-        "/user/api/proxies/countries",
-        &[("proxy_type".into(), proxy_type)],
-        None,
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_regions(proxy_type: String, country_code: String) -> Result<Value, String> {
-    psapi::call(
-        "GET",
-        "/user/api/proxies/regions",
-        &[
-            ("proxy_type".into(), proxy_type),
-            ("country_code".into(), country_code),
-        ],
-        None,
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn ps_cities(proxy_type: String, country_code: String, region_code: String) -> Result<Value, String> {
-    psapi::call(
-        "GET",
-        "/user/api/proxies/cities",
-        &[
-            ("proxy_type".into(), proxy_type),
-            ("country_code".into(), country_code),
-            ("region_code".into(), region_code),
-        ],
-        None,
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// Assign OS-fingerprint signatures to proxy IPs (consumes p0f slots).
-/// `items` is an array of `{ ip, signature }`.
-#[tauri::command]
-async fn ps_signature_set(order_id: i64, items: Value) -> Result<Value, String> {
-    psapi::call(
-        "POST",
-        &format!("/user/api/orders/{order_id}/signature/set"),
-        &[],
-        Some(serde_json::json!({ "items": items })),
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// Set/clear an order's tag.
-#[tauri::command]
-async fn ps_set_tag(id: i64, tag: String) -> Result<Value, String> {
-    psapi::call(
-        "POST",
-        &format!("/user/api/orders/{id}/tag"),
-        &[],
-        Some(serde_json::json!({ "tag": tag })),
-    )
-    .await
-    .map_err(|e| e.to_string())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// Bring the main window back from the tray / minimized state and focus it.
 fn show_main_window(app: &tauri::AppHandle) {
@@ -2952,15 +2693,6 @@ pub fn run() {
             host_hardware,
             api_info,
             api_regenerate_token,
-            ps_get_key,
-            ps_set_key,
-            ps_me,
-            ps_orders,
-            ps_order,
-            ps_active,
-            ps_import_order,
-            ps_products,
-            ps_trial_offer,
             space_state,
             space_set,
             team_join,
@@ -2990,19 +2722,6 @@ pub fn run() {
             sync_set_device_name,
             profile_sync_set,
             profile_sync_take,
-            ps_available_count,
-            ps_resi_isps,
-            ps_calculate,
-            ps_purchase,
-            ps_add_bandwidth,
-            ps_profile_traffic,
-            ps_usage,
-            ps_renew,
-            ps_set_tag,
-            ps_countries,
-            ps_regions,
-            ps_cities,
-            ps_signature_set,
             cookies_export,
             cookies_export_to_file,
             cookies_import,
