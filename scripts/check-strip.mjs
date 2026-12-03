@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 // space and keeps a leading slash before a drive letter, so a checkout
 // under "My Project" or on Windows looked for files that are not there.
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const MARKERS = ["__shardxMock", "shardx-mock-state", "__shardxToast", "__shardxAnalytics", "src/dev"];
+const MARKERS = ["__shardxMock", "shardx-mock-state", "__shardxToast", "src/dev"];
 
 if (!existsSync(join(ROOT, "ui-kit/dist/index.js"))) {
   console.log("The kit is not built: run `npm run kit:build` first.");

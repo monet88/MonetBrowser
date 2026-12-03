@@ -187,15 +187,6 @@ function install(): void {
     unregisterListener(event: string, id: number) { listeners.get(event)?.delete(id); },
   };
 
-  // Keep dev sessions out of the real analytics stream.
-  let analyticsHits = 0;
-  const realFetch = window.fetch.bind(window);
-  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (/google-analytics\.com|analytics\.google\.com/.test(url)) { analyticsHits++; return Promise.resolve(new Response(null, { status: 204 })); }
-    return realFetch(input, init);
-  }) as typeof window.fetch;
-
   (window as any).__shardxMock = {
     get state() { return state; },
     /** Slow commands still in flight; 0 once the UI has what it asked for. */
@@ -204,8 +195,6 @@ function install(): void {
     windowArgs,
     calls,
     log,
-    /** Analytics hits the app sent (swallowed here, counted for tests). */
-    get analyticsHits() { return analyticsHits; },
     emit,
     /** The space's edition now. */
     get epoch() { return spaceEpoch(); },

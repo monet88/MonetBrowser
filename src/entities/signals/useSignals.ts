@@ -5,7 +5,6 @@ import {
   type ProfileFilters, type ProfileMeta, type ProfileView,
 } from "../profile";
 import { useProxy, type ProxyEntry } from "../proxy";
-import { planTierOf, usePsPlans } from "../proxyshard";
 import { tagsOf, useTags, type Tag } from "../tag";
 import { useMinuteClock } from "../../shared/lib/useNow";
 import { computeSignals, testedCountry, type Signal, type SignalInput, type SignalKind } from "./signals";
@@ -14,9 +13,9 @@ import { readLocales, useProfileLocales } from "./locales";
 
 type Stage = "idle" | "loading" | "done";
 /** How far the Profiles page's own reads have come (each its first pass):
- *  the last tests of the proxies profiles use, the timezone and language of
- *  the profiles those tests can judge, and the ProxyShard plans. */
-export const useSignalSources = create<{ tests: Stage; locales: Stage; plans: Stage }>(() => ({ tests: "idle", locales: "idle", plans: "idle" }));
+ *  the last tests of the proxies profiles use, and the timezone and language
+ *  of the profiles those tests can judge. */
+export const useSignalSources = create<{ tests: Stage; locales: Stage }>(() => ({ tests: "idle", locales: "idle" }));
 
 /** The proxies the profiles use, in the list's order: the ones whose last test a card can need. */
 function usedProxyIds(): string[] {
@@ -44,13 +43,6 @@ function judgedIds(): string[] {
   return profiles.filter((p) => p.proxy_id && known.has(p.proxy_id) && testedCountry(snapshots[p.proxy_id]) !== null).map((p) => p.id);
 }
 
-/** The residential tiers the profiles' proxies draw on. */
-function usedTiers() {
-  const { profiles, proxies } = useProfile.getState();
-  const used = new Set(profiles.map((p) => p.proxy_id));
-  return [...new Set(proxies.filter((x) => used.has(x.id)).map(planTierOf).filter((x) => x !== null))];
-}
-
 async function readTestsThenLocales() {
   await useProxy.getState().loadLastTests(usedProxyIds());
   useSignalSources.setState({ tests: "done", locales: "loading" });
@@ -58,15 +50,7 @@ async function readTestsThenLocales() {
   useSignalSources.setState({ locales: "done" });
 }
 
-async function readPlans() {
-  await usePsPlans.getState().load(usedTiers());
-  useSignalSources.setState({ plans: "done" });
-}
-
 let started = false;
-
-/** A plan read this long ago is read again when the window comes back. */
-const PLANS_STALE_MS = 5 * 60_000;
 
 /// What the problem cards read beyond the list, once per app session when
 /// the Profiles page opens, after the list is in and the page is idle, and
@@ -75,19 +59,14 @@ const PLANS_STALE_MS = 5 * 60_000;
 ///   the Proxies page read them; the rest at most four at a time, each once),
 ///   and again for a proxy that comes into use;
 /// - then the timezone and language of each profile on a proxy that passed
-///   its test (four at a time, each once), and of a profile that joins them;
-/// - the ProxyShard plans those proxies draw on, quietly (the ProxyShard
-///   page says what fails), and again in place when the window comes back
-///   and the last read is five minutes old or more (a plan changed on the
-///   website or another device).
+///   its test (four at a time, each once), and of a profile that joins them.
 /// Called from the page's mount effect, which runs after its first paint.
 export function loadSignalSources(): void {
   if (started) return;
   started = true;
   const go = () => whenIdle(() => {
-    useSignalSources.setState({ tests: "loading", plans: "loading" });
+    useSignalSources.setState({ tests: "loading" });
     void readTestsThenLocales();
-    void readPlans();
     useProfile.subscribe((s, prev) => {
       if (s.profiles !== prev.profiles || s.proxies !== prev.proxies) {
         whenIdle(() => void useProxy.getState().loadLastTests(usedProxyIds()).then(() => readLocales(judgedIds())));
@@ -96,7 +75,6 @@ export function loadSignalSources(): void {
     useProxy.subscribe((s, prev) => {
       if (s.snapshots !== prev.snapshots) whenIdle(() => void readLocales(judgedIds()));
     });
-    window.addEventListener("focus", () => void usePsPlans.getState().refresh(PLANS_STALE_MS));
   });
   if (useProfile.getState().status === "ready") { go(); return; }
   const stop = useProfile.subscribe((s) => {
@@ -133,8 +111,7 @@ export type SignalState = {
 /// What needs the user in the current Folder or View. Outside a View the
 /// cards count the Folder (filters a person sets narrow the list, not what
 /// needs them); inside one, the View's own saved query. A search being
-/// typed never changes them. The ProxyShard plans are the account's, in
-/// every scope.
+/// typed never changes them.
 export function useSignalState(): SignalState {
   const profiles = useProfile((s) => s.profiles);
   const proxies = useProfile((s) => s.proxies);
@@ -149,7 +126,6 @@ export function useSignalState(): SignalState {
   const locales = useProfileLocales((s) => s.byId);
   const startFailed = useProfile((s) => s.startFailed);
   const failReasons = useProfile((s) => s.failReasons);
-  const plans = usePsPlans((s) => s.plans);
   const hidden = useHiddenSignals((s) => s.hidden);
   const now = useMinuteClock((n) => n);
 
@@ -164,8 +140,8 @@ export function useSignalState(): SignalState {
   }, [profiles, proxies, query, running, tags, byProfile, now]);
 
   const input = useMemo<SignalInput>(
-    () => ({ profiles, scopeIds, running, proxies, snapshots, locales, startFailed, failReasons, plans, now }),
-    [profiles, scopeIds, running, proxies, snapshots, locales, startFailed, failReasons, plans, now],
+    () => ({ profiles, scopeIds, running, proxies, snapshots, locales, startFailed, failReasons, now }),
+    [profiles, scopeIds, running, proxies, snapshots, locales, startFailed, failReasons, now],
   );
   const scopeKey = viewId ? `view:${viewId}` : `folder:${folder}`;
   const all = useMemo(() => computeSignals(input), [input]);
@@ -173,24 +149,22 @@ export function useSignalState(): SignalState {
 
   // A hide whose card is no longer true here, or whose scope is gone, goes
   // (L3 review, N3). Only on what is read: the tests and the timezones for a
-  // leak, the tests for a failure, the plans for the balance.
+  // leak, the tests for a failure.
   const listIn = useProfile((s) => s.status === "ready");
   const testsIn = useSignalSources((s) => s.tests === "done");
   const localesIn = useSignalSources((s) => s.locales === "done");
-  const plansIn = useSignalSources((s) => s.plans === "done");
   useEffect(() => {
     if (!listIn) return;
     const settled = new Set<SignalKind>();
     if (testsIn) settled.add("failedToday");
     if (localesIn) settled.add("locationLeak");
-    if (plansIn) settled.add("proxyBalance");
     const folders = new Set(folderNamesOf(profiles, registry));
     const viewIds = new Set(allViews(views).map((v) => v.id));
     const exists = (scope: string) => scope === "folder:all"
       || (scope.startsWith("folder:") && folders.has(scope.slice("folder:".length)))
       || (scope.startsWith("view:") && viewIds.has(scope.slice("view:".length)));
     pruneHidden(scopeKey, settled, new Set(all.map((s) => s.kind)), exists);
-  }, [listIn, testsIn, localesIn, plansIn, all, scopeKey, profiles, registry, views]);
+  }, [listIn, testsIn, localesIn, all, scopeKey, profiles, registry, views]);
   return { signals, scopeKey, input };
 }
 

@@ -1268,100 +1268,6 @@ async fn run_block(
             run.log("attached a proxy to the profile");
             return Ok(Flow::Next);
         }
-        "proxy.generate" => {
-            if bound.id.is_empty() {
-                return Err(anyhow!("no profile to give a proxy to"));
-            }
-            let order = param(p, "order").map(|s| expand(s, vars));
-            let country = param(p, "country").map(|s| expand(s, vars).to_uppercase());
-            let line = crate::psapi::pick_proxy(order.as_deref(), country.as_deref()).await?;
-            let entry = proxy::parse_single(&line)
-                .ok_or_else(|| anyhow!("ProxyShard returned something unreadable"))?;
-            let mut stored = profile::load_raw(&bound.id)?;
-            stored.meta.inline_proxy = Some(entry);
-            stored.meta.proxy_id = None;
-            profile::save_raw(&mut stored)?;
-            run.log("took a proxy from ProxyShard and put it on the profile");
-            if let Some(into) = param(p, "into") {
-                vars.insert(check_var_name(into)?, line);
-            }
-            return Ok(Flow::Next);
-        }
-        "proxy.residential" => {
-            if bound.id.is_empty() {
-                return Err(anyhow!("no profile to give a proxy to"));
-            }
-            let ex = |k: &str| {
-                param(p, k)
-                    .map(|s| expand(s, vars))
-                    .filter(|s| !s.trim().is_empty())
-            };
-            // A selection field may hold several comma-separated choices (or
-            // "any"): pick one at random for this run, so a fleet spreads across
-            // them. Empty or "any" means "let the network decide".
-            let pick = |k: &str| -> Option<String> {
-                let raw = param(p, k).map(|s| expand(s, vars)).unwrap_or_default();
-                let opts: Vec<String> = raw
-                    .split(',')
-                    .map(|s| s.trim().to_string())
-                    .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("any"))
-                    .collect();
-                if opts.is_empty() {
-                    return None;
-                }
-                let idx = (uuid::Uuid::new_v4().as_bytes()[0] as usize) % opts.len();
-                Some(opts[idx].clone())
-            };
-            let tier = ex("plan").unwrap_or_else(|| "standart".to_string());
-            let country = pick("country");
-            let region = pick("region");
-            let city = pick("city");
-            let os = pick("os");
-            let isp = pick("isp");
-            let relay = ex("relay");
-            // Sticky by default: a profile that changes exit address mid-run
-            // looks like a hijacked session to anything watching. "rotating" is
-            // taken too — it is what the generator card calls dynamic.
-            let sticky = ex("session")
-                .map(|v| !(v.eq_ignore_ascii_case("dynamic") || v.eq_ignore_ascii_case("rotating")))
-                .unwrap_or(true);
-            let session_mode = ex("session_mode");
-            let http = ex("protocol").map(|v| v.eq_ignore_ascii_case("http")).unwrap_or(false);
-            // Any refusal here — wrong plan for an OS, no traffic left — comes
-            // back as a step failure, which stops the run by default and names
-            // the reason in the log.
-            let entry = crate::psapi::residential_proxy(crate::psapi::ResiRequest {
-                tier: &tier,
-                country: country.as_deref(),
-                region: region.as_deref(),
-                city: city.as_deref(),
-                os: os.as_deref(),
-                isp: isp.as_deref(),
-                sticky,
-                session_mode: session_mode.as_deref(),
-                http,
-                relay: relay.as_deref(),
-            })
-            .await?;
-            let line = format!(
-                "{}:{}:{}:{}",
-                entry.host, entry.port, entry.username, entry.password
-            );
-            let where_ = entry.country.clone();
-            let host = entry.host.clone();
-            let mut stored = profile::load_raw(&bound.id)?;
-            stored.meta.inline_proxy = Some(entry);
-            stored.meta.proxy_id = None;
-            profile::save_raw(&mut stored)?;
-            run.log(format!(
-                "residential proxy on the profile — {tier}{} via {host}",
-                if where_.is_empty() { String::new() } else { format!(" in {where_}") }
-            ));
-            if let Some(into) = param(p, "into") {
-                vars.insert(check_var_name(into)?, line);
-            }
-            return Ok(Flow::Next);
-        }
         "profile.read" => {
             if bound.id.is_empty() {
                 return Err(anyhow!("no profile to read from"));
@@ -3193,5 +3099,23 @@ mod tests {
         let call = block("flow.call", json!({ "project": "flow-6" }));
         run_block(&mut bound, &call, &mut vars, &run, &mut ctx).await.unwrap();
         assert_eq!(vars.get("added").map(String::as_str), Some("hi!"));
+    }
+
+    #[tokio::test]
+    async fn removed_proxyshard_blocks_are_no_longer_handled_before_browser_check() {
+        let _root = crate::store::test_root("runner");
+        let run = a_run(Vec::new());
+        let mut ctx = CallCtx::new();
+        let mut bound = Bound { id: "p1".into(), ..Default::default() };
+        let mut vars = HashMap::new();
+        for kind in ["proxy.generate", "proxy.residential"] {
+            let step = block(kind, json!({}));
+            let err = run_block(&mut bound, &step, &mut vars, &run, &mut ctx)
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("no profile p1"), "{kind}: {err}");
+            assert!(!err.contains("ProxyShard") && !err.contains("API key"), "{kind}: {err}");
+        }
     }
 }

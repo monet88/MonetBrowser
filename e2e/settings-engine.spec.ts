@@ -24,12 +24,12 @@ const nav = (page: Page, section: string) => page.locator(`aside [data-nav='${se
 const engineRow = (page: Page) => page.locator("[data-setting='browser-engine']");
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-toast]").filter({ hasText: text });
 
-test("Browser engine row preserves 12-tab Settings, 1-line help, pre-cutover note, and Use default reset", async ({ page }) => {
+test("Browser engine row preserves 11-tab Settings, 1-line help, pre-cutover note, and Use default reset", async ({ page }) => {
   await openApp(page, { section: "settings" });
   const tabs = page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab");
   await expect(tabs).toHaveText([
     "General", "Appearance", "Profile defaults", "Templates", "Tags", "Views",
-    "API & MCP", "Helper", "Storage", "Sync", "Other", "About",
+    "API & MCP", "Helper", "Storage", "Sync", "About",
   ]);
 
   const rowBox = engineRow(page);

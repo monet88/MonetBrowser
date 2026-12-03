@@ -108,14 +108,6 @@ test("the old name Projects still finds Automation", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Automation");
 });
 
-test("the old names Account and ProxyShard still find ShardX", async ({ page }) => {
-  await openApp(page);
-  await run(page, "account", /^ShardX/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ShardX");
-  await run(page, "proxyshard", /^ShardX/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ShardX");
-});
-
 test("Enter starts an idle profile; a running one is shown in the list", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("ControlOrMeta+k");

@@ -215,15 +215,15 @@ test("every command has an English and a Chinese label, and no key is taken twic
   const zh = await check();
   const enById = Object.fromEntries(en.labels);
   // Every label is translated (the few words the same in both languages,
-  // like "ID", and the ProxyShard brand aside).
-  const same = zh.labels.filter(([id, label]) => label === enById[id] && !/ID|JSON|Cookie|ProxyShard|ShardX/.test(label));
+  // like "ID", aside).
+  const same = zh.labels.filter(([id, label]) => label === enById[id] && !/ID|JSON|Cookie|ShardX/.test(label));
   expect(same).toEqual([]);
 });
 
 test("Settings commands come from one typed record: every tab has one", async ({ page }) => {
   await loadCommands(page);
   const ids = await page.evaluate(() => (window as unknown as CW).__cmds.SETTINGS_TAB_IDS);
-  expect(ids.sort()).toEqual(["about", "api", "appearance", "general", "helper", "other", "profiles", "storage", "sync", "tags", "views"]);
+  expect(ids.sort()).toEqual(["about", "api", "appearance", "general", "helper", "profiles", "storage", "sync", "tags", "views"]);
 });
 
 test("a command run on the selection keeps the selection exactly as it was (owner rule, ORDER R26 a)", async ({ page }) => {

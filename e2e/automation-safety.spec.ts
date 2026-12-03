@@ -438,8 +438,8 @@ test("round2 B: a script.run file path and a module id are both bidi-stripped", 
 
 // Items C + E: profile.delete with no id deletes the profile the project
 // runs on; proxy.swap to "" is a direct connection, said in plain words, and
-// is its own line (not the profile's saved proxy); proxy.residential groups
-// with proxy.set/generate as changing the profile's saved proxy.
+// is its own line (not the profile's saved proxy); proxy.set changes the
+// profile's saved proxy.
 const SELF_AND_PROXY_BUNDLE = {
   format: 1, exported_at: 0,
   project: {
@@ -447,7 +447,7 @@ const SELF_AND_PROXY_BUNDLE = {
     blocks: [
       { id: "s1", kind: "profile.delete", label: "Delete self", params: {}, enabled: true, secrets: [], x: 0, y: 0, on_done: "next", on_fail: "stop" },
       { id: "s2", kind: "proxy.swap", label: "Go direct", params: { proxy: "" }, enabled: true, secrets: ["proxy"], x: 0, y: 60, on_done: "next", on_fail: "stop" },
-      { id: "s3", kind: "proxy.residential", label: "Get residential", params: {}, enabled: true, secrets: [], x: 0, y: 120, on_done: "next", on_fail: "stop" },
+      { id: "s3", kind: "proxy.set", label: "Set proxy", params: { proxy: "socks5://127.0.0.1:1080" }, enabled: true, secrets: [], x: 0, y: 120, on_done: "next", on_fail: "stop" },
     ],
     run: { threads: 1, loops: 1, hours: 0, profiles: [], start: "" },
     rules: [], created_at: 0, updated_at: 0,
@@ -455,7 +455,7 @@ const SELF_AND_PROXY_BUNDLE = {
   modules: [], needs: [],
 };
 
-test("round2 C+E: profile.delete with no id, a direct proxy.swap, and proxy.residential grouped with the saved-proxy line", async ({ page }) => {
+test("round2 C+E: profile.delete with no id, a direct proxy.swap, and proxy.set with the saved-proxy line", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await importJson(page, SELF_AND_PROXY_BUNDLE);
   const dialog = page.getByRole("dialog", { name: 'Review “Self and proxy” before importing' });

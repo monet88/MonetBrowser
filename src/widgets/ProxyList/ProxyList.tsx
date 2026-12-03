@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Button, Checkbox, cn, EmptyState, Tooltip, useContextMenu, useInputModality, useVirtualList } from "@proxyshard/shardx-ui-kit";
 import { teamRefusal, useOnRightsMoved, useRightsChange } from "../../entities/space";
-import { buyProxies } from "../../features/manage-proxies";
 import { AddIcon, FilterIcon, NavProxiesIcon, SearchIcon } from "../../shared/icons";
 import { ListStateCenter, LoadError, LoadingRows } from "../../shared/ui/ListStates";
 import { useLang, useT } from "../../shared/i18n";
@@ -221,17 +220,11 @@ export function ProxyList({ loading }: { loading: boolean }) {
                 actions={<Button variant="neutral" mode="stroke" size="xsmall" onClick={() => useProxy.getState().clearFilters()}>{t("listStates.clearFilters")}</Button>}
               />
             ) : (
-              // The first action, and ProxyShard's shop for someone with no
-              // proxies yet (CRAFT-25; the header's … menu has it too).
+              // Empty state when no proxies exist yet.
               <EmptyState
                 icon={<NavProxiesIcon />}
                 title={t("proxyTable.emptyTitle")}
-                hint={(
-                  <>
-                    {t("proxyTable.emptyHint")}{" "}
-                    <Button variant="neutral" mode="link" size="xsmall" onClick={buyProxies}>{t("proxyTable.emptyBuy")}</Button>
-                  </>
-                )}
+                hint={t("proxyTable.emptyHint")}
                 // A team's new proxies need Create on it: the button says why, as the header's does.
                 {...(addWhy ? {
                   actions: (

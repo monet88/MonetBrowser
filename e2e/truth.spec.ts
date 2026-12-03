@@ -42,18 +42,6 @@ test("the Trash says how many days are left, in words", async ({ page }) => {
   await expect(page.getByText("1 day left")).toBeVisible();
 });
 
-test("ProxyShard shows the traffic left, not 0.00 GB", async ({ page }) => {
-  await openApp(page, { section: "proxyshard" });
-  // What is used of the plan (F32, CRAFT-22), on the Residential tile: the
-  // used amount as its stat, "of 20 GB used" as the stat's unit.
-  const tile = page.locator("[data-ps-tile='residential']");
-  await expect(tile).toContainText(/6\.80?\sGB/);
-  await expect(tile).toContainText(/of 20(\.00)?\sGB used/);
-  // Not a literal "0.00 GB" substring check: "20.00 GB" contains it; the
-  // negative lookbehind only catches the old bug's literal value.
-  await expect(page.locator("main")).not.toContainText(/(?<!\d)0\.00\sGB/);
-});
-
 // Fix round 1: the last-day badge (`left === 0`, "Last day" / its zh form) is the reason the Deleted column was widened, but no
 // default fixture reaches it — a test-only seed pushes one Trash item's
 // `expires_at` to right now (the frozen clock), which `daysUntil` reads as 0

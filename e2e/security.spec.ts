@@ -21,47 +21,18 @@ test("SEC-04: folders are revealed, never opened", async ({ page }) => {
   expect(await calls(page, "plugin:opener|open_path")).toBe(0);
 });
 
-type Hits = { __shardxMock: { analyticsHits: number } };
-const hits = (page: Page) => page.evaluate(() => (window as unknown as Hits).__shardxMock.analyticsHits);
-const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
-
-test("SEC-05: usage statistics are on until turned off, and turning them off forgets the install id", async ({ page }) => {
+test("SEC-05: navigating the app sends no analytics or ProxyShard requests", async ({ page }) => {
+  const outbound: string[] = [];
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (/google-analytics\.com|analytics\.google\.com|shardx\.com/.test(url)) outbound.push(url);
+    return route.continue();
+  });
   await openApp(page);
-  // On by default (owner decision): an install that never touched the switch
-  // reports, as every launcher before the switch did.
   await page.locator("aside [data-nav='proxies']").click();
-  await expect.poll(() => hits(page)).toBeGreaterThan(0);
-  expect(await stored(page, "shardx-analytics-client-id")).not.toBeNull();
-  expect(await stored(page, "shardx.analytics")).toBeNull();
   await page.locator("aside [data-nav='settings']").click();
-  await tab(page, "Other").click();
-  await expect(page.locator("main")).toContainText("Google Analytics");
-  // O10 review: the disclosure also names the launch count and whose IP
-  // address Google sees (this computer's, never a profile's proxy), behind
-  // Learn more (MP4 review, M10); opening it leaves the switch alone.
-  await page.locator("[data-setting='analytics']").getByRole("button", { name: "Learn more" }).click();
-  await expect(page.getByLabel("Share usage statistics")).toBeChecked();
-  await expect(page.locator("main")).toContainText("how often you open the app");
-  await expect(page.locator("main")).toContainText("this computer’s own IP address");
-  // Turning it off changes nothing until Save (manual save).
-  await page.getByLabel("Share usage statistics").uncheck();
-  expect(await stored(page, "shardx-analytics-client-id")).not.toBeNull();
-  expect(await stored(page, "shardx.analytics")).toBeNull();
-  await page.locator("[data-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
-  // "off" is written down: a missing key means on.
-  await expect.poll(() => stored(page, "shardx.analytics")).toBe("off");
-  await expect.poll(() => stored(page, "shardx-analytics-client-id")).toBeNull();
-  expect(await stored(page, "shardx-analytics-session-count")).toBeNull();
-  // Nothing more is sent once the user has turned it off (review).
-  const afterOff = await hits(page);
-  await page.locator("aside [data-nav='proxies']").click();
-  await page.locator("aside [data-nav='automation']").click();
-  expect(await hits(page)).toBe(afterOff);
-  // Off survives a restart.
-  await page.reload();
-  await page.locator("aside [data-nav='proxies']").click();
-  expect(await hits(page)).toBe(0);
-  expect(await stored(page, "shardx-analytics-client-id")).toBeNull();
+  await expect(page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name: "Other" })).toHaveCount(0);
+  expect(outbound).toEqual([]);
 });
 
 async function pick(page: Page, open: () => Promise<void>, name: string, content: string | Buffer) {
