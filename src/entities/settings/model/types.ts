@@ -33,11 +33,11 @@ export type Settings = {
   screen_resolution_mode?: string | null;
   api_enabled?: boolean;
   api_port?: number;
-  /** Shard Helper: offer to fill forms a generated identity fits. */
+  /** Monet Helper: offer to fill forms a generated identity fits. */
   helper_enabled?: boolean;
   /** Which field kinds it reacts to. Empty means all of them. */
   helper_triggers?: string[];
-  /** Profile's camera is ShardBrowser's rather than the machine's. */
+  /** Profile's camera is MonetBrowser's rather than the machine's. */
   camera_enabled?: boolean;
   /** The profile's name in the address bar and the window title. */
   show_profile_name?: boolean;
