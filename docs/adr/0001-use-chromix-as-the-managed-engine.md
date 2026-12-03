@@ -1,6 +1,6 @@
 # Use Chromix as the managed Engine
 
-Keep the Rust/Tauri launcher and its React interface. Use a separately versioned Chromix bundle as the managed Engine instead of rewriting the launcher or treating Chromix as only a custom executable: ShardBrowser still owns Profiles, Session permissions, and rollback.
+Keep the Rust/Tauri launcher and its React interface. Use a separately versioned Chromix bundle as the managed Engine instead of rewriting the launcher or treating Chromix as only a custom executable: MonetBrowser still owns Profiles, Session permissions, and rollback.
 
 Google Chrome is an optional Engine for unsynced personal Profiles. Keep the choice on this computer and keep the two Engines' browser data separate: users can switch without mixing data formats, changing Profile IDs, or changing the Sync archive contract.
 
