@@ -1,12 +1,12 @@
-# ShardBrowser Launcher
+# MonetBrowser
 
-Desktop app for managing anti-detect browser identities: creating them, binding proxies, editing fingerprints and launching them in the patched engine.
+Desktop app for managing anti-detect browser identities: creating them, binding proxies, editing fingerprints and starting Profiles in Chromix or Google Chrome.
 
 ## Agent skills
 
 ### Issue tracker
 
-GitHub Issues at ProxyShard/ShardBrowser (via `gh` CLI). See `docs/agents/issue-tracker.md`.
+GitHub Issues at monet88/MonetBrowser (via `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -18,12 +18,12 @@ Single-context: `GLOSSARY.md` at repo root + `docs/adr/`. See `docs/agents/domai
 
 ### Rust work
 
-When working with Rust (src-tauri, team-server, sdks/rust, any new crate or tool in rust), use the installed Rust skills from `actionbook/rust-skills` for the matching concern: ownership/borrow errors → `m01-ownership`, mutability/interior mutability → `m03-mutability`, trait bounds/generics → `m04-zero-cost`, Result/anyhow error handling → `m06-error-handling`, tokio/async/Send-Sync → `m07-concurrency`, code review → `m15-anti-pattern` + `unsafe-checker` (any `unsafe`/FFI code, always), style/naming → `coding-guidelines`. Before a new Rust tool, crate, or module, run the `rust-skill-selector` flow to pick and install any additional skills the task needs.
+When working with Rust (src-tauri, team-server, crates/team-model, crates/team-wire, docs/automation-module-example, any new crate or tool in rust), use the installed Rust skills from `actionbook/rust-skills` for the matching concern: ownership/borrow errors → `m01-ownership`, mutability/interior mutability → `m03-mutability`, trait bounds/generics → `m04-zero-cost`, Result/anyhow error handling → `m06-error-handling`, tokio/async/Send-Sync → `m07-concurrency`, code review → `m15-anti-pattern` + `unsafe-checker` (any `unsafe`/FFI code, always), style/naming → `coding-guidelines`. Before a new Rust tool, crate, or module, run the `rust-skill-selector` flow to pick and install any additional skills the task needs.
 
 <!-- gitnexus:start -->
 ## GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **ShardBrowser** (32858 symbols, 103362 relationships, 1203 execution flows).
+This project is indexed by GitNexus as **MonetBrowser** (32858 symbols, 103362 relationships, 1203 execution flows).
 
 > Index stale? Run `node D:/GitNexus/charybdis-0ffbb589e4f9/run.cjs analyze --index-only`. No `D:/GitNexus/charybdis-0ffbb589e4f9/run.cjs`? Bootstrap with `npx`, `bunx`, or `pnpm dlx`; e.g. `bunx gitnexus@latest analyze` (#1939).
 > On query/context/impact/cypher object results, read staleness.status and branch/lastCommit. Re-analyze only for behind or diverged — current is clone HEAD, not main.
@@ -48,10 +48,10 @@ This project is indexed by GitNexus as **ShardBrowser** (32858 symbols, 103362 r
 
 | Resource | Use for |
 | --- | --- |
-| `gitnexus://repo/ShardBrowser/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/ShardBrowser/clusters` | All functional areas |
-| `gitnexus://repo/ShardBrowser/processes` | All execution flows |
-| `gitnexus://repo/ShardBrowser/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/MonetBrowser/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/MonetBrowser/clusters` | All functional areas |
+| `gitnexus://repo/MonetBrowser/processes` | All execution flows |
+| `gitnexus://repo/MonetBrowser/process/{name}` | Step-by-step execution trace |
 
 ### CLI
 
