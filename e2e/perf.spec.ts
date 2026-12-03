@@ -39,7 +39,7 @@ test("a right-click menu on 2,000 rows opens within a frame at 1x (PERF-11)", as
 });
 
 test("1,000 proxies: Peek's Proxy row opens within a frame, its chooser windowed (PERF-15)", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProxies: number }).__shardxMockProxies = 1000; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProxies: number }).__monetMockProxies = 1000; });
   await openApp(page);
   // The name cell opens Peek; the status cell is the run button now.
   await page.locator("[role='row'][data-profile-id]").first().locator("[data-cell='name']").click();
@@ -67,7 +67,7 @@ test("1,000 proxies: Peek's Proxy row opens within a frame, its chooser windowed
 });
 
 test("1,000 proxies: P opens its picker within a frame, windowed (PERF-15, IFACE-04)", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProxies: number }).__shardxMockProxies = 1000; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProxies: number }).__monetMockProxies = 1000; });
   await openApp(page);
   const r = page.locator("[role='row'][data-profile-id]").first();
   await r.focus();

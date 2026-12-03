@@ -42,7 +42,7 @@ test.describe("planAssignment", () => {
 });
 
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
-const boundTo = (page: Page, id: string) => page.evaluate((i) => (window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } }).__shardxMock.state.profiles[i]._meta.proxy_id, id);
+const boundTo = (page: Page, id: string) => page.evaluate((i) => (window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } }).__monetMock.state.profiles[i]._meta.proxy_id, id);
 const bar = (page: Page) => page.getByRole("toolbar", { name: /selected/ });
 
 test("from Profiles: the preview says who gets what, in list order (PC-032)", async ({ page }) => {

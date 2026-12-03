@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const KEY = "shardx.singleKeys";
+const KEY = "monet.singleKeys";
 
 function readStored(): boolean {
   try { return localStorage.getItem(KEY) !== "false"; } catch { return true; }

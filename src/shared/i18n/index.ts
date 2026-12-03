@@ -51,7 +51,7 @@ export const loadAllLangs = (): Promise<void> => Promise.all(LANG_OPTIONS.map((o
 
 const isLang = (v: unknown): v is Lang => LANG_OPTIONS.some((o) => o.value === v);
 
-const STORAGE_KEY = "shardx.lang";
+const STORAGE_KEY = "monet.lang";
 
 function load(): Lang {
   try {

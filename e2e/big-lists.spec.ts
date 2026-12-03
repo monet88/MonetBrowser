@@ -14,7 +14,7 @@ const toEnd = (page: Page) => page.locator("[data-windowed]").first().evaluate((
 });
 
 test("Assign's Spread list mounts only the proxies in view", async ({ page }) => {
-  await scale(page, { __shardxMockProxies: 1000 });
+  await scale(page, { __monetMockProxies: 1000 });
   await openApp(page);
   await page.locator("[role='row'][data-profile-id='f62a9d43'] [data-cell='checkbox'] input").check({ force: true });
   await page.getByRole("toolbar", { name: /selected/ }).getByRole("button", { name: /Change proxy/ }).click();
@@ -30,7 +30,7 @@ test("Assign's Spread list mounts only the proxies in view", async ({ page }) =>
 // holds the focus stays mounted, so the focus stays on it. The proxies list is
 // a Combobox now (Task 18); the profiles list from Proxies keeps the rows.
 const openProfilesList = async (page: Page) => {
-  await scale(page, { __shardxMockProfiles: 1000 });
+  await scale(page, { __monetMockProfiles: 1000 });
   await openApp(page, { section: "proxies" });
   await page.locator("[role='row'][data-proxy-id]").first().locator("[data-cell='checkbox'] input").check({ force: true });
   await page.getByRole("button", { name: "Assign to profiles" }).click();
@@ -68,7 +68,7 @@ test("a focused row scrolled away keeps the focus when a row is added above it",
 });
 
 test("Assign to profiles lists only the profiles in view", async ({ page }) => {
-  await scale(page, { __shardxMockProfiles: 1000 });
+  await scale(page, { __monetMockProfiles: 1000 });
   await openApp(page, { section: "proxies" });
   await page.locator("[role='row'][data-proxy-id]").first().locator("[data-cell='checkbox'] input").check({ force: true });
   await page.getByRole("button", { name: "Assign to profiles" }).click();
@@ -102,7 +102,7 @@ test("the checkbox rings in Assign to profiles' list show whole", async ({ page 
 
 test("the importer mounts only the parsed lines in view, and Test all draws about once a frame", async ({ page }) => {
   await countCommits(page);
-  await scale(page, { __shardxMockTestMs: 2, __shardxMockLatency: 0 });
+  await scale(page, { __monetMockTestMs: 2, __monetMockLatency: 0 });
   await openApp(page, { section: "proxies" });
   await page.locator("main header").getByRole("button", { name: "Add proxies" }).click();
   const lines = Array.from({ length: 200 }, (_, i) => `socks5://10.9.${Math.floor(i / 250)}.${i % 250}:1080`).join("\n");
@@ -119,7 +119,7 @@ test("the importer mounts only the parsed lines in view, and Test all draws abou
 });
 
 test("the Trash mounts only the entries in view", async ({ page }) => {
-  await scale(page, { __shardxMockTrash: 1000 });
+  await scale(page, { __monetMockTrash: 1000 });
   await openApp(page, { section: "trash" });
   // The Trash is a DataList (F25a): it windows its rows as the other lists do.
   const trash = page.getByRole("treegrid", { name: "Trash" });
@@ -131,24 +131,24 @@ test("the Trash mounts only the entries in view", async ({ page }) => {
 
 // PERF-21: the Proxies page reads the Profiles store's list, and asks for the
 // results on screen first.
-type Log = { __shardxMock: { calls: Record<string, number>; log: { cmd: string; args: { id?: string } }[] } };
-const callCount = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Log).__shardxMock.calls[c] ?? 0, cmd);
+type Log = { __monetMock: { calls: Record<string, number>; log: { cmd: string; args: { id?: string } }[] } };
+const callCount = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Log).__monetMock.calls[c] ?? 0, cmd);
 
 test("the Proxies page asks for no second profile list, and for the results on screen first", async ({ page }) => {
-  await scale(page, { __shardxMockProxies: 1000 });
+  await scale(page, { __monetMockProxies: 1000 });
   await openApp(page);
   // Profiles reads the used proxies' last tests for its action cards, once
   // the page is idle (Live Task 10, A1): count only what Proxies asks.
   await waitForIdle(page);
   const lists = await callCount(page, "profile_list");
-  const before = await page.evaluate(() => (window as unknown as Log).__shardxMock.log.length);
+  const before = await page.evaluate(() => (window as unknown as Log).__monetMock.log.length);
   await page.locator("aside [data-nav='proxies']").click();
   await expect(page.locator("[role='row'][data-proxy-id]").first()).toBeVisible();
   await waitForIdle(page);
   expect(await callCount(page, "profile_list")).toBe(lists);
   const onScreen = await page.locator("[role='row'][data-proxy-id]").evaluateAll((rows) => rows.slice(0, 10).map((r) => r.getAttribute("data-proxy-id")));
   const asked = await page.evaluate((before) =>
-    (window as unknown as Log).__shardxMock.log.slice(before).filter((l) => l.cmd === "proxy_last_test").slice(0, 10).map((l) => l.args.id), before);
+    (window as unknown as Log).__monetMock.log.slice(before).filter((l) => l.cmd === "proxy_last_test").slice(0, 10).map((l) => l.args.id), before);
   expect(asked).toEqual(onScreen);
 });
 

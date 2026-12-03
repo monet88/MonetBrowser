@@ -5,11 +5,11 @@ import { pickOption } from "./support/select";
 // The browser's own interface language (#81): this computer's unless the
 // profile asks for its own, and only that choice is written into the profile.
 type Stored = { ui_language?: string; name: string };
-type Mock = { __shardxMock: { state: { order: string[]; profiles: Record<string, Stored> } } };
+type Mock = { __monetMock: { state: { order: string[]; profiles: Record<string, Stored> } } };
 const SANDBOX = "f62a9d43";
 const FIELD = "Browser interface language";
-const stored = (page: Page, id: string) => page.evaluate((i) => (window as unknown as Mock).__shardxMock.state.profiles[i], id);
-const lastId = (page: Page) => page.evaluate(() => { const s = (window as unknown as Mock).__shardxMock.state; return s.order[s.order.length - 1]; });
+const stored = (page: Page, id: string) => page.evaluate((i) => (window as unknown as Mock).__monetMock.state.profiles[i], id);
+const lastId = (page: Page) => page.evaluate(() => { const s = (window as unknown as Mock).__monetMock.state; return s.order[s.order.length - 1]; });
 
 test("a new profile takes the system language and writes nothing", async ({ page }) => {
   await openApp(page);

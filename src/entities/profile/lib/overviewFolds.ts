@@ -31,7 +31,7 @@ export const useOverviewFolds = create<OverviewFolds & {
   toggle: (section) => get().setFolded(section, !get()[section]),
 }));
 
-const SHORT_KEY = "shardx.overview.short";
+const SHORT_KEY = "monet.overview.short";
 function loadShort(): boolean {
   try { return localStorage.getItem(SHORT_KEY) === "1"; } catch { return false; }
 }
@@ -58,7 +58,7 @@ export function setContinueByHand(folded: boolean): void {
 /// body (null: the section was not there); a section's heading is added per
 /// the fold state now, so a fold changed since still holds the right room.
 export type OverviewRoom = Record<OverviewSection, number | null>;
-const ROOM_KEY = "shardx.overview.room";
+const ROOM_KEY = "monet.overview.room";
 
 /** A section's heading row (Overview's `h-[24px]`), and the gap a folded
  *  heading keeps under it (its `pb-3`: the app's spacing step is 3.33 px, so 10). */

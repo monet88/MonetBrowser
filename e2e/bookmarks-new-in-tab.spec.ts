@@ -5,10 +5,10 @@ import { openApp } from "./support/app";
 // Ads on the Ads tab, every profile on All and Every profile. The tab's own
 // id ("any", "folder:Ads") is never saved as the bookmark's folder.
 type Bm = { url: string; folder: string };
-type Mock = { __shardxMock: { state: { bookmarks: Bm[] } } };
+type Mock = { __monetMock: { state: { bookmarks: Bm[] } } };
 
 const folderOf = (page: Page, url: string) =>
-  page.evaluate((u) => (window as unknown as Mock).__shardxMock.state.bookmarks.find((b) => b.url === u)?.folder, url);
+  page.evaluate((u) => (window as unknown as Mock).__monetMock.state.bookmarks.find((b) => b.url === u)?.folder, url);
 
 const TABS = [["Ads", "Ads", "Ads"], ["Every profile", "", "Every profile"], ["All", "", "Every profile"]] as const;
 

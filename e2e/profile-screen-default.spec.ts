@@ -7,7 +7,7 @@ import { pickOption } from "./support/select";
 // show what they have.
 type Screen = { width: number; height: number; avail_width: number; avail_height: number; device_pixel_ratio: number };
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: {
       order: string[];
       profiles: Record<string, { screen: Screen; _meta: { gpu_preset_id: string; screen_custom?: boolean } }>;
@@ -29,7 +29,7 @@ async function os(page: Page, name: string) {
 /** The app with this computer's screen as given (null: no monitor), on a new profile's Fingerprint tab. */
 async function openNew(page: Page, host: [number, number, number] | null = [2560, 1440, 1.5], opened = false) {
   if (!opened) await openApp(page);
-  await page.evaluate((h) => { (window as unknown as { __shardxMockHostScreen: unknown }).__shardxMockHostScreen = h; }, host);
+  await page.evaluate((h) => { (window as unknown as { __monetMockHostScreen: unknown }).__monetMockHostScreen = h; }, host);
   await page.getByRole("button", { name: "New profile" }).first().click();
   await expect(dialog(page).getByRole("textbox", { name: "Name" })).toHaveValue(/^Profile \d+$/);
   await dialog(page).getByRole("tab", { name: "Fingerprint", exact: true }).click();
@@ -41,7 +41,7 @@ async function create(page: Page) {
   await expect(dialog(page)).toHaveCount(0);
   await waitForIdle(page);
   return page.evaluate(() => {
-    const s = (window as unknown as Mock).__shardxMock.state;
+    const s = (window as unknown as Mock).__monetMock.state;
     const p = s.profiles[s.order[s.order.length - 1]];
     const tpl = s.fingerprints.find((f) => f.id === p._meta.gpu_preset_id)!.payload.screen;
     return { screen: p.screen, custom: p._meta.screen_custom === true, tpl };
@@ -106,7 +106,7 @@ test("a phone fingerprint whose platform reads Linux keeps its own screen, as th
   // An imported handset: navigator.platform "Linux", an Android user agent.
   await page.evaluate(() => {
     type Fp = { id: string; label: string; platform: string; builtin: boolean; payload: { navigator: { platform: string } } };
-    const m = (window as unknown as { __shardxMock: { state: { fingerprints: Fp[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { fingerprints: Fp[] }; save: () => void } }).__monetMock;
     const phone = structuredClone(m.state.fingerprints.find((f) => f.id === "android-pixel-8")!);
     phone.payload.navigator.platform = "Linux";
     m.state.fingerprints.push({ ...phone, id: "imported-phone", label: "Imported Pixel", platform: "Linux", builtin: false });
@@ -153,7 +153,7 @@ test("with no monitor to ask, a new Windows profile starts on the fingerprint's 
 
 test("editing a Windows profile shows the screen it has", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockHostScreen: unknown }).__shardxMockHostScreen = [2560, 1440, 1.5]; });
+  await page.evaluate(() => { (window as unknown as { __monetMockHostScreen: unknown }).__monetMockHostScreen = [2560, 1440, 1.5]; });
   const form = await openEditForm(page, "FB Ads acc-02", "Fingerprint");
   const field = form.getByRole("combobox", { name: "Screen resolution", exact: true });
   await expect(field).toContainText("1920 × 1080");

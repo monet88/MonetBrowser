@@ -7,26 +7,26 @@ import { ADMIN_INVITE, MEMBER_INVITE, joinTeam } from "./support/team";
 // "eyJ…" token is the person's own server, "stm_…" someone else's.
 const OWN_INVITE = "http://sync.example.net:8787#eyJhbGciOiJIUzI1NiJ9.mock.admin";
 
-type Win = { __shardxMockSync?: string; __shardxMockSyncOffline?: boolean; __shardxMockSyncError?: string };
+type Win = { __monetMockSync?: string; __monetMockSyncOffline?: boolean; __monetMockSyncError?: string };
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: { sync?: { kinds: Record<string, unknown>; picked: string[]; pending: number }; space?: { kind: string } };
     calls: Record<string, number>;
     log: { cmd: string; args: Record<string, unknown> }[];
   };
-  __shardxMockClipboard?: string;
+  __monetMockClipboard?: string;
 };
-const startConnected = (page: Page) => page.addInitScript(() => { (window as unknown as Win).__shardxMockSync = "connected"; });
-const setOffline = (page: Page, on: boolean) => page.evaluate((v) => { (window as unknown as Win).__shardxMockSyncOffline = v; }, on);
+const startConnected = (page: Page) => page.addInitScript(() => { (window as unknown as Win).__monetMockSync = "connected"; });
+const setOffline = (page: Page, on: boolean) => page.evaluate((v) => { (window as unknown as Win).__monetMockSyncOffline = v; }, on);
 const tab = (page: Page, name: string) => page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name, exact: true });
 const pane = (page: Page) => page.locator("main [data-sync]");
 const setting = (page: Page, id: string) => page.locator(`[data-setting='${id}']`);
 const status = (page: Page) => setting(page, "sync-status");
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-toast]").filter({ hasText: text });
 const menuItem = (page: Page, name: string | RegExp) => page.getByRole("menu").getByRole("menuitem", { name });
-const mockSync = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.sync);
+const mockSync = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.sync);
 /** The backend calls of one command, with their arguments. */
-const callsOf = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__shardxMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
+const callsOf = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__monetMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
 const focused = (page: Page) => page.evaluate(() => {
   const el = document.activeElement;
   return el === document.body || !el ? "BODY" : `${el.tagName} ${el.textContent?.trim() ?? ""}`;
@@ -160,7 +160,7 @@ test("Join a team from the Sync tab keeps the personal space and picks that team
   await join.getByRole("textbox", { name: "Invite or server address" }).fill(MEMBER_INVITE);
   await join.getByRole("button", { name: "Join" }).click();
   await expect(join).toHaveCount(0);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.space))?.kind).toBe("personal");
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as Mock).__monetMock.state.space))?.kind).toBe("personal");
   const picker = page.locator("[data-sync-connect='team']");
   await expect(picker.getByRole("combobox", { name: "Team" })).toContainText("Shops team");
   await expect(picker.locator("[data-sync-owner='other']")).toBeVisible();
@@ -178,7 +178,7 @@ test("what syncs: quick switches all land, one write at a time, and survive a re
   await expect(setting(page, "sync-automation")).toContainText("Secret step values never leave this computer.");
   await expect(page.locator("main")).toContainText("These apply on all your computers.");
   // Three in a row, faster than the backend answers: none undoes another.
-  await page.evaluate(() => { (window as unknown as { __shardxMockSlow?: Record<string, number> }).__shardxMockSlow = { sync_set_kinds: 300 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockSlow?: Record<string, number> }).__monetMockSlow = { sync_set_kinds: 300 }; });
   await proxies.click();
   await bookmarks.click();
   await extensions.click();
@@ -333,7 +333,7 @@ test("another computer joins with the copied invite; this one can be renamed", a
   await expect(setting(page, "sync-others")).toContainText("On each of them, paste this invite in Settings, on the “Sync” tab.");
   await setting(page, "sync-others").getByRole("button", { name: "Copy invite" }).click();
   await expect(toast(page, "Copied. It clears from the clipboard in 1 minute.")).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as Mock).__shardxMockClipboard)).toBe(OWN_INVITE);
+  expect(await page.evaluate(() => (window as unknown as Mock).__monetMockClipboard)).toBe(OWN_INVITE);
 
   await setting(page, "sync-device").getByRole("button", { name: "Rename…" }).click();
   const rename = page.getByRole("dialog", { name: "Rename this computer" });
@@ -353,7 +353,7 @@ test("Disconnect keeps a copy on the server or removes it; this computer keeps i
   // Changes still waiting are said, with a way to send them first.
   await openSyncTab(page);
   await setOffline(page, true);
-  await page.evaluate(() => { (window as unknown as Mock).__shardxMock.state.sync!.pending = 3; });
+  await page.evaluate(() => { (window as unknown as Mock).__monetMock.state.sync!.pending = 3; });
   await setOffline(page, true);
   await setting(page, "sync-server").getByRole("button", { name: "Disconnect…" }).click();
   const ask = page.getByRole("dialog", { name: "Disconnect sync?" });
@@ -438,10 +438,10 @@ test("a sync that stopped says why, in words for the server's own admin, and Ret
   await startConnected(page);
   await openApp(page, { section: "settings" });
   await tab(page, "Sync").click();
-  await page.evaluate(() => { (window as unknown as Win).__shardxMockSyncError = "the server does not know this token"; });
+  await page.evaluate(() => { (window as unknown as Win).__monetMockSyncError = "the server does not know this token"; });
   await expect(status(page).locator("[data-sync-status]")).toHaveText("Sync stopped");
   await expect(status(page)).toContainText("The server no longer knows this token. If you reset the server or its data folder, connect again with its new admin token.");
-  await page.evaluate(() => { (window as unknown as Win).__shardxMockSyncError = undefined; });
+  await page.evaluate(() => { (window as unknown as Win).__monetMockSyncError = undefined; });
   await status(page).getByRole("button", { name: "Retry" }).click();
   await expect(status(page).locator("[data-sync-status]")).toHaveText("Synced just now");
 });
@@ -467,7 +467,7 @@ test("the palette reaches the Sync tab, and Sync now once connected", async ({ p
 });
 
 test("a backend without sync has no Sync tab", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFailWith?: Record<string, string> }).__shardxMockFailWith = { sync_state: "Command sync_state not found" }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFailWith?: Record<string, string> }).__monetMockFailWith = { sync_state: "Command sync_state not found" }; });
   await openApp(page, { section: "settings" });
   await expect(tab(page, "Storage")).toBeVisible();
   await expect(tab(page, "Sync")).toHaveCount(0);

@@ -75,7 +75,7 @@ async function assertBalancedText(el: Locator, { minLines = 1 }: { minLines?: nu
 }
 
 test("Profiles: an empty Folder shows no column header, and its state is centered", async ({ page }) => {
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await openApp(page);
   await sidebar(page).locator("[data-folder='Empty1']").click();
   const list = page.locator("[aria-label='Profiles']");
@@ -94,11 +94,11 @@ test("Profiles: a filter with no match shows no column header, and its state is 
 });
 
 test("Profiles: a fresh install shows no column header, and its state is centered", async ({ page }) => {
-  await setMock(page, { __shardxMockEmpty: true });
+  await setMock(page, { __monetMockEmpty: true });
   // Past onboarding (finished elsewhere, or an install too old to have it):
   // the list's own empty state shows, not the setup checklist that
   // otherwise replaces it on a brand new install.
-  await page.addInitScript(() => localStorage.setItem("shardx.onboarding", JSON.stringify({ version: 2, state: "done", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
+  await page.addInitScript(() => localStorage.setItem("monet.onboarding", JSON.stringify({ version: 2, state: "done", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
   await openApp(page);
   const list = page.locator("[aria-label='Profiles']");
   await expect(page.getByText("No profiles yet")).toBeVisible();
@@ -112,8 +112,8 @@ test("Profiles: a fresh install shows no column header, and its state is centere
 // (Tailwind rings render as a box-shadow), in both themes.
 for (const theme of ["light", "dark"] as const) {
   test(`Profiles: the empty-state icon tile has no ring, ${theme} theme`, async ({ page }) => {
-    await setMock(page, { __shardxMockEmpty: true });
-    await page.addInitScript(() => localStorage.setItem("shardx.onboarding", JSON.stringify({ version: 2, state: "done", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
+    await setMock(page, { __monetMockEmpty: true });
+    await page.addInitScript(() => localStorage.setItem("monet.onboarding", JSON.stringify({ version: 2, state: "done", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
     await openApp(page, { theme });
     const tile = page.locator("[aria-label='Profiles'] [data-empty-state] > div").first();
     await expect(tile).toBeVisible();
@@ -122,7 +122,7 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("Proxies: no proxies shows no column header, and its state is centered", async ({ page }) => {
-  await setMock(page, { __shardxMockEmpty: true });
+  await setMock(page, { __monetMockEmpty: true });
   await openApp(page, { section: "proxies" });
   const list = page.locator("[aria-label='Proxies']");
   await expect(page.getByText("No proxies yet")).toBeVisible();
@@ -131,7 +131,7 @@ test("Proxies: no proxies shows no column header, and its state is centered", as
 });
 
 test("Trash: nothing in it shows no column header, and its state is centered", async ({ page }) => {
-  await setMock(page, { __shardxMockEmpty: true });
+  await setMock(page, { __monetMockEmpty: true });
   await openApp(page, { section: "trash" });
   await expect(page.getByText("Trash is empty")).toBeVisible();
   const region = page.getByRole("region", { name: "Trash" });
@@ -146,7 +146,7 @@ test("Trash: nothing in it shows no column header, and its state is centered", a
 
 test("Profiles: an empty Folder centers at a wide window, where the table's min-width is narrower than the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1117 });
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await openApp(page);
   await sidebar(page).locator("[data-folder='Empty1']").click();
   const list = page.locator("[aria-label='Profiles']");
@@ -159,7 +159,7 @@ test("Profiles: an empty Folder centers at a narrow window, where the table's mi
   // list's min-width exceeds the visible area, and the list scrolls inside
   // its card.
   await page.setViewportSize({ width: 600, height: 700 });
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await openApp(page);
   await sidebar(page).locator("[data-folder='Empty1']").click();
   const list = page.locator("[aria-label='Profiles']");
@@ -179,7 +179,7 @@ test("Profiles: a list with rows still shows its column header", async ({ page }
 });
 
 test("Proxies: the empty hint's text is balanced (no lone-word last line)", async ({ page }) => {
-  await setMock(page, { __shardxMockEmpty: true });
+  await setMock(page, { __monetMockEmpty: true });
   await openApp(page, { section: "proxies" });
   const hint = page.locator("[data-empty-state] p", { hasText: "Add a SOCKS5" });
   await expect(hint).toBeVisible();
@@ -191,7 +191,7 @@ test("Proxies: the empty hint's text is balanced (no lone-word last line)", asyn
 });
 
 test("Profiles: the empty-Folder hint's text is balanced (no lone-word last line)", async ({ page }) => {
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await openApp(page);
   await sidebar(page).locator("[data-folder='Empty1']").click();
   const hint = page.locator("[data-empty-state] p", { hasText: "New profiles made here land in it" });

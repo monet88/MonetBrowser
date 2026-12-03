@@ -39,7 +39,7 @@ test("each new cell reads the profile's own data", async ({ page }) => {
 });
 
 test("a View saved before the new columns opens without them and not Modified (Review Focus 2)", async ({ page }) => {
-  await seed(page, "shardx.views", { version: 1, views: [{
+  await seed(page, "monet.views", { version: 1, views: [{
     id: "v-before", name: "Before", pinned: true,
     query: { folder: "all", filters: { status: "all", country: "", proxy: "all", tag: "", lastRun: "any" }, sort: "added",
       columns: { order: ["name", "status", "folder", "tags", "proxy", "notes"], hidden: [] } },
@@ -48,12 +48,6 @@ test("a View saved before the new columns opens without them and not Modified (R
   await page.locator("aside nav").getByText("Before", { exact: true }).click();
   expect(await titles(page)).toEqual(["Name", "Status", "Folder", "Tags", "Proxy", "Notes"]);
   await expect(page.getByText("Modified", { exact: true })).toHaveCount(0);
-});
-
-test("the retired Last run flag does not turn on the new Last run column (Review Focus 1)", async ({ page }) => {
-  await seed(page, "shardx.profiles.columns", { folder: true, tags: true, notes: true, lastRun: true });
-  await openApp(page);
-  expect(await titles(page)).toEqual(["Name", "Status", "Folder", "Tags", "Proxy", "Notes"]);
 });
 
 test("at the smallest window every chosen column stays: the list scrolls inside its card, Name and the row actions pinned, never the page (Review Focus 5)", async ({ page }) => {
@@ -67,8 +61,8 @@ test("at the smallest window every chosen column stays: the list scrolls inside 
 });
 
 test("in Chinese the new headers and cells read in Chinese", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
-  await seed(page, "shardx.profiles.layout", {
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
+  await seed(page, "monet.profiles.layout", {
     v: 2,
     order: ["name", "status", "folder", "tags", "proxy", "lastRun", "created", "runTime", "device", "extensions", "notes"],
     hidden: ["folder", "tags", "created", "extensions", "notes"],

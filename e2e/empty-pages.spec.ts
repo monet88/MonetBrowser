@@ -9,21 +9,21 @@ import { openSearch } from "./support/search";
 // different fills. (The modules' empty state is in the Modules dialog, not on
 // a page: automation-list.spec.ts covers it.)
 
-type Mock = { __shardxMock: { state: { automation: unknown[]; modules: unknown[] }; save: () => void } };
+type Mock = { __monetMock: { state: { automation: unknown[]; modules: unknown[] }; save: () => void } };
 
 const mockKnobs = (page: Page, knobs: Record<string, unknown>) => page.addInitScript((k) => { Object.assign(window, k); }, knobs);
 
 type Case = { name: string; title: string; action: string | null; open: (page: Page) => Promise<void> };
 
 const fresh = (section: string) => async (page: Page) => {
-  await mockKnobs(page, { __shardxMockEmpty: true });
-  await page.addInitScript(() => localStorage.setItem("shardx.onboarding", JSON.stringify({ version: 2, state: "done", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
+  await mockKnobs(page, { __monetMockEmpty: true });
+  await page.addInitScript(() => localStorage.setItem("monet.onboarding", JSON.stringify({ version: 2, state: "done", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
   await openApp(page, { section });
 };
 const noAutomation = async (page: Page) => {
   await openApp(page, { section: "automation" });
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.automation.length = 0;
     m.state.modules.length = 0;
     m.save();
@@ -38,7 +38,7 @@ const CASES: Case[] = [
   { name: "Bookmarks", title: "No bookmarks yet", action: "Add a bookmark", open: fresh("bookmarks") },
   {
     name: "Fingerprints", title: "No fingerprints yet", action: "Import a fingerprint",
-    open: async (page) => { await mockKnobs(page, { __shardxMockNoFingerprints: true }); await openApp(page, { section: "fingerprints" }); },
+    open: async (page) => { await mockKnobs(page, { __monetMockNoFingerprints: true }); await openApp(page, { section: "fingerprints" }); },
   },
   { name: "Projects", title: "No projects yet", action: "New project", open: noAutomation },
   { name: "Trash", title: "Trash is empty", action: null, open: fresh("trash") },

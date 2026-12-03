@@ -12,7 +12,7 @@ const bar = (page: Page) => page.locator("[data-bulk-bar]");
 const box = (page: Page) => grid(page).locator("xpath=..");
 
 test("select several, Restore selected brings them all back", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockTrash: 6 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockTrash: 6 }));
   await openApp(page, { section: "trash" });
   const before = await rows(page).count();
   await rows(page).first().focus();
@@ -85,7 +85,7 @@ test("a sort chosen in a column's menu is saved and comes back after a restart",
   await grid(page).locator("[data-col='size']").click({ button: "right" });
   await page.getByRole("menuitemradio", { name: "Descending" }).click();
   await expect(grid(page).locator("[data-col='size']")).toHaveAttribute("aria-sort", "descending");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.trash.layout") ?? "null")?.sort)).toEqual({ id: "size", dir: "descending" });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("monet.trash.layout") ?? "null")?.sort)).toEqual({ id: "size", dir: "descending" });
   await reloadApp(page);
   await expect(grid(page).locator("[data-col='size']")).toHaveAttribute("aria-sort", "descending");
 });
@@ -105,7 +105,7 @@ test("at the smallest window the Trash fits its card, and a countdown badge neve
 });
 
 test("the palette acts on the Trash's selection, from the registry (F25b)", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockTrash: 6 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockTrash: 6 }));
   await openApp(page, { section: "trash" });
   const before = await rows(page).count();
   await rows(page).first().focus();
@@ -126,11 +126,11 @@ test("the palette's Trash commands say why they cannot run; Empty Trash asks whe
   // From another page: the palette read the Trash as it opened, so it runs and asks.
   // That read is held back, so Empty Trash runs while it is still loading:
   // it waits for that read, never sees an empty list (merge point 7 race).
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: { trash_list: 1500 } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: { trash_list: 1500 } }));
   await page.keyboard.press("ControlOrMeta+k");
   await search.fill("empty trash");
   await palette.getByRole("option", { name: /^Empty Trash/ }).click();
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: {} }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: {} }));
   await expect(page.getByRole("alertdialog", { name: "Empty Trash?" })).toBeVisible({ timeout: 5000 });
   await page.getByRole("alertdialog", { name: "Empty Trash?" }).getByRole("button", { name: "Empty Trash" }).click();
   await expect(rows(page)).toHaveCount(0);

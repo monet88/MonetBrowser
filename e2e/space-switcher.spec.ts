@@ -39,7 +39,7 @@ test("a pasted invite fills both fields, and joining moves the launcher into the
   await expect(space(page)).toHaveAttribute("data-space", "team");
   // And it is still there after a restart.
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("shardx-mock-state") ?? "{}").space?.kind))
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("monet-mock-state") ?? "{}").space?.kind))
     .toBe("team");
   await reloadApp(page);
   await expect(space(page)).toHaveText("Ads team");
@@ -81,10 +81,10 @@ test("a team that withdrew this launcher shows so and can only be forgotten", as
   await join(page);
   // As live.rs revoke: the team marked, the launcher back in its own space.
   await page.evaluate(() => {
-    const st = JSON.parse(localStorage.getItem("shardx-mock-state") ?? "{}");
+    const st = JSON.parse(localStorage.getItem("monet-mock-state") ?? "{}");
     st.teams = st.teams.map((t: object) => ({ ...t, revoked: true }));
     st.space = { kind: "personal" };
-    localStorage.setItem("shardx-mock-state", JSON.stringify(st));
+    localStorage.setItem("monet-mock-state", JSON.stringify(st));
   });
   await reloadApp(page);
   await expect(space(page)).toHaveText("Personal");
@@ -96,7 +96,7 @@ test("a team that withdrew this launcher shows so and can only be forgotten", as
   await page.getByRole("button", { name: "Forget team" }).click();
   // The menu reads the teams as it opens: wait for the launcher to forget it.
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("shardx-mock-state") ?? "{}").teams?.length))
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("monet-mock-state") ?? "{}").teams?.length))
     .toBe(0);
   await space(page).click();
   await expect(menu(page).getByRole("menuitem", { name: "Ads team" })).toHaveCount(0);
@@ -106,7 +106,7 @@ test("a team that withdrew this launcher shows so and can only be forgotten", as
 // here is gone; the launcher is back in its own space.
 async function replaceToken(page: Page, opts: { backToPersonal: boolean }) {
   await page.evaluate((personal) => {
-    const mock = (window as unknown as { __shardxMock: MockHandle }).__shardxMock;
+    const mock = (window as unknown as { __monetMock: MockHandle }).__monetMock;
     for (const t of mock.state.teams) t.needs_invite = true;
     const server = mock.state.teamServers["team-ads.example.net:8787"];
     server.members.find((m) => m.token === "stm_mockmembertoken")!.token = "stm_mock_reissued";
@@ -157,7 +157,7 @@ test("a team whose token was replaced waits for its new invite, and Join opens w
   await expect(joinDialog).toHaveCount(0);
   await expect(space(page)).toHaveText("Ads team");
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("shardx-mock-state") ?? "{}").teams?.[0]?.needs_invite ?? false))
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("monet-mock-state") ?? "{}").teams?.[0]?.needs_invite ?? false))
     .toBe(false);
 });
 
@@ -173,7 +173,7 @@ test("a team waiting for a new invite can be forgotten from the same question", 
   await ask.getByRole("button", { name: "Forget team" }).click();
   await expect(ask).toHaveCount(0);
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("shardx-mock-state") ?? "{}").teams?.length))
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("monet-mock-state") ?? "{}").teams?.length))
     .toBe(0);
   await space(page).click();
   await expect(menu(page).getByRole("menuitem", { name: "Ads team" })).toHaveCount(0);
@@ -207,8 +207,8 @@ test("in the folded rail the team shows as its initials and keeps its name", asy
 
 test("Views and the sidebar's folds are each space's own: a team starts with none, and personal keeps its", async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem("shardx.views") === null) {
-      localStorage.setItem("shardx.views", JSON.stringify({ version: 1, views: [{ id: "v-mine", name: "Mine", pinned: true, query: { folder: "all" } }] }));
+    if (localStorage.getItem("monet.views") === null) {
+      localStorage.setItem("monet.views", JSON.stringify({ version: 1, views: [{ id: "v-mine", name: "Mine", pinned: true, query: { folder: "all" } }] }));
     }
   });
   const folders = page.locator("aside nav").getByRole("button", { name: "Folders", exact: true });
@@ -225,8 +225,8 @@ test("Views and the sidebar's folds are each space's own: a team starts with non
   await expect(space(page)).toHaveText("Personal");
   await expect(mine).toBeVisible();
   await expect(folders).toHaveAttribute("aria-expanded", "true");
-  const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => /^shardx\.(views|sidebar)/.test(k)).sort());
-  expect(keys).toEqual(["shardx.sidebar@team-ads.example.net:8787", "shardx.views"]);
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => /^monet\.(views|sidebar)/.test(k)).sort());
+  expect(keys).toEqual(["monet.sidebar@team-ads.example.net:8787", "monet.views"]);
   // And back in the team after a restart, its fold is still there.
   await space(page).click();
   await menu(page).getByRole("menuitemradio", { name: /Ads team/ }).click();

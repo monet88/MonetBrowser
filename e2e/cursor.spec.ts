@@ -112,7 +112,7 @@ test("A row's context menu: every item shows the pointer cursor", async ({ page 
 
 test("The TagPicker: every row and control shows the pointer cursor", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("shardx.tags", JSON.stringify({
+    localStorage.setItem("monet.tags", JSON.stringify({
       version: 1,
       tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }],
       byProfile: {},

@@ -36,15 +36,15 @@ const TEXT_ONLY: string[] = [];
 /** Step 9, as `walk` would hand it to `expectShows`. */
 const PROBLEMS: Entry = { id: "problems", section: "profiles", target: "problems", picture: "problemCard" };
 
-const emptyInstall = (page: Page) => page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+const emptyInstall = (page: Page) => page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
 
 const card = (page: Page) => page.locator("[data-tour-card]");
 const scrim = (page: Page) => page.locator("[data-tour-scrim]");
-const onboarding = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.onboarding") ?? "null"));
+const onboarding = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("monet.onboarding") ?? "null"));
 
 /** A first install as the tour sees it: the welcome answered and the tips off (so neither
  *  covers these specs), the tour itself never taken, no page seen. */
-const neverToured = (page: Page) => seed(page, "shardx.onboarding", {
+const neverToured = (page: Page) => seed(page, "monet.onboarding", {
   version: 2, state: "unknown", proxySkipped: false, welcomeDone: true, tour: "never", pagesSeen: [], tipsOff: true,
 });
 
@@ -335,7 +335,7 @@ for (const lang of ["zh", "ru"] as const) {
     // No profiles: most steps draw their pictures, whose buttons carry translated words too.
     await emptyInstall(page);
     await page.setViewportSize({ width: 1024, height: 680 });
-    await page.addInitScript((l) => localStorage.setItem("shardx.lang", l), lang);
+    await page.addInitScript((l) => localStorage.setItem("monet.lang", l), lang);
     await openApp(page);
     await startTour(page);
     await walk(page, async (entry) => {

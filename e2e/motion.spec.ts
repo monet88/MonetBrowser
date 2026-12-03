@@ -226,7 +226,7 @@ for (const o of OVERLAYS) {
 test("a dismissed toast leaves with an exit and the stack glides", async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => {
-    const t = (window as unknown as { __shardxToast: { fail: (f: { title: string }) => void } }).__shardxToast;
+    const t = (window as unknown as { __monetToast: { fail: (f: { title: string }) => void } }).__monetToast;
     t.fail({ title: "One" }); t.fail({ title: "Two" });
   });
   // Both have risen in: a toast dismissed before its first frame shows is

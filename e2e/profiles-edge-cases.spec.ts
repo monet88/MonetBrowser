@@ -10,7 +10,7 @@ const byId = (page: Page, id: string) => page.locator(`[role='row'][data-profile
 const bar = (page: Page) => page.getByRole("toolbar", { name: /selected/ });
 const filter = (page: Page) => page.getByRole("searchbox", { name: "Search…" });
 type MockState = { running: Record<string, unknown>; profiles: Record<string, { _meta: { gpu_preset_id: string; folder: string } }> };
-const mock = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { state: MockState } }).__shardxMock.state);
+const mock = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { state: MockState } }).__monetMock.state);
 
 test("leaving a rename for the filter keeps the keyboard in the filter", async ({ page }) => {
   await openApp(page);

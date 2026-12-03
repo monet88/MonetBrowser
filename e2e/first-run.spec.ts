@@ -3,7 +3,7 @@ import { openApp } from "./support/app";
 
 test("after the first-run download, the Template row lists the fingerprint library", async ({ page }) => {
   await page.addInitScript(() => {
-    (window as unknown as { __shardxMockEngine: string }).__shardxMockEngine = "missing";
+    (window as unknown as { __monetMockEngine: string }).__monetMockEngine = "missing";
   });
   await openApp(page);
   // New profile opens the form (nothing exists until Create profile); its

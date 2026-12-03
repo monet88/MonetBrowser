@@ -32,5 +32,5 @@ export function isTruncated(l: Locator): Promise<boolean> {
 
 /** Opens the next page load in the given UI language (before `openApp`, which keeps a stored one). */
 export function withLang(page: Page, lang: "en" | "zh") {
-  return page.addInitScript((l) => localStorage.setItem("shardx.lang", l), lang);
+  return page.addInitScript((l) => localStorage.setItem("monet.lang", l), lang);
 }

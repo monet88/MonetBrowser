@@ -144,7 +144,7 @@ test("folder: a name typed and put back is not a change", async ({ page }) => {
 // ---- View ------------------------------------------------------------------
 const ALL_COLUMNS = { folder: true, tags: true, lastRun: true, notes: true };
 const seedView = (page: Page) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.views") === null) localStorage.setItem("shardx.views", JSON.stringify(v));
+  if (localStorage.getItem("monet.views") === null) localStorage.setItem("monet.views", JSON.stringify(v));
 }, {
   version: 1,
   views: [{ id: "v-a", name: "Alpha", pinned: true, query: { folder: "all", filters: { status: "all", country: "", proxy: "all", tag: "", lastRun: "any" }, sort: "name-asc", columns: ALL_COLUMNS } }],

@@ -11,16 +11,16 @@ const cellsOf = (page: Page, name: string) =>
   row(page, name).locator("[data-cell]").evaluateAll((els) => els.map((e) => e.getAttribute("data-cell")));
 const names = (page: Page) => page.locator("[role='row'][data-profile-id] [data-cell='name']").allTextContents();
 const said = (page: Page) => page.locator("[data-column-status]");
-const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.profiles.layout") ?? "null"));
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("monet.profiles.layout") ?? "null"));
 type Launch = { id: string };
 const launched = (page: Page) =>
-  page.evaluate(() => ((window as unknown as { __shardxMockLaunches?: Launch[] }).__shardxMockLaunches ?? []).map((l) => l.id));
+  page.evaluate(() => ((window as unknown as { __monetMockLaunches?: Launch[] }).__monetMockLaunches ?? []).map((l) => l.id));
 const ALL = ["Name", "Status", "Folder", "Tags", "Proxy", "Last run", "Created", "Run time", "Device", "Extensions", "Notes"];
 const TAGS = { version: 1, tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }], byProfile: { aed41005: ["t-warm"] } };
 
 // A tag exists, so the Tags column is there whatever later rules decide (audit Phase F Task 20).
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((v) => { if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v)); }, TAGS);
+  await page.addInitScript((v) => { if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v)); }, TAGS);
 });
 
 async function rightClick(page: Page, name: string) {
@@ -219,8 +219,8 @@ test("the Run time order adds a running profile's live session, the same value i
 
 test("Reset width and Reset columns put widths, places and visibility back", async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem("shardx.profiles.layout") === null) {
-      localStorage.setItem("shardx.profiles.layout", JSON.stringify({ v: 2, order: ["name", "notes", "status", "folder", "tags", "proxy"], hidden: ["folder"], widths: { tags: 150, notes: 120 } }));
+    if (localStorage.getItem("monet.profiles.layout") === null) {
+      localStorage.setItem("monet.profiles.layout", JSON.stringify({ v: 2, order: ["name", "notes", "status", "folder", "tags", "proxy"], hidden: ["folder"], widths: { tags: 150, notes: 120 } }));
     }
   });
   await openApp(page);

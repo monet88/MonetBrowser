@@ -116,7 +116,7 @@ test("What's new loads its notes when it opens", async ({ page }) => {
   const scripts = watchScripts(page);
   await openApp(page);
   const before = new Set(scripts());
-  await page.getByRole("button", { name: /ShardBrowser v\d/ }).click();
+  await page.getByRole("button", { name: /MonetBrowser v\d/ }).click();
   await expect(page.getByRole("dialog", { name: /What’s new/ })).toBeVisible();
   expect(scripts().filter((u) => !before.has(u)).length).toBeGreaterThan(0);
 });
@@ -131,7 +131,7 @@ test("the Chinese and Russian words are chunks of their own, not loaded by an En
 test("a Chinese user's first frame is in Chinese", async ({ page }) => {
   const zh = JSON.parse(readFileSync("src/shared/i18n/locales/zh.json", "utf8")) as Record<string, string>;
   await page.addInitScript(() => {
-    localStorage.setItem("shardx.lang", "zh");
+    localStorage.setItem("monet.lang", "zh");
     const w = window as unknown as { __firstTitle?: string };
     new MutationObserver(() => {
       const h1 = document.querySelector("main h1");

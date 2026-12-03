@@ -28,7 +28,7 @@ for (const [w, h] of [[1280, 800], [1024, 680]] as const) {
 }
 
 test("the last rows scroll up above the bar (LAYOUT-02)", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 60 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 60 }));
   await openApp(page);
   await select(page, "Sandbox");
   const grid = page.locator("[data-list-column] [aria-label='Profiles']").first();
@@ -38,7 +38,7 @@ test("the last rows scroll up above the bar (LAYOUT-02)", async ({ page }) => {
 });
 
 test("arrowing down never leaves the focused row under the bar (A11Y-15)", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 60 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 60 }));
   await openApp(page);
   await select(page, "Sandbox");
   await row(page, "Amazon US seller").focus();
@@ -83,7 +83,7 @@ test("the Proxies bar keeps off Proxy Peek too", async ({ page }) => {
 
 const toast = (page: Page) => page.locator("[data-toast]").first();
 const say = (page: Page, text: string) =>
-  page.evaluate((t) => (window as unknown as { __shardxToast: { ok: (s: string) => void } }).__shardxToast.ok(t), text);
+  page.evaluate((t) => (window as unknown as { __monetToast: { ok: (s: string) => void } }).__monetToast.ok(t), text);
 
 for (const [w, h] of [[1280, 800], [1024, 680]] as const) {
   test(`at ${w} x ${h} a toast sits above the bar, off Peek (ruling 11)`, async ({ page }) => {
@@ -120,12 +120,12 @@ test("on a page without a list a toast centers on the page", async ({ page }) =>
 
 test("a lasting error never covers the bar's Tags popover, and a press on it keeps the popover open (Pair 14 review)", async ({ page }) => {
   const names = ["Warm-up", "VIP", "Payout", "Ads", "Shop"];
-  await page.addInitScript((tags) => localStorage.setItem("shardx.tags", JSON.stringify({ version: 1, tags, byProfile: {} })),
+  await page.addInitScript((tags) => localStorage.setItem("monet.tags", JSON.stringify({ version: 1, tags, byProfile: {} })),
     names.map((name, i) => ({ id: `t-${i}`, name, color: "orange" })));
   await openApp(page);
   const idle = page.locator("[role='row'][data-profile-id]").filter({ hasNot: page.getByRole("button", { name: "Stop" }) });
   for (const i of [0, 1, 2]) await idle.nth(i).locator("[data-cell='checkbox'] input").check({ force: true });
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { launch: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { launch: 1 }; });
   await bar(page).getByRole("button", { name: "Start" }).click();
   const error = page.locator("[data-toast]").filter({ hasText: "1 failed" });
   await expect(error).toBeVisible({ timeout: 10000 });
@@ -152,9 +152,9 @@ test("a lasting error never covers the bar's Tags popover, and a press on it kee
 });
 
 test("the list can scroll its last row clear of a lasting error (Pair 14 review)", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 60 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 60 }));
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { launch: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { launch: 1 }; });
   await row(page, "Sandbox").hover();
   await row(page, "Sandbox").getByRole("button", { name: "Start" }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "Couldn’t start “Sandbox”" })).toBeVisible();
@@ -179,7 +179,7 @@ test("a toast action that opens a dialog closes the open menu; the other toasts 
   await page.evaluate(() => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("proxy_delete", { id: "px-jp-1" }));
   await page.reload();
   await waitForIdle(page);
-  await page.evaluate(() => (window as unknown as { __shardxToast: { err: (s: string) => void } }).__shardxToast.err("Sync failed"));
+  await page.evaluate(() => (window as unknown as { __monetToast: { err: (s: string) => void } }).__monetToast.err("Sync failed"));
   await row(page, "FB Ads acc-02").hover();
   await row(page, "FB Ads acc-02").getByRole("button", { name: "Start" }).click();
   const refused = page.locator("[data-toast]").filter({ hasText: "its proxy was deleted" });

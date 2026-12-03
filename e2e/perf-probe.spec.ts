@@ -34,10 +34,10 @@ test("performance probe", async ({ page }) => {
   result.arrowDown4x = await arrowDown(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   // An automation project saved through the API: how many profile list reloads follow (PERF-22).
-  type M = { __shardxMock: { calls: Record<string, number>; emit: (e: string, p: unknown) => void } };
-  const reloads = () => page.evaluate(() => (window as unknown as M).__shardxMock.calls.profile_list ?? 0);
+  type M = { __monetMock: { calls: Record<string, number>; emit: (e: string, p: unknown) => void } };
+  const reloads = () => page.evaluate(() => (window as unknown as M).__monetMock.calls.profile_list ?? 0);
   const before = await reloads();
-  await page.evaluate(() => (window as unknown as M).__shardxMock.emit("store-changed", "automation"));
+  await page.evaluate(() => (window as unknown as M).__monetMock.emit("store-changed", "automation"));
   await page.waitForTimeout(800);
   result.profileListReloadsOnAutomationChange = (await reloads()) - before;
   // Phase D (overview section 2; PERF-04, 13, 14, 16, 24; gap 9).

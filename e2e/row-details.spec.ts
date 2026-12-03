@@ -8,7 +8,7 @@ const row = (page: Page, name: string) => page.locator("[role='row'][data-profil
 test("the proxy cell names the proxy the way Proxies and Peek do (CRAFT-13)", async ({ page }) => {
   await openApp(page);
   const cell = row(page, "Amazon US seller").locator("[data-cell='proxy']");
-  await expect(cell.locator("[data-proxy-name]")).toHaveText("ProxyShard resi US");
+  await expect(cell.locator("[data-proxy-name]")).toHaveText("Residential US");
   await cell.locator("[data-proxy-name]").hover();
   await expect(page.getByRole("tooltip")).toContainText(/:\d+/);
   await expect(page.getByRole("tooltip")).toContainText("SOCKS5");
@@ -58,7 +58,7 @@ test("pinned names line up with the others; the pin sits after the name (CRAFT-1
 
 // Task 18: tags fit or fold, the status trigger, a failed proxy's mark.
 const threeTags = (page: Page) => page.addInitScript(() => {
-  localStorage.setItem("shardx.tags", JSON.stringify({
+  localStorage.setItem("monet.tags", JSON.stringify({
     version: 1,
     tags: [
       { id: "t1", name: "warm-up", color: "green" },

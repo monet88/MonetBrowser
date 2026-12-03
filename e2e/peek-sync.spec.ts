@@ -11,7 +11,7 @@ const peek = (page: Page) => page.locator("aside[data-peek]");
 const SANDBOX = "f62a9d43";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const calls = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as { __shardxMock: Mock }).__shardxMock.calls[c] ?? 0, cmd);
+  page.evaluate((c) => (window as unknown as { __monetMock: Mock }).__monetMock.calls[c] ?? 0, cmd);
 
 type Stored = { name: string; notes: string; webgl?: { vendor?: string }; _meta: { rev: number; gpu_preset_id: string; proxy_id: string | null } };
 type Mock = {
@@ -20,11 +20,11 @@ type Mock = {
   save: () => void;
 };
 const stored = (page: Page, id = SANDBOX) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: Mock }).__shardxMock.state.profiles[id], id);
+  page.evaluate((id) => (window as unknown as { __monetMock: Mock }).__monetMock.state.profiles[id], id);
 /** Changes the stored profile behind the app's back, as the API would. */
 const changeOnDisk = (page: Page, change: string) =>
   page.evaluate(([id, change]) => {
-    const p = (window as unknown as { __shardxMock: Mock }).__shardxMock.state.profiles[id];
+    const p = (window as unknown as { __monetMock: Mock }).__monetMock.state.profiles[id];
     new Function("p", change)(p);
   }, [SANDBOX, change] as const);
 const openSandbox = async (page: Page) => {
@@ -134,7 +134,7 @@ test("Start right after saving a proxy in the form launches with that proxy", as
   await save(page, d);
   await peek(page).getByRole("button", { name: "Start" }).click();
   await expect.poll(() => page.evaluate(() =>
-    (window as unknown as { __shardxMockLaunches?: { id: string; proxy_id: string | null }[] }).__shardxMockLaunches ?? [],
+    (window as unknown as { __monetMockLaunches?: { id: string; proxy_id: string | null }[] }).__monetMockLaunches ?? [],
   )).toEqual([{ id: SANDBOX, proxy_id: "px-jp-1" }]);
 });
 
@@ -154,7 +154,7 @@ test("Start right after fixing a deleted proxy in the form launches, not refused
   await peek(page).getByRole("button", { name: "Start" }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "won’t start" })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() =>
-    (window as unknown as { __shardxMockLaunches?: { id: string; proxy_id: string | null }[] }).__shardxMockLaunches ?? [],
+    (window as unknown as { __monetMockLaunches?: { id: string; proxy_id: string | null }[] }).__monetMockLaunches ?? [],
   )).toEqual([{ id: "c31d92f1", proxy_id: "px-us-2" }]);
 });
 
@@ -202,7 +202,7 @@ test("saving from the form doesn't re-read the whole profile list", async ({ pag
   await waitForIdle(page);
   const d = await openForm(page);
   await page.evaluate(() => {
-    const calls = (window as unknown as { __shardxMock: Mock }).__shardxMock.calls;
+    const calls = (window as unknown as { __monetMock: Mock }).__monetMock.calls;
     for (const k of Object.keys(calls)) delete calls[k];
   });
   await d.getByRole("textbox", { name: "Notes" }).fill("cheap");
@@ -223,7 +223,7 @@ test("switching the form's OS picks a fingerprint this machine can back", async 
   await openApp(page);
   // The first Linux fingerprint in the library is one this machine can't back.
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: Mock }).__shardxMock;
+    const m = (window as unknown as { __monetMock: Mock }).__monetMock;
     const fps = m.state.fingerprints;
     const i = fps.findIndex((f) => f.id === "linux-nvidia-1660");
     fps.unshift(...fps.splice(i, 1));

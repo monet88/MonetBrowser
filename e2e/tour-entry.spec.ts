@@ -7,7 +7,7 @@ import { openApp, seed } from "./support/app";
 // 17 steps from the first; "Show me around" plays only that page's steps and
 // has no "Don't show tips" (that link is for tips nobody asked for).
 
-const KEY = "shardx.onboarding";
+const KEY = "monet.onboarding";
 const card = (page: Page) => page.locator("[data-tour-card]");
 const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY);
 const info = (page: Page) => page.locator("main header").getByRole("button", { name: "About this page" });
@@ -120,7 +120,7 @@ test("the palette has Take the tour, and it starts the full tour from any page",
 
 test("What’s new after an update has Take the tour, and it starts the full tour", async ({ page }) => {
   // An install from before the redesign: a version 1 record, so the welcome was never answered.
-  await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+  await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
   await seed(page, KEY, { version: 1, state: "done", proxySkipped: false });
   await openApp(page);
   await expect(whatsNew(page)).toBeVisible();
@@ -128,12 +128,12 @@ test("What’s new after an update has Take the tour, and it starts the full tou
   await expect(whatsNew(page)).toHaveCount(0);
   await expectFullTourFromStart(page);
   // No welcome screens for someone who is updating; the tour is the answer.
-  await expect(page.getByRole("dialog", { name: "Welcome to ShardBrowser" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Welcome to MonetBrowser" })).toHaveCount(0);
   expect(await stored(page)).toMatchObject({ welcomeDone: true, tour: "never", pagesSeen: [] });
 });
 
 test("What’s new after an update offers the tour only until it was taken or put away", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+  await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
   await toured(page, { tour: "skipped" });
   await openApp(page);
   await expect(whatsNew(page)).toBeVisible();

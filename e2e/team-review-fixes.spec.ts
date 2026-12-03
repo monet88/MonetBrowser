@@ -8,7 +8,7 @@ import { ADMIN_INVITE, MEMBER_INVITE, joinTeam, menu, space, toast } from "./sup
 type Scope = { kind: "team" } | { kind: "folder"; name: string } | { kind: "profile"; id: string };
 type Grant = { scope: Scope; action: string; allow: boolean };
 type M = {
-  __shardxMock: {
+  __monetMock: {
     state: Record<string, any>;
     log: { cmd: string; args: Record<string, unknown> }[];
     epoch: number;
@@ -29,11 +29,11 @@ const row = (page: Page, id: string) => page.locator(`[role='row'][data-profile-
 const peek = (page: Page) => page.locator("aside[data-peek]");
 const item = (page: Page, name: string | RegExp) => menu(page).getByRole("menuitem", { name });
 const callsOf = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as M).__shardxMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
+  page.evaluate((c) => (window as unknown as M).__monetMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
 const raw = (page: Page, cmd: string, args: Record<string, unknown>) =>
   page.evaluate(([c, a]) => {
     const w = window as unknown as M;
-    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__shardxMock.epoch }).then((v) => v, (e) => String(e));
+    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__monetMock.epoch }).then((v) => v, (e) => String(e));
   }, [cmd, args] as const);
 
 async function asMember(page: Page, grants: Grant[]) {
@@ -41,14 +41,14 @@ async function asMember(page: Page, grants: Grant[]) {
   await joinTeam(page, MEMBER_INVITE);
   await expect(space(page)).toHaveText("Shops team");
   await expect(row(page, "tp-shop-1")).toBeVisible();
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), grants);
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), grants);
   await waitForIdle(page);
 }
 
 /** A proxy of the team's, `bound` to some of its profiles; the lists are read again. */
 async function teamProxy(page: Page, bound: string[]) {
   await page.evaluate((ids) => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     m.state.proxies.push({ id: "px-team-1", name: "Team DC", kind: "socks5", host: "203.0.113.50", port: 1080, username: "t", password: "p", country: "US", notes: "" });
     for (const id of ids) m.state.profiles[id]._meta.proxy_id = "px-team-1";
     m.emit("store-changed", "proxies");
@@ -190,7 +190,7 @@ test("without Create in the team, nothing offers a new proxy or a new tag", asyn
 test("a team's tags and proxies: their buttons say why without Edit or Delete", async ({ page }) => {
   await asMember(page, allow(TEAM, "see", "start"));
   await page.evaluate(() => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     m.state.tags = { tags: [{ id: "t-vip", name: "VIP", color: "red" }], by_profile: {} };
     m.emit("store-changed", "tags");
   });
@@ -217,7 +217,7 @@ test("a team project without Edit opens to read", async ({ page }) => {
   await page.locator("main header").getByRole("button", { name: "New project" }).click();
   await expect(page.getByRole("textbox", { name: "Project name" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), allow(TEAM, "see", "start"));
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), allow(TEAM, "see", "start"));
   await waitForIdle(page);
   const name = page.getByRole("textbox", { name: "Project name" });
   await expect(name).toHaveAttribute("readonly", "");
@@ -234,14 +234,14 @@ test("a team project without Edit opens to read", async ({ page }) => {
 
 test("the team status banner and a team start say the server's state in the app's words", async ({ page }) => {
   await asMember(page, allow(TEAM, "see", "start"));
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamStatus({ state: "refused", error: "the team server answered 503" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamStatus({ state: "refused", error: "the team server answered 503" }));
   const banner = page.locator("[data-team-status]");
   await expect(banner).toContainText("The team server refused. The team server answered with an error. Check that it is running and up to date.");
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamStatus({ state: "refused", error: "http://shops.example.org:8787 did not answer as a team server" }));
-  await expect(banner).toContainText("That address isn’t a ShardBrowser team server.");
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamStatus({ state: "refused", error: "http://shops.example.org:8787 did not answer as a team server" }));
+  await expect(banner).toContainText("That address isn’t a MonetBrowser team server.");
   await expect(banner).not.toContainText("didn’t answer");
   // Offline: a start takes the lease from the server first, so it is refused, in the start's words.
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamStatus({ state: "offline", error: "timed out" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamStatus({ state: "offline", error: "timed out" }));
   const misc = row(page, "tp-misc-1");
   await misc.hover();
   await misc.getByRole("button", { name: "Start" }).click();
@@ -253,7 +253,7 @@ test("the team status banner and a team start say the server's state in the app'
 
 test("a bulk Start leaves out a team profile open elsewhere without calling it a failure", async ({ page }) => {
   await asMember(page, allow(TEAM, "see", "start"));
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamOpenOn("tp-shop-1", { device_name: "Lee’s laptop", member_name: "Lee Park" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamOpenOn("tp-shop-1", { device_name: "Lee’s laptop", member_name: "Lee Park" }));
   await expect(row(page, "tp-shop-1").locator("[data-cell='status']")).toContainText("On Lee’s laptop");
   for (const id of ["tp-shop-1", "tp-misc-1"]) await row(page, id).locator("[data-cell='checkbox'] input").check({ force: true });
   await page.getByRole("toolbar", { name: /selected/ }).getByRole("button", { name: "Start", exact: true }).click();
@@ -278,44 +278,44 @@ test("leaving a team closes its profiles open here, saved to it; a withdrawal cl
 
   // Joined again, and the team withdraws this launcher while a profile is open: it closes, unsaved.
   await joinTeam(page, MEMBER_INVITE);
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), allow(TEAM, "see", "start"));
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), allow(TEAM, "see", "start"));
   await waitForIdle(page);
   await misc.hover();
   await misc.getByRole("button", { name: "Start" }).click();
   await expect(misc.locator("[data-cell='status']")).toContainText("Running");
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamWithdraw("revoked"));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamWithdraw("revoked"));
   await expect(space(page)).toHaveText("Personal");
   await expect(toast(page, /withdrew this launcher’s access|withdrew/)).toBeVisible();
-  expect(await page.evaluate(() => Object.keys((window as unknown as M).__shardxMock.state.running))).not.toContain("tp-misc-1");
+  expect(await page.evaluate(() => Object.keys((window as unknown as M).__monetMock.state.running))).not.toContain("tp-misc-1");
 });
 
 test("a queued write goes to the space it was made in, never the one in use after a switch", async ({ page }) => {
   await asMember(page, allow(TEAM, "see", "start", "edit", "create"));
   // The new tag's write waits on a slow server; the launcher moves to Personal meanwhile.
-  await page.evaluate(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { tag_save: 800 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { tag_save: 800 }; });
   const etsy = row(page, "tp-shop-1");
   await etsy.click({ button: "right" });
   await item(page, /^Edit tags/).click();
   await page.getByPlaceholder("Find or create a tag…").fill("Team only");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
-  const asked = await page.evaluate(() => (window as unknown as M).__shardxMock.epoch);
-  await page.evaluate(() => (window as unknown as { __shardxMock: { moveSpace: (s: unknown) => void } }).__shardxMock.moveSpace({ kind: "personal" }));
+  const asked = await page.evaluate(() => (window as unknown as M).__monetMock.epoch);
+  await page.evaluate(() => (window as unknown as { __monetMock: { moveSpace: (s: unknown) => void } }).__monetMock.moveSpace({ kind: "personal" }));
   await expect(space(page)).toHaveText("Personal");
   // The assign queued behind the save still names the team's edition, so it is refused there.
   await expect.poll(async () => (await callsOf(page, "tag_assign")).length).toBeGreaterThan(0);
   for (const w of [...await callsOf(page, "tag_save"), ...await callsOf(page, "tag_assign")]) expect(w.epoch).toBe(asked);
   await expect(toast(page, "switched to another space before this was saved").first()).toBeVisible();
-  const personal = await page.evaluate(() => (window as unknown as M).__shardxMock.state.tags?.tags ?? []);
+  const personal = await page.evaluate(() => (window as unknown as M).__monetMock.state.tags?.tags ?? []);
   expect(personal.map((x: { name: string }) => x.name)).not.toContain("Team only");
 });
 
 test("in Russian at 1280 px with Peek open, the row's Start and Peek's name are whole", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await asMember(page, allow(TEAM, "see", "start"));
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamOpenOn("tp-shop-1", { device_name: "Lee’s laptop", member_name: "Lee Park" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamOpenOn("tp-shop-1", { device_name: "Lee’s laptop", member_name: "Lee Park" }));
   // The same launcher, now in Russian.
-  await page.evaluate(() => localStorage.setItem("shardx.lang", "ru"));
+  await page.evaluate(() => localStorage.setItem("monet.lang", "ru"));
   await page.reload();
   await expect(row(page, "tp-shop-1").locator("[data-cell='status']")).toContainText("Lee’s laptop");
   await row(page, "tp-shop-1").locator("[data-cell='status']").click();

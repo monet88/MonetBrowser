@@ -27,7 +27,7 @@ test("a column hidden in Display stays hidden after a reload", async ({ page }) 
   const display = await openDisplay(page);
   await display.getByRole("checkbox", { name: "Notes" }).click();
   // Written in the click itself: nothing for a reload to race.
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.profiles.layout") ?? "null")?.hidden)).toContain("notes");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("monet.profiles.layout") ?? "null")?.hidden)).toContain("notes");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("columnheader", { name: "Notes" })).toHaveCount(0);
   await reloadApp(page);
@@ -69,7 +69,7 @@ test("an ISO date from old or imported data sorts with the @seconds ones", async
   // Sandbox never ran; give it an ISO date a minute before the frozen clock.
   await page.evaluate(() => {
     type M = { state: { profiles: Record<string, { _meta: Record<string, unknown> }> }; save: () => void; emit: (e: string, p: unknown) => void };
-    const m = (window as unknown as { __shardxMock: M }).__shardxMock;
+    const m = (window as unknown as { __monetMock: M }).__monetMock;
     m.state.profiles["f62a9d43"]._meta.last_launched_at = "2026-09-01T11:59:00Z";
     m.save();
     m.emit("store-changed", "profiles");
@@ -130,7 +130,7 @@ test("Show in list leaves the View", async ({ page }) => {
 });
 
 const seedViews = (page: Page, value: unknown) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.views") === null) localStorage.setItem("shardx.views", JSON.stringify(v));
+  if (localStorage.getItem("monet.views") === null) localStorage.setItem("monet.views", JSON.stringify(v));
 }, value);
 const ALL_COLUMNS = { folder: true, tags: true, lastRun: true, notes: true };
 
@@ -218,7 +218,7 @@ test("a broken views value means no custom Views; an old View gets the new filte
   expect(await names(page)).toEqual(["Amazon US seller", "eBay DE buyer"]);
   // Tag and Last run, saved before they existed, read as "any": one filter is on.
   await expect(page.getByRole("button", { name: /^Filters/ })).toHaveText("Filters (1)");
-  await page.evaluate(() => localStorage.setItem("shardx.views", "{nope"));
+  await page.evaluate(() => localStorage.setItem("monet.views", "{nope"));
   await page.reload();
   await expect(sidebar(page).getByText("Old one", { exact: true })).toHaveCount(0);
   // Task 5f: a running Pinned profile shows its own "Running" word too.
@@ -273,7 +273,7 @@ const TAGS = {
   byProfile: { f62a9d43: ["t-warm"], aed41005: ["t-warm", "t-vip"] },
 };
 const seedTags = (page: Page) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v));
+  if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v));
 }, TAGS);
 async function deleteVip(page: Page) {
   await page.locator("aside").getByText("Settings", { exact: true }).click();
@@ -313,7 +313,7 @@ test("the list's own Tag filter, kept while a View is applied, goes with a delet
 });
 
 test("renaming an empty Folder keeps the list, and a View, on it", async ({ page }) => {
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await seedViews(page, { version: 1, views: [{ id: "v-e", name: "Empty view", pinned: true, query: { folder: "Empty1", filters: { status: "all", country: "", proxy: "all", tag: "", lastRun: "any" }, sort: "added", columns: ALL_COLUMNS } }] });
   await openApp(page);
   const rename = async (from: string, to: string) => {

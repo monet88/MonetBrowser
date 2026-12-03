@@ -19,10 +19,10 @@ const proxyRow = (page: Page, name: string) =>
 const peek = (page: Page) => page.locator("aside[data-peek]");
 const undoToast = (page: Page) => page.locator("[data-toast]").filter({ has: page.getByRole("button", { name: "Undo" }) });
 const profileCount = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __shardxMock: { state: { order: string[] } } }).__shardxMock.state.order.length);
+  page.evaluate(() => (window as unknown as { __monetMock: { state: { order: string[] } } }).__monetMock.state.order.length);
 type MockProfiles = { state: { profiles: Record<string, { _meta: { pinned: boolean } }> } };
 const isPinned = (page: Page, id: string) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: MockProfiles }).__shardxMock.state.profiles[id]._meta.pinned, id);
+  page.evaluate((id) => (window as unknown as { __monetMock: MockProfiles }).__monetMock.state.profiles[id]._meta.pinned, id);
 
 /** Arrows the active row to `name` from wherever it starts. A step at a time,
  *  each confirmed before the next: the list moves the active row and focuses
@@ -359,7 +359,7 @@ test.describe("Profiles", () => {
 
   test("the overlay never paints over or takes clicks from the sticky header", async ({ page }) => {
     // 2000 profiles so the list actually scrolls (8 fit on screen already).
-    await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 2000; });
+    await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 2000; });
     await openApp(page);
     const grid = page.getByRole("treegrid");
     const header = page.locator("[role='row'][aria-rowindex='1']");

@@ -6,7 +6,7 @@ import { openApp } from "./support/app";
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 test("at 1280 x 800 a long list keeps every column beside its scrollbar", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 80; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 80; });
   await page.setViewportSize({ width: 1280, height: 800 });
   await openApp(page);
   const grid = page.getByRole("treegrid");
@@ -16,7 +16,7 @@ test("at 1280 x 800 a long list keeps every column beside its scrollbar", async 
 });
 
 test("at the minimum window size, with the sidebar folded to its rail, a long list fits beside its scrollbar", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 80; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 80; });
   await page.setViewportSize({ width: 1024, height: 680 });
   await openApp(page);
   // The rail is the user's choice now, not the width's (Task 8a); with the
@@ -27,7 +27,7 @@ test("at the minimum window size, with the sidebar folded to its rail, a long li
 });
 
 test("a list's scrollbar is 8 px and shows only while it scrolls, then hides 700 ms after (owner)", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 80; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 80; });
   await page.setViewportSize({ width: 1280, height: 800 });
   await openApp(page);
   const grid = page.getByRole("treegrid");

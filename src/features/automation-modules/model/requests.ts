@@ -53,7 +53,7 @@ export const requestKey = (perm: ModulePermissions): string =>
 
 // Deny grants nothing, and the backend has no record of it (backend B44), so
 // the answer is kept on this computer, per module.
-const DENIED = "shardx.automation.denied";
+const DENIED = "monet.automation.denied";
 
 function readDenied(): Record<string, string> {
   try {

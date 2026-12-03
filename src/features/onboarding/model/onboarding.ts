@@ -9,7 +9,7 @@ import { useWhatsNew, type InstallKind } from "../../../shared/model/whatsNew";
 /// (onboarding spec 7); a version 1 record keeps its state and gets the new
 /// fields at their defaults. `firstInstall` joined version 2 later: a record
 /// without it reads as false.
-const KEY = "shardx.onboarding";
+const KEY = "monet.onboarding";
 const VERSION = 2;
 
 export type OnboardingState = "unknown" | "active" | "done";

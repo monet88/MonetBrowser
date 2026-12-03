@@ -37,7 +37,7 @@ const PROXY_COLUMN = Object.fromEntries(PROXY_COLUMNS.map((d) => [d.id, d])) as 
  *  am Main" at 1280). The 24 px is the Columns button's own (ListHeader). */
 export const PROXY_TABLE = { lead: 28, tail: 24, gap: 10, padding: 24 } as const;
 
-const KEY = "shardx.proxies.layout";
+const KEY = "monet.proxies.layout";
 
 function load(): { columns: ProxyColumns; widths: ColumnWidths<ProxyColumnId> } {
   let raw: unknown = null;

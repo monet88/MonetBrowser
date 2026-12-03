@@ -2,9 +2,9 @@ import { appReset, appResetFinish, appResetKeepStorage, appResetSetAside, appRes
 import { rawError } from "../../../shared/lib/errors";
 
 /** Every key the app keeps in this window's storage starts with it: the
- *  app's own ("shardx." and "shardx-": onboarding, Views, list layouts, the
- *  language, size and motion) and the kit's theme ("shardx-ui-kit-theme"). */
-const PREFIX = "shardx";
+ *  app's own ("monet.": onboarding, Views, list layouts, the
+ *  language, size, motion, and the kit's theme "monet.ui-kit-theme"). */
+const PREFIX = "monet";
 
 /** reset.rs's words, exactly, when the disk no longer matches the plan shown. */
 const CHANGED = "Your data changed. Check again.";

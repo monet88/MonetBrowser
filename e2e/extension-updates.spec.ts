@@ -7,7 +7,7 @@ import { NOW, appModule, openApp, openEditForm } from "./support/app";
 // counts what can go in now. The mock reaches every state by its knobs
 // (src/dev/mock/extUpdates.ts).
 type Upd = Record<string, unknown>;
-type Mock = { __shardxMock: { state: { extUpdates?: Record<string, Upd>; extensions: { id: string; version: string; source?: unknown }[] }; emit(e: string, p: unknown): void; log: { cmd: string; args: Record<string, unknown> }[]; calls: Record<string, number> } };
+type Mock = { __monetMock: { state: { extUpdates?: Record<string, Upd>; extensions: { id: string; version: string; source?: unknown }[] }; emit(e: string, p: unknown): void; log: { cmd: string; args: Record<string, unknown> }[]; calls: Record<string, number> } };
 
 const NOW_S = Math.floor(NOW.getTime() / 1000);
 const MM = "nkbihfbeogaeaoehlefnkodbefgpgknn";
@@ -15,13 +15,13 @@ const COOKIE = "hlkenndednhfkekhgcdicdfddnkalmdm";
 
 const knobs = (page: Page, k: Record<string, unknown>) => page.addInitScript((k) => { Object.assign(window, k); }, k);
 const setKnobs = (page: Page, k: Record<string, unknown>) => page.evaluate((k) => { Object.assign(window, k); }, k);
-const records = (page: Page, r: Record<string, Upd>) => knobs(page, { __shardxMockExtUpdates: r });
+const records = (page: Page, r: Record<string, Upd>) => knobs(page, { __monetMockExtUpdates: r });
 const card = (page: Page, id: string) => page.locator(`[role='listitem'][data-row-id='${id}']`);
 const badge = (page: Page, id: string) => card(page, id).locator("[data-update-badge]");
 const toast = (page: Page, text: string) => page.locator("[data-toast]").filter({ hasText: text });
 const header = (page: Page) => page.locator("main header");
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__shardxMock.log.filter((l) => l.cmd === c).map((l) => l.args), cmd);
-const emit = (page: Page, event: string, payload: unknown) => page.evaluate(([e, p]) => (window as unknown as Mock).__shardxMock.emit(e as string, p), [event, payload] as const);
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__monetMock.log.filter((l) => l.cmd === c).map((l) => l.args), cmd);
+const emit = (page: Page, event: string, payload: unknown) => page.evaluate(([e, p]) => (window as unknown as Mock).__monetMock.emit(e as string, p), [event, payload] as const);
 
 async function menuOf(page: Page, id: string): Promise<Locator> {
   await card(page, id).click({ button: "right" });
@@ -36,7 +36,7 @@ const AVAILABLE = { state: "available", latest: "1.14.0", size: 700_000, first_s
 test.describe("a card's update", () => {
   test("available: the card says so, Update puts it in and the version moves", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE });
-    await knobs(page, { __shardxMockExtStepMs: 400 });
+    await knobs(page, { __monetMockExtStepMs: 400 });
     await openApp(page, { section: "extensions" });
     await expect(badge(page, "cookie-editor")).toHaveText("1.14.0 available");
     await expect(badge(page, "ublock")).toHaveCount(0);
@@ -80,7 +80,7 @@ test.describe("a card's update", () => {
 
   test("failed: the card says so with the reason on hover, and Update tries again", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE });
-    await knobs(page, { __shardxMockExtFail: { "cookie-editor": "the download does not match the Web Store's hash" } });
+    await knobs(page, { __monetMockExtFail: { "cookie-editor": "the download does not match the Web Store's hash" } });
     await openApp(page, { section: "extensions" });
     await pick(page, "cookie-editor", "Update");
     const fail = toast(page, "Couldn’t update “Cookie-Editor”");
@@ -95,7 +95,7 @@ test.describe("a card's update", () => {
 
   test("failed: Skip this version hides that version, and its failure with it", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE });
-    await knobs(page, { __shardxMockExtFail: { "cookie-editor": "the download does not match the Web Store's hash" } });
+    await knobs(page, { __monetMockExtFail: { "cookie-editor": "the download does not match the Web Store's hash" } });
     await openApp(page, { section: "extensions" });
     await pick(page, "cookie-editor", "Update");
     await expect(badge(page, "cookie-editor")).toHaveText("Update failed");
@@ -113,7 +113,7 @@ test.describe("a card's update", () => {
 
   test("the Web Store not serving the version it named: a toast, and the badge stays", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE });
-    await knobs(page, { __shardxMockExtNotServed: ["cookie-editor"] });
+    await knobs(page, { __monetMockExtNotServed: ["cookie-editor"] });
     await openApp(page, { section: "extensions" });
     await pick(page, "cookie-editor", "Update");
     await expect(toast(page, "The Web Store isn’t offering this version right now. Try again later.")).toBeVisible();
@@ -122,7 +122,7 @@ test.describe("a card's update", () => {
 
   test("needs a newer browser engine: said on the card and when Update finds it", async ({ page }) => {
     await records(page, { ublock: { state: "needs_engine", latest: "2025.2.1.900", needs_engine: "160.0.8000.0" }, "cookie-editor": AVAILABLE });
-    await knobs(page, { __shardxMockExtStore: { [COOKIE]: { version: "1.14.0", minEngine: "161.0.7000.1" } } });
+    await knobs(page, { __monetMockExtStore: { [COOKIE]: { version: "1.14.0", minEngine: "161.0.7000.1" } } });
     await openApp(page, { section: "extensions" });
     await expect(badge(page, "ublock")).toHaveText("Needs browser engine 160.0.8000.0 or newer");
     // Cancel would only offer it again, to be downloaded and refused again: Skip instead.
@@ -200,7 +200,7 @@ test.describe("waiting for profiles", () => {
   test("the launcher itself busy: no profiles to stop, only Cancel", async ({ page }) => {
     await records(page, { ublock: { ...WAITING, waiting_on: [] } });
     await openApp(page, { section: "extensions" });
-    await expect(badge(page, "ublock")).toHaveText("Will update when ShardBrowser is free");
+    await expect(badge(page, "ublock")).toHaveText("Will update when MonetBrowser is free");
     expect((await (await menuOf(page, "ublock")).getByRole("menuitem").allTextContents()).map((s) => s.trim())).toEqual(["Cancel update", "Open in Web Store", "Remove extension"]);
   });
 });
@@ -209,7 +209,7 @@ test.describe("asking first", () => {
   test("grown access: the dialog lists it with the size and age, and Update lets exactly that in", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE });
     await knobs(page, {
-      __shardxMockExtStore: {
+      __monetMockExtStore: {
         [COOKIE]: {
           version: "1.14.0", size: 700_000,
           grown: [
@@ -262,21 +262,21 @@ test.describe("asking first", () => {
 
 test.describe("the header and the sidebar", () => {
   test("Check for updates: Checking…, then up to date, or what it found", async ({ page }) => {
-    await knobs(page, { __shardxMockExtStepMs: 400 });
+    await knobs(page, { __monetMockExtStepMs: 400 });
     await openApp(page, { section: "extensions" });
     const check = header(page).getByRole("button", { name: /^(Check for updates|Checking…)$/ });
     await check.click();
     await expect(check).toHaveText("Checking…");
     await expect(toast(page, "All extensions are up to date")).toBeVisible();
     await expect(check).toHaveText("Check for updates");
-    await setKnobs(page, { __shardxMockExtStore: { [COOKIE]: { version: "1.14.0" } } });
+    await setKnobs(page, { __monetMockExtStore: { [COOKIE]: { version: "1.14.0" } } });
     await check.click();
     await expect(toast(page, "1 extension can be updated")).toBeVisible();
     await expect(badge(page, "cookie-editor")).toHaveText("1.14.0 available");
   });
 
   test("Check for updates offline says it could not, and why", async ({ page }) => {
-    await knobs(page, { __shardxMockExtCheck: "offline" });
+    await knobs(page, { __monetMockExtCheck: "offline" });
     await openApp(page, { section: "extensions" });
     await header(page).getByRole("button", { name: "Check for updates" }).click();
     const fail = toast(page, "Couldn’t check for extension updates");
@@ -286,7 +286,7 @@ test.describe("the header and the sidebar", () => {
   test("no linked extension: no Check for updates (nothing to ask about)", async ({ page }) => {
     await openApp(page, { section: "extensions" });
     await page.evaluate(() => {
-      const m = (window as unknown as Mock).__shardxMock;
+      const m = (window as unknown as Mock).__monetMock;
       for (const e of m.state.extensions) delete e.source;
       m.state.extUpdates = {};
       m.emit("store-changed", "extensions");
@@ -300,7 +300,7 @@ test.describe("the header and the sidebar", () => {
     await expect(header(page).getByRole("button", { name: "Update all" })).toHaveCount(0);
     // A second one: uBlock Origin Lite, in use by a running profile.
     await page.evaluate((now) => {
-      const m = (window as unknown as Mock).__shardxMock;
+      const m = (window as unknown as Mock).__monetMock;
       Object.assign(m.state.extUpdates!.ublock, { state: "available", latest: "2025.2.1.900", first_seen: now });
       m.emit("store-changed", "extension-updates");
     }, NOW_S);
@@ -315,7 +315,7 @@ test.describe("the header and the sidebar", () => {
 
   test("Update all names what asks first instead of asking", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE, ublock: { ...AVAILABLE, latest: "2025.2.1.900" } });
-    await knobs(page, { __shardxMockExtStore: { [COOKIE]: { version: "1.14.0", grown: [{ kind: "permission", value: "tabs" }] } } });
+    await knobs(page, { __monetMockExtStore: { [COOKIE]: { version: "1.14.0", grown: [{ kind: "permission", value: "tabs" }] } } });
     await openApp(page, { section: "extensions" });
     await header(page).getByRole("button", { name: "Update all" }).click();
     await expect(toast(page, "No extensions were updated")).toContainText("Not updated, needs your confirmation: Cookie-Editor");
@@ -386,7 +386,7 @@ test.describe("Link to Web Store", () => {
   });
 
   test("the files are unsure, the publisher unvouched, the item flagged: all said before linking", async ({ page }) => {
-    await knobs(page, { __shardxMockExtLink: { [MM]: { kin: "unsure", overlap: 0.12, allowlisted: false, flags: ["malware"], name: "MetaMask Flask" } } });
+    await knobs(page, { __monetMockExtLink: { [MM]: { kin: "unsure", overlap: 0.12, allowlisted: false, flags: ["malware"], name: "MetaMask Flask" } } });
     await openApp(page, { section: "extensions" });
     await pick(page, "metamask", "Link to Web Store…");
     await page.getByRole("dialog").getByRole("textbox").fill(MM);
@@ -401,7 +401,7 @@ test.describe("Link to Web Store", () => {
   });
 
   test("a different extension by its files: refused, in words", async ({ page }) => {
-    await knobs(page, { __shardxMockExtLink: { [MM]: { kin: "other", overlap: 0 } } });
+    await knobs(page, { __monetMockExtLink: { [MM]: { kin: "other", overlap: 0 } } });
     await openApp(page, { section: "extensions" });
     await pick(page, "metamask", "Link to Web Store…");
     await page.getByRole("dialog").getByRole("textbox").fill(MM);
@@ -449,7 +449,7 @@ test.describe("already in the library", () => {
 
   test("no id of its own for a copy: only Update it", async ({ page }) => {
     await records(page, { ublock: { ...AVAILABLE, latest: "2025.2.1.900" } });
-    await knobs(page, { __shardxMockExtSeparate: false });
+    await knobs(page, { __monetMockExtSeparate: false });
     await openApp(page, { section: "extensions" });
     await addByLink(page, "ddkjiahejlhfcafbddmgiahcphecmpfh");
     const ask = page.getByRole("dialog", { name: "“uBlock Origin Lite” is already in the library" });
@@ -459,7 +459,7 @@ test.describe("already in the library", () => {
   });
 
   test("ru: the question's three buttons fit its dialog", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.lang", "ru"));
+    await page.addInitScript(() => localStorage.setItem("monet.lang", "ru"));
     await records(page, { ublock: { ...AVAILABLE, latest: "2025.2.1.900" } });
     await openApp(page, { section: "extensions" });
     await header(page).getByRole("button", { name: "Добавить расширение" }).click();
@@ -478,7 +478,7 @@ test.describe("already in the library", () => {
   });
 
   test("a .crx file of one already there asks the same", async ({ page }) => {
-    await knobs(page, { __shardxMockExtImportSame: "cookie-editor" });
+    await knobs(page, { __monetMockExtImportSame: "cookie-editor" });
     await openApp(page, { section: "extensions" });
     await header(page).getByRole("button", { name: "Add extension" }).click();
     await page.getByRole("menuitem", { name: ".crx or .zip file" }).click();
@@ -489,7 +489,7 @@ test.describe("already in the library", () => {
   });
 
   test("several files: each one refused is named with why, and the rest go in", async ({ page }) => {
-    await knobs(page, { __shardxMockOpenFiles: ["/Users/you/Downloads/wallet.crx", "/Users/you/Downloads/broken.zip", "/Users/you/Downloads/notes.zip"] });
+    await knobs(page, { __monetMockOpenFiles: ["/Users/you/Downloads/wallet.crx", "/Users/you/Downloads/broken.zip", "/Users/you/Downloads/notes.zip"] });
     await openApp(page, { section: "extensions" });
     await header(page).getByRole("button", { name: "Add extension" }).click();
     await page.getByRole("menuitem", { name: ".crx or .zip file" }).click();
@@ -500,7 +500,7 @@ test.describe("already in the library", () => {
   });
 
   test("several files all refused: each is named, the one already there too", async ({ page }) => {
-    await knobs(page, { __shardxMockOpenFiles: ["/Users/you/Downloads/cookies.crx", "/Users/you/Downloads/broken.zip"], __shardxMockExtImportSame: "cookie-editor" });
+    await knobs(page, { __monetMockOpenFiles: ["/Users/you/Downloads/cookies.crx", "/Users/you/Downloads/broken.zip"], __monetMockExtImportSame: "cookie-editor" });
     await openApp(page, { section: "extensions" });
     await header(page).getByRole("button", { name: "Add extension" }).click();
     await page.getByRole("menuitem", { name: ".crx or .zip file" }).click();
@@ -522,7 +522,7 @@ test.describe("elsewhere", () => {
     await expect(sw).toBeChecked();
     await sw.click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __shardxMockSettingsSaves?: { ext_update_check?: boolean }[] }).__shardxMockSettingsSaves?.at(-1)?.ext_update_check)).toBe(false);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __monetMockSettingsSaves?: { ext_update_check?: boolean }[] }).__monetMockSettingsSaves?.at(-1)?.ext_update_check)).toBe(false);
   });
 
   test("the profile form's extensions say which one has an update, in words", async ({ page }) => {
@@ -534,7 +534,7 @@ test.describe("elsewhere", () => {
   });
 
   test("a synced extension kept here: the warning in the person's language", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.lang", "ru"));
+    await page.addInitScript(() => localStorage.setItem("monet.lang", "ru"));
     await openApp(page);
     await emit(page, "launcher-warning", "“MetaMask” is newer on this computer (13.53.0) than on another one (13.46.1), so the version on this computer is kept.");
     await expect(toast(page, "«MetaMask» на этом компьютере новее (13.53.0), чем на другом (13.46.1), поэтому оставлена версия этого компьютера.")).toBeVisible();
@@ -576,7 +576,7 @@ test.describe("states that say what to do", () => {
   });
 
   test("ru: a failed update's reason on hover is in Russian", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.lang", "ru"));
+    await page.addInitScript(() => localStorage.setItem("monet.lang", "ru"));
     await records(page, { "cookie-editor": { ...AVAILABLE, state: "failed", error: "Not enough free disk space for the update: it needs about 40 MB, and 12 MB is free. Free up space and try again." } });
     await openApp(page, { section: "extensions" });
     await badge(page, "cookie-editor").hover();
@@ -604,11 +604,11 @@ test.describe("states that say what to do", () => {
     await expect(badge(page, "ublock")).toHaveText("The version from the Web Store would change its ID here, so it wasn’t applied");
   });
 
-  test("waiting on ShardBrowser itself: what it is busy with, on hover", async ({ page }) => {
+  test("waiting on MonetBrowser itself: what it is busy with, on hover", async ({ page }) => {
     await records(page, { ublock: { state: "waiting", latest: "2025.2.1.900", waiting_on: [], ready_since: NOW_S - 600 } });
     await openApp(page, { section: "extensions" });
     await badge(page, "ublock").hover();
-    await expect(page.getByRole("tooltip")).toHaveText(/^ShardBrowser is moving its data, switching spaces or updating the browser engine\. It goes in once that ends\. Ready since .+\.$/);
+    await expect(page.getByRole("tooltip")).toHaveText(/^MonetBrowser is moving its data, switching spaces or updating the browser engine\. It goes in once that ends\. Ready since .+\.$/);
   });
 
   test("a profile that closes shortens the wait on the card", async ({ page }) => {
@@ -632,10 +632,10 @@ test.describe("states that say what to do", () => {
   test("while it downloads: Remove waits, and Update all stays in the header", async ({ page }) => {
     await records(page, { "cookie-editor": AVAILABLE, metamask: { ...AVAILABLE, latest: "13.53.0" } });
     await page.evaluate(() => 0);
-    await knobs(page, { __shardxMockExtStepMs: 500 });
+    await knobs(page, { __monetMockExtStepMs: 500 });
     await openApp(page, { section: "extensions" });
     await page.evaluate(() => {
-      const m = (window as unknown as Mock).__shardxMock;
+      const m = (window as unknown as Mock).__monetMock;
       m.state.extensions.find((e) => e.id === "metamask")!.source = { kind: "webstore", id: "nkbihfbeogaeaoehlefnkodbefgpgknn" };
     });
     const all = header(page).getByRole("button", { name: "Update all" });
@@ -649,7 +649,7 @@ test.describe("states that say what to do", () => {
   });
 
   test("Link to Web Store: the card says it links, not that it updates, and offers no Cancel", async ({ page }) => {
-    await knobs(page, { __shardxMockExtStepMs: 700 });
+    await knobs(page, { __monetMockExtStepMs: 700 });
     await openApp(page, { section: "extensions" });
     await pick(page, "metamask", "Link to Web Store…");
     await page.getByRole("dialog").getByRole("textbox").fill(MM);
@@ -699,7 +699,7 @@ test.describe("states that say what to do", () => {
   });
 
   test("zh: access to every site reads without a stray space", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+    await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
     await records(page, { "cookie-editor": { ...AVAILABLE, state: "confirm", confirm: { reason: "permissions", grown: [{ kind: "host", value: "<all_urls>" }, { kind: "permission", value: "cookies" }] } } });
     await openApp(page, { section: "extensions" });
     await card(page, "cookie-editor").click({ button: "right" });
@@ -713,7 +713,7 @@ for (const lang of ["ru", "zh"] as const) {
   test(`${lang}: each update status stays inside a 280 px card`, async ({ page }) => {
     // Three cards a row at 284 px: as narrow as the grid lets one be.
     await page.setViewportSize({ width: 1160, height: 800 });
-    await page.addInitScript((l) => localStorage.setItem("shardx.lang", l), lang);
+    await page.addInitScript((l) => localStorage.setItem("monet.lang", l), lang);
     await records(page, {
       ublock: { state: "waiting", latest: "2025.2.1.900", waiting_on: [], flags: ["malware"] },
       "cookie-editor": { state: "id_conflict", flags: ["potentially_uws"] },
@@ -727,7 +727,7 @@ for (const lang of ["ru", "zh"] as const) {
       ["dup-4", { state: "available", latest: "2025.12.31.1103" }],
     ] as const) {
       await page.evaluate(([id, over]) => {
-        const m = (window as unknown as Mock).__shardxMock;
+        const m = (window as unknown as Mock).__monetMock;
         m.state.extensions.push({ id, name: `Long extension name ${id}`, version: "1.0.0", description: "", icon: "", path: `/x/${id}`, size_bytes: 1, added_at: "@1", source: { kind: "webstore", id: String.fromCharCode(98 + Number(id.slice(-1))).repeat(32) } } as never);
         (m.state.extUpdates ??= {})[id] = { id, installed: "1.0.0", latest: null, size: null, first_seen: null, ready_since: null, waiting_on: [], progress: null, error: null, checked_at: null, flags: [], allowlisted: null, skipped: null, needs_engine: null, ...over };
         m.emit("store-changed", "extensions");

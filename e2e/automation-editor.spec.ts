@@ -5,7 +5,7 @@ import { openApp, waitForIdle, type Theme } from "./support/app";
 // header row, the canvas and a 320 px side panel, the browser as a third
 // column only while open, rules as one line that opens into a short form.
 
-type Mock = { __shardxMock: { state: { automation: { id: string; rules?: { action: { type: string } }[] }[] }; save: () => void } };
+type Mock = { __monetMock: { state: { automation: { id: string; rules?: { action: { type: string } }[] }[] }; save: () => void } };
 
 async function openEditor(page: Page, theme: Theme = "dark") {
   await openApp(page, { section: "automation", theme });
@@ -17,12 +17,12 @@ async function openEditor(page: Page, theme: Theme = "dark") {
 async function withRules(page: Page, theme: Theme = "dark") {
   await openApp(page, { section: "automation", theme });
   await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { automation: { id: string; rules: unknown[] }[] }; save: () => void } };
-    w.__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.rules = [
+    const w = window as unknown as { __monetMock: { state: { automation: { id: string; rules: unknown[] }[] }; save: () => void } };
+    w.__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.rules = [
       { match: { url: "*.doubleclick.net/*" }, action: { type: "block" } },
       { match: { url: "*://*.example.com/*", resource: "stylesheet" }, action: { type: "modify", setHeaders: [{ name: "Accept-Language", value: "de-DE" }] } },
     ];
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   await page.reload();
   await waitForIdle(page);
@@ -31,20 +31,20 @@ async function withRules(page: Page, theme: Theme = "dark") {
 }
 
 const storedTypes = (page: Page) =>
-  page.evaluate(() => ((window as unknown as Mock).__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.rules ?? []).map((r) => r.action.type));
+  page.evaluate(() => ((window as unknown as Mock).__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.rules ?? []).map((r) => r.action.type));
 
 // Manual save (Task 9): the editor holds a draft; nothing is written until Save.
 type SaveMock = {
-  __shardxMock: {
+  __monetMock: {
     calls: Record<string, number>;
     log: { cmd: string }[];
     state: { automation: { id: string; name: string; blocks: { id: string; params: Record<string, unknown>; on_fail?: unknown }[] }[] };
   };
 };
-const saves = (page: Page) => page.evaluate(() => (window as unknown as SaveMock).__shardxMock.calls.automation_save ?? 0);
-const runs = (page: Page) => page.evaluate(() => (window as unknown as SaveMock).__shardxMock.calls.automation_run ?? 0);
+const saves = (page: Page) => page.evaluate(() => (window as unknown as SaveMock).__monetMock.calls.automation_save ?? 0);
+const runs = (page: Page) => page.evaluate(() => (window as unknown as SaveMock).__monetMock.calls.automation_run ?? 0);
 const storedSelector = (page: Page) =>
-  page.evaluate(() => (window as unknown as SaveMock).__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.find((b) => b.id === "b3")!.params.selector);
+  page.evaluate(() => (window as unknown as SaveMock).__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.find((b) => b.id === "b3")!.params.selector);
 const saveArea = (page: Page) => page.locator("[data-editor-save]");
 const saveButton = (page: Page) => saveArea(page).getByRole("button", { name: "Save", exact: true });
 const notice = (page: Page, text: string) => page.locator("[data-toast]").getByText(text, { exact: true });
@@ -135,7 +135,7 @@ test("the browser column is absent until it is opened", async ({ page }) => {
 // to close. Closing only hides it; the run goes on and the header says so.
 test("the run column has a close button and the run keeps going", async ({ page }) => {
   await openEditor(page);
-  const stops = () => page.evaluate(() => (window as unknown as SaveMock).__shardxMock.calls.automation_run_stop ?? 0);
+  const stops = () => page.evaluate(() => (window as unknown as SaveMock).__monetMock.calls.automation_run_stop ?? 0);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   const column = page.locator("[data-browser-column]");
   // A run opens the column on its log.
@@ -346,8 +346,8 @@ const cardBoxes = (page: Page) =>
   );
 const zoomText = (page: Page) => page.locator("[data-block-canvas]").getByRole("button", { name: /^\d+%$/ }).textContent();
 const stored = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __shardxMock: { state: { automation: { id: string; blocks: { id: string; x: number; y: number }[] }[] } } })
-    .__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.map((b) => `${b.id}:${b.x},${b.y}`));
+  page.evaluate(() => (window as unknown as { __monetMock: { state: { automation: { id: string; blocks: { id: string; x: number; y: number }[] }[] } } })
+    .__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.map((b) => `${b.id}:${b.x},${b.y}`));
 
 test("a dropped card stays exactly where it landed, and is still there after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
@@ -466,7 +466,7 @@ test('header says "Unsaved changes" and Save is enabled', async ({ page }) => {
 test("a failed save's words go when the changes are typed back to what is saved", async ({ page }) => {
   await openEditor(page);
   await editTarget(page);
-  await page.evaluate(() => { (window as unknown as Record<string, unknown>).__shardxMockFail = { automation_save: 1 }; });
+  await page.evaluate(() => { (window as unknown as Record<string, unknown>).__monetMockFail = { automation_save: 1 }; });
   await saveButton(page).click();
   await expect(saveArea(page).getByRole("alert")).toHaveText("Couldn’t save. Your changes are still here.");
   await targetField(page).fill("table.prices");
@@ -529,7 +529,7 @@ test("Run with changes asks; Save and run saves then runs", async ({ page }) => 
   await expect(notice(page, "Project saved")).toBeVisible();
   await expect.poll(() => runs(page)).toBe(1);
   expect(await storedSelector(page)).toBe("table.costs");
-  const order = await page.evaluate(() => (window as unknown as SaveMock).__shardxMock.log
+  const order = await page.evaluate(() => (window as unknown as SaveMock).__monetMock.log
     .map((l) => l.cmd).filter((c) => c === "automation_save" || c === "automation_run"));
   expect(order.slice(-2)).toEqual(["automation_save", "automation_run"]);
 });
@@ -567,7 +567,7 @@ test("Back with changes shows the guard", async ({ page }) => {
 
 test("Mod+S commits the number being typed: a retry count past its range is saved brought into range", async ({ page }) => {
   await openEditor(page);
-  const failOf = () => page.evaluate(() => (window as unknown as SaveMock).__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.find((b) => b.id === "b2")!.on_fail);
+  const failOf = () => page.evaluate(() => (window as unknown as SaveMock).__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.find((b) => b.id === "b2")!.on_fail);
   await page.locator('[data-step-card="b2"]').click();
   const retry = page.getByRole("textbox", { name: "Try again" });
   await expect(retry).toHaveValue("2");
@@ -589,7 +589,7 @@ test("Mod+S commits the number being typed: a retry count past its range is save
 /** The last step of Pricing scrape 6h — the one just added — as it was saved. */
 const storedSeconds = (page: Page) =>
   page.evaluate(() => {
-    const blocks = (window as unknown as SaveMock).__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks;
+    const blocks = (window as unknown as SaveMock).__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks;
     return blocks[blocks.length - 1].params.seconds;
   });
 
@@ -631,7 +631,7 @@ test("a number the run never expands still refuses a variable", async ({ page })
   await openEditor(page);
   // A retry count is read as a number, never expanded, so {{times}} would only
   // break the run: that box takes none.
-  const failOf = () => page.evaluate(() => (window as unknown as SaveMock).__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.find((b) => b.id === "b2")!.on_fail);
+  const failOf = () => page.evaluate(() => (window as unknown as SaveMock).__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.blocks.find((b) => b.id === "b2")!.on_fail);
   await page.locator('[data-step-card="b2"]').click();
   const retry = page.getByRole("textbox", { name: "Try again" });
   await retry.fill("{{times}}");
@@ -643,7 +643,7 @@ test("a number the run never expands still refuses a variable", async ({ page })
 
 // Controller Ruling 9: Export writes the stored project, so unsaved changes
 // ask first, as Run does; the file's name and content are the saved ones.
-const exports = (page: Page) => page.evaluate(() => (window as unknown as SaveMock).__shardxMock.calls.automation_export ?? 0);
+const exports = (page: Page) => page.evaluate(() => (window as unknown as SaveMock).__monetMock.calls.automation_export ?? 0);
 const exportAsk = (page: Page) => page.getByRole("dialog", { name: "Save before exporting?" });
 async function exportFromMenu(page: Page) {
   await page.getByRole("button", { name: "More", exact: true }).click();
@@ -674,7 +674,7 @@ test("Save and export saves once, then exports", async ({ page }) => {
   await expect.poll(() => exports(page)).toBe(1);
   expect(await saves(page)).toBe(sent + 1);
   expect(await storedSelector(page)).toBe("table.costs");
-  const order = await page.evaluate(() => (window as unknown as SaveMock).__shardxMock.log
+  const order = await page.evaluate(() => (window as unknown as SaveMock).__monetMock.log
     .map((l) => l.cmd).filter((c) => c === "automation_save" || c === "automation_export"));
   expect(order.slice(-2)).toEqual(["automation_save", "automation_export"]);
   await expect(saveArea(page)).not.toContainText("Unsaved changes");

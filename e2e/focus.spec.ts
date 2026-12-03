@@ -74,7 +74,7 @@ async function colorSwatches(page: Page): Promise<Locator> {
 
 /** Etsy craft shop's Folder chip in the list and a Tag chip (seeded) in its Peek. */
 async function labelChips(page: Page, theme?: Theme): Promise<Locator[]> {
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1, tags: [{ id: "t-blue", name: "blue", color: "blue" }], byProfile: { aed41005: ["t-blue"] },
   })));
   await openApp(page, { theme });
@@ -353,7 +353,7 @@ test("forced colors: a selected item's text draws on its fill, with no backplate
 // Pair 1 review, Minor 3: a Folder's icon took its color inline, which beat
 // forced-selected's HighlightText on the current Folder.
 test("forced colors: the current Folder's colored icon draws on its fill", { tag: "@forced" }, async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "cart" } })));
+  await page.addInitScript(() => localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "cart" } })));
   await openApp(page);
   const sys = await system(page);
   await page.locator("aside [data-folder='Shops']").click();

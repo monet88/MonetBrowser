@@ -62,7 +62,7 @@ test("Esc while Add 1 proxy saves: the proxy is added and no Peek opens after th
   await openImporter(page);
   await importer(page).getByRole("textbox", { name: "Paste one proxy per line" }).fill("socks5://198.51.100.77:1080");
   await importer(page).getByRole("button", { name: "Preview" }).click();
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: { proxy_bulk_save: 800 } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: { proxy_bulk_save: 800 } }));
   await importer(page).getByRole("button", { name: "Add 1 proxy" }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: "Discard your changes?" }).getByRole("button", { name: "Discard" }).click();

@@ -5,7 +5,7 @@ const row = (page: Page, name: string) => page.locator("[role='row'][data-profil
 const active = (page: Page) => page.locator("[role='row'][data-active]");
 const toast = (page: Page, text: string) => page.locator("[data-toast]").getByText(text, { exact: true });
 /** How many times the mock backend was asked to write a profile. */
-const saves = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls["profile_save"] ?? 0);
+const saves = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls["profile_save"] ?? 0);
 /** While renaming, the name is an input value, not row text: find the row by id. */
 const nameInput = (page: Page) => page.locator("[data-profile-id='f62a9d43']").getByRole("textbox", { name: "Name" });
 
@@ -204,9 +204,9 @@ test("a typed note asks on a page change too, and Don't save writes nothing", as
 });
 
 // Quit saved a focused cell with no question (it committed the field first). It asks like every other editor now.
-const requestQuit = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { emit: (e: string) => void } }).__shardxMock.emit("app://quit-requested"));
+const requestQuit = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { emit: (e: string) => void } }).__monetMock.emit("app://quit-requested"));
 const quitCalls = (page: Page) => page.evaluate(() => {
-  const c = (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls;
+  const c = (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls;
   return { confirmed: c.app_quit_confirmed ?? 0, cancelled: c.app_quit_cancelled ?? 0 };
 });
 

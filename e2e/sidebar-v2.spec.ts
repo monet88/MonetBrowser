@@ -6,7 +6,7 @@ import { appModule, openApp } from "./support/app";
 
 // 12 Folders and 5 pinned profiles, as the layout audit measured (the seed has 2 and 2).
 const scale = (page: Page) =>
-  page.addInitScript(() => Object.assign(window, { __shardxMockFolders: 10, __shardxMockPinned: 3 }));
+  page.addInitScript(() => Object.assign(window, { __monetMockFolders: 10, __monetMockPinned: 3 }));
 const groupHeading = (page: Page, name: string) => page.locator("aside nav").getByRole("button", { name, exact: true });
 const PAGES = ["proxies", "fingerprints", "extensions", "bookmarks", "automation", "trash", "settings"];
 
@@ -79,7 +79,7 @@ test("groups are named; the one-item groups are gone (CRAFT-16, A11Y-19)", async
 // ---- Folding (owner feedback 5s) --------------------------------------------
 
 const seedCollapsed = (page: Page, rail = false) => page.addInitScript((rail) => {
-  localStorage.setItem("shardx.sidebar", JSON.stringify({
+  localStorage.setItem("monet.sidebar", JSON.stringify({
     v: 1,
     collapsed: { pinned: true, folders: true, views: true },
     foldersOpen: false,
@@ -130,8 +130,8 @@ test("compact rail: no fold headings, named groups, and every item shows even wi
   await expect(page.locator("aside").getByRole("group", { name: "Folders" })).toHaveCount(1);
 });
 
-test("a broken shardx.sidebar value loads with every group open", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.sidebar", "{"));
+test("a broken monet.sidebar value loads with every group open", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("monet.sidebar", "{"));
   await openApp(page);
   for (const name of ["Pinned", "Folders", "Views"]) await expect(groupHeading(page, name)).toHaveAttribute("aria-expanded", "true");
 });
@@ -156,7 +156,7 @@ test("a heading folds and unfolds from the keyboard, and keeps focus", async ({ 
 
 const pinnedItem = (page: Page, id: string) => page.locator(`aside [data-pinned='${id}']`);
 const mockRunning = (page: Page) =>
-  page.evaluate(() => Object.keys((window as unknown as { __shardxMock: { state: { running: Record<string, unknown> } } }).__shardxMock.state.running));
+  page.evaluate(() => Object.keys((window as unknown as { __monetMock: { state: { running: Record<string, unknown> } } }).__monetMock.state.running));
 
 const mockInvoke = (page: Page, cmd: string, args: unknown) =>
   page.evaluate(([cmd, args]) =>
@@ -223,7 +223,7 @@ test("every sidebar count is a CountRoll, and starting a profile rolls All profi
 
 test("the / and the total hold still when the running count gains a digit (owner)", async ({ page }) => {
   // 12 profiles, 2 of them running ("2/12"); then all of them ("12/12").
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 4 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 4 }));
   await openApp(page);
   const count = page.locator("aside [data-nav='profiles'] [data-running-of]");
   await expect(count).toHaveText("2/12");

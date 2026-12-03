@@ -27,7 +27,7 @@ const selectable = !new URLSearchParams(location.search).has("noSelect");
 
 function Page() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const list = useListLayout({ storageKey: "shardx.test.datalist.layout", defs: DEFS, items: ROWS, selectable, selecting: selected.size > 0, tail: 40, actionsLabel: "Actions" });
+  const list = useListLayout({ storageKey: "monet.test.datalist.layout", defs: DEFS, items: ROWS, selectable, selecting: selected.size > 0, tail: 40, actionsLabel: "Actions" });
   return (
     <main className="flex h-screen w-[520px] bg-bg-weak-50 p-4 text-ui text-text-strong-950">
       <DataList<Row>

@@ -143,7 +143,7 @@ test("in forced colors the material is a solid Canvas with a system divider", as
 // ---- On the app's headers (Task 7) ----------------------------------------
 
 test("the Profiles table header is the standard header, the material: its edge fades in once rows pass under it; its line is the list's first divider", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 60 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 60 }));
   await openApp(page);
   await emulate(page, { transparency: "no-preference" });
   // The grid stays the scroll box; the header row is its first row.

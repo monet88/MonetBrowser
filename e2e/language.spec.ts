@@ -19,8 +19,8 @@ const peek = (page: Page) => page.locator("aside[data-peek]");
 // Peek's facts are label and value rows (Created, Last run, Total time),
 // dates as days, in the UI language.
 const activity = (page: Page) => peek(page).locator("[data-peek-activity]");
-const zh = (page: Page) => page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
-const ru = (page: Page) => page.addInitScript(() => localStorage.setItem("shardx.lang", "ru"));
+const zh = (page: Page) => page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
+const ru = (page: Page) => page.addInitScript(() => localStorage.setItem("monet.lang", "ru"));
 const RU = JSON.parse(readFileSync("src/shared/i18n/locales/ru.json", "utf8")) as Record<string, string>;
 
 test("dates read the English way in the English UI", async ({ page }) => {
@@ -82,15 +82,15 @@ test("dates stored as ISO text are formatted too", async ({ page }) => {
 
 test("the window title names the page", async ({ page }) => {
   await openApp(page);
-  await expect(page).toHaveTitle("All profiles – ShardBrowser");
+  await expect(page).toHaveTitle("All profiles – MonetBrowser");
   await page.locator("aside [data-nav='proxies']").click();
-  await expect(page).toHaveTitle("Proxies – ShardBrowser");
+  await expect(page).toHaveTitle("Proxies – MonetBrowser");
 });
 
 test("kit defaults speak the UI language", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
-  await page.evaluate(() => (window as unknown as { __shardxToast: { ok: (t: string) => void } }).__shardxToast.ok("x"));
+  await page.evaluate(() => (window as unknown as { __monetToast: { ok: (t: string) => void } }).__monetToast.ok("x"));
   await expect(page.getByRole("button", { name: "关闭通知" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
 });

@@ -7,7 +7,7 @@ import { appModule, openApp, row } from "./support/app";
 // and nothing is created unless Create profile is pressed.
 
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     log: { cmd: string; args: Record<string, unknown> }[];
     state: { order: string[] };
   };
@@ -39,11 +39,11 @@ const layer = (page: Page) => page.locator("[data-tour-layer]");
 const scrim = (page: Page) => page.locator("[data-tour-scrim]");
 const form = (page: Page) => page.getByRole("dialog", { name: "New profile", exact: true });
 const nameField = (page: Page) => form(page).getByRole("textbox", { name: "Name" });
-const count = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.order.length);
-const created = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.log
+const count = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.order.length);
+const created = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.log
   .filter((c) => c.cmd === "profile_save" && !(c.args.payload as { _meta: { id: string } })._meta.id).length);
 const toastText = (page: Page, text: string) => page.locator("[data-toast]").getByText(text, { exact: true });
-const emptyInstall = (page: Page) => page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+const emptyInstall = (page: Page) => page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
 
 /** Opens the form and starts the walk, as the end card and the checklist do. */
 async function startWalk(page: Page) {
@@ -248,7 +248,7 @@ test("Create profile during the walk makes the profile once and ends the tour", 
   expect(await endedOf(page)).toMatchObject({ kind: "form" });
 });
 
-const saves = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.log.filter((c) => c.cmd === "profile_save").length);
+const saves = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.log.filter((c) => c.cmd === "profile_save").length);
 
 test("Enter in the Name field goes to the next step: it does not submit the form", async ({ page }) => {
   await openApp(page);
@@ -311,7 +311,7 @@ test("the end card's New profile starts the walk, not just the form", async ({ p
   await appModule(page, "/src/features/tour/index.ts", "__tour");
   await page.evaluate(() => {
     const t = (window as unknown as { __tour: TourApi }).__tour;
-    t.useTour.getState().start(t.fullTour.slice(17), "full");
+    t.useTour.getState().start(t.fullTour.slice(-1), "full");
   });
   await expect(card(page)).toHaveAttribute("data-step", "help");
   await expect(card(page)).not.toHaveAttribute("data-entering");
@@ -335,7 +335,7 @@ test("Create your first profile on the end card starts the walk", async ({ page 
   await appModule(page, "/src/features/tour/index.ts", "__tour");
   await page.evaluate(() => {
     const t = (window as unknown as { __tour: TourApi }).__tour;
-    t.useTour.getState().start(t.fullTour.slice(17), "full");
+    t.useTour.getState().start(t.fullTour.slice(-1), "full");
   });
   await expect(card(page)).toHaveAttribute("data-step", "help");
   await expect(card(page)).not.toHaveAttribute("data-entering");
@@ -441,7 +441,7 @@ test("keyboard: Tab reaches the field and the card, and the form's trap does not
 test("in Chinese at 1024×680 no text overflows, in the card or in the form", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1024, height: 680 });
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await startWalk(page);
   const d = page.getByRole("dialog", { name: "新建配置", exact: true });

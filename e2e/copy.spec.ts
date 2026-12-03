@@ -62,7 +62,7 @@ test("sentence case: views, the Trash and All profiles", async ({ page }) => {
 });
 
 test("the Trash names itself as a place", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEmpty?: boolean }).__shardxMockEmpty = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEmpty?: boolean }).__monetMockEmpty = true; });
   await openApp(page, { section: "trash" });
   await expect(page.getByText("Trash is empty", { exact: true })).toBeVisible();
 });
@@ -97,7 +97,7 @@ test("a copy toast says what it copied", async ({ page }) => {
 });
 
 // Pair 57, G13: Chinese terms. A profile is 配置, Pin is 置顶, Peek is 预览.
-const zh = (page: Page) => page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+const zh = (page: Page) => page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
 
 test("Chinese: Pin is 置顶 everywhere, Peek is 预览", async ({ page }) => {
   await zh(page);

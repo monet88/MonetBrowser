@@ -59,7 +59,7 @@ test("the header draws its rule only while the page under it is scrolled (LQ-09)
 });
 
 test("a list that scrolls itself never draws the header rule", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 200 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 200 }));
   await openApp(page);
   await page.locator("main [aria-label='Profiles']").first().evaluate((el) => { el.scrollTop = 900; el.dispatchEvent(new Event("scroll")); });
   await expect(header(page)).not.toHaveAttribute("data-scrolled", /.*/);
@@ -145,7 +145,7 @@ test("Add proxy saves once, however fast it is pressed again", async ({ page }) 
   await dialog.getByRole("button", { name: "Preview" }).click();
   await dialog.getByRole("button", { name: "Add 1 proxy" }).dblclick();
   await expect(page.locator("aside[data-peek='proxy']")).toHaveAttribute("aria-label", "Peek: 198.51.100.96:1080");
-  expect(await page.evaluate(() => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls.proxy_bulk_save)).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls.proxy_bulk_save)).toBe(1);
 });
 
 test("Add proxy says it was added when the list read back does not show it", async ({ page }) => {
@@ -154,7 +154,7 @@ test("Add proxy says it was added when the list read back does not show it", asy
   const dialog = page.getByRole("dialog", { name: "Add proxies" });
   await dialog.getByRole("textbox").fill("socks5://198.51.100.95:1080");
   await dialog.getByRole("button", { name: "Preview" }).click();
-  await page.evaluate(() => Object.assign(window, { __shardxMockFail: { proxy_list: 1 } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockFail: { proxy_list: 1 } }));
   await dialog.getByRole("button", { name: "Add 1 proxy" }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "Imported 1 proxy" })).toBeVisible();
   await expect(dialog).toHaveCount(0);
@@ -237,7 +237,7 @@ test("every page's content starts on the sidebar's line, right under the header"
     expect(await offLine(), section).toBeLessThanOrEqual(1);
   }
   // The rail: the same line.
-  await page.addInitScript(() => localStorage.setItem("shardx.sidebar", JSON.stringify({ v: 1, collapsed: {}, foldersOpen: false, rail: true })));
+  await page.addInitScript(() => localStorage.setItem("monet.sidebar", JSON.stringify({ v: 1, collapsed: {}, foldersOpen: false, rail: true })));
   await openApp(page);
   expect((await page.locator("aside").first().boundingBox())!.width).toBeLessThan(100);
   expect(await offLine(), "profiles, rail").toBeLessThanOrEqual(1);
@@ -259,7 +259,7 @@ test("page intros live behind the info button, not above the content (LAYOUT-19)
 });
 
 test.describe("on a fresh install", () => {
-  test.beforeEach(async ({ page }) => { await page.addInitScript(() => Object.assign(window, { __shardxMockEmpty: true })); });
+  test.beforeEach(async ({ page }) => { await page.addInitScript(() => Object.assign(window, { __monetMockEmpty: true })); });
 
   test("an empty list shows no filter, count or view controls (LAYOUT-20)", async ({ page }) => {
     await openApp(page);
@@ -364,7 +364,7 @@ test("Bookmarks: deleting the last bookmark in a Folder goes back to All", async
 });
 
 test("an empty fingerprint library says what to do, with the two ways (WRITE-14)", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockNoFingerprints: true }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockNoFingerprints: true }));
   await openApp(page, { section: "fingerprints" });
   const empty = page.locator("main [data-empty-state]");
   await expect(empty).toContainText("No fingerprints yet");

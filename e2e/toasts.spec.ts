@@ -3,8 +3,8 @@ import { openApp } from "./support/app";
 import { openSearch } from "./support/search";
 
 const raise = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { __shardxToast: { undo: (t: string, f: () => void) => void }; undone?: number };
-  w.__shardxToast.undo("Moved 1 to the trash", () => { w.undone = (w.undone ?? 0) + 1; });
+  const w = window as unknown as { __monetToast: { undo: (t: string, f: () => void) => void }; undone?: number };
+  w.__monetToast.undo("Moved 1 to the trash", () => { w.undone = (w.undone ?? 0) + 1; });
 });
 const undone = (page: Page) => page.evaluate(() => (window as unknown as { undone?: number }).undone ?? 0);
 const toast = (page: Page) => page.locator("[data-toast]").filter({ hasText: "Moved 1 to the trash" });
@@ -54,7 +54,7 @@ type ToastApi = {
   progress: (p: { title: string; total: number }) => { update: (n: number, t?: string) => void; done: (s: { title: string; failed?: number }) => void };
 };
 const api = (page: Page) => (fn: (t: ToastApi) => void) =>
-  page.evaluate((src) => { new Function("t", `(${src})(t)`)((window as unknown as { __shardxToast: ToastApi }).__shardxToast); }, fn.toString());
+  page.evaluate((src) => { new Function("t", `(${src})(t)`)((window as unknown as { __monetToast: ToastApi }).__monetToast); }, fn.toString());
 const stack = (page: Page) => page.locator("[data-toast]");
 // The stack's "1 more", not a problem card's (merge point 6: NEEDS YOU says "1 more" too).
 const more = (page: Page) => page.getByRole("region", { name: /Notifications/ }).getByText(/1 more/);
@@ -159,7 +159,7 @@ test("a new toast shows even over three errors; the oldest error waits behind 1 
 test("a toast waiting behind three Undos starts its time only once it shows", async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => {
-    const t = (window as unknown as { __shardxToast: { undo: (t: string, f: () => void) => void; ok: (t: string) => void } }).__shardxToast;
+    const t = (window as unknown as { __monetToast: { undo: (t: string, f: () => void) => void; ok: (t: string) => void } }).__monetToast;
     for (const n of [1, 2, 3]) t.undo(`Moved ${n} to the trash`, () => {});
     t.ok("Copied the profile ID");
   });
@@ -182,7 +182,7 @@ test("an error keeps its detail apart from the title, and can be dismissed", asy
 test("a progress toast updates in place and ends as a result", async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => {
-    const t = (window as unknown as { __shardxToast: ToastApi }).__shardxToast;
+    const t = (window as unknown as { __monetToast: ToastApi }).__monetToast;
     const p = t.progress({ title: "Starting 0 of 3 profiles", total: 3 });
     (window as unknown as { __p: typeof p }).__p = p;
   });

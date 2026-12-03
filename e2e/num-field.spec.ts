@@ -176,8 +176,8 @@ test("a traffic rule's status and delay are brought into range when you leave th
 
 /** Each step's stored "When it fails" branch in Pricing scrape 6h. */
 const onFailOf = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: { id: string; on_fail: unknown }[] }[] } } };
-  const proj = w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
+  const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: { id: string; on_fail: unknown }[] }[] } } };
+  const proj = w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
   return Object.fromEntries(proj.blocks.map((b) => [b.id, b.on_fail]));
 });
 
@@ -240,12 +240,12 @@ async function withTouchSteps(page: Page) {
   await openApp(page, { section: "automation" });
   await page.evaluate(() => {
     type B = Record<string, unknown>;
-    const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: B[] }[] }; save: () => void } };
-    const proj = w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
+    const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: B[] }[] }; save: () => void } };
+    const proj = w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
     const step = (id: string, kind: string, label: string, x: number): B =>
       ({ id, kind, label, params: {}, enabled: true, secrets: [], x, y: 300, on_done: "next", on_fail: "stop" });
     proj.blocks.push(step("s1", "scroll", "Scroll feed", 80), step("s2", "touch.tap", "Tap button", 340), step("s3", "touch.drag", "Drag card", 600));
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   await page.reload();
   await waitForIdle(page);
@@ -264,13 +264,13 @@ test("fast typing in an Automation project stores the last thing typed on Save",
   await saveProject(page);
   await waitForIdle(page);
   const stored = await page.evaluate(() =>
-    (window as unknown as { __shardxMock: { state: { automation: { id: string; name: string }[] } } }).__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.name);
+    (window as unknown as { __monetMock: { state: { automation: { id: string; name: string }[] } } }).__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.name);
   expect(stored).toBe("Pricing scrape every night");
 });
 
 const paramsOf = (page: Page, id: string) => page.evaluate((id) => {
-  const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: { id: string; params: Record<string, unknown> }[] }[] } } };
-  return w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!.blocks.find((b) => b.id === id)!.params;
+  const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: { id: string; params: Record<string, unknown> }[] }[] } } };
+  return w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!.blocks.find((b) => b.id === id)!.params;
 }, id);
 
 // F11 fix round 2, Important 2: a step's number settings keep what you type.

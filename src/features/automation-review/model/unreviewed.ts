@@ -1,6 +1,6 @@
 /// Imported projects that reach beyond the page and have not run yet: their
 /// first Run shows the review again (SEC-02). Kept on this computer.
-const KEY = "shardx.automation.unreviewed";
+const KEY = "monet.automation.unreviewed";
 
 function read(): string[] {
   try {

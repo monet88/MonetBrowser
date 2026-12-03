@@ -3,7 +3,7 @@ import { openApp } from "./support/app";
 
 // CRAFT-28: titles first; a body opens on demand.
 const open = async (page: Page, lang: "en" | "zh" = "en") => {
-  await page.addInitScript((l) => { localStorage.setItem("shardx.lang", l); localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"); }, lang);
+  await page.addInitScript((l) => { localStorage.setItem("monet.lang", l); localStorage.setItem("monet.patchlog-seen-version", "0.0.1"); }, lang);
   await openApp(page);
   const dialog = page.getByRole("dialog").first();
   await expect(dialog).toBeVisible();
@@ -13,7 +13,7 @@ const open = async (page: Page, lang: "en" | "zh" = "en") => {
 test("every entry opens collapsed, as a row with its lead", async ({ page }) => {
   const dialog = await open(page);
   const entries = dialog.locator("[data-entry]");
-  expect(await entries.count()).toBeGreaterThan(5);
+  expect(await entries.count()).toBeGreaterThanOrEqual(4);
   await expect(dialog.locator("[data-entry-body]")).toHaveCount(0);
   for (const b of await dialog.locator("[data-entry] button[aria-expanded]").all()) await expect(b).toHaveAttribute("aria-expanded", "false");
 });

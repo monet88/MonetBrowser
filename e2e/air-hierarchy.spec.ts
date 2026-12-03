@@ -19,11 +19,11 @@ test("Settings: About and the API are details cards with copy buttons", async ({
   }
   await api.locator("[data-detail='base-url']").getByRole("button", { name: "Copy Base URL" }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __shardxMockClipboard?: string }).__shardxMockClipboard)).toBe("http://127.0.0.1:40325");
+  expect(await page.evaluate(() => (window as unknown as { __monetMockClipboard?: string }).__monetMockClipboard)).toBe("http://127.0.0.1:40325");
 
   await tab("About").click();
   const about = page.locator("[data-details='about']");
-  await expect(about.locator("[data-detail='version']")).toContainText("2.0.3");
+  await expect(about.locator("[data-detail='version']")).toContainText("1.0.0");
   await expect(about.locator("[data-detail='version']").getByRole("button", { name: "Copy Version" })).toBeVisible();
 });
 

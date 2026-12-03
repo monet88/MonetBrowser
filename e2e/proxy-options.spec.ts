@@ -8,7 +8,7 @@ import { composite, contrast, parseColor } from "./support/color";
 
 type Proxy = { id: string; name: string; kind: string; host: string; port: number; username: string; password: string; country: string; notes: string };
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: { proxies: Proxy[]; profiles: Record<string, { _meta: { proxy_id: string | null } }> };
     save: () => void;
   };
@@ -19,7 +19,7 @@ const cellOf = (page: Page, name: string, id: string) => row(page, name).locator
 /** Three proxies with one name, and one named proxy with no country; Sandbox on the last. */
 async function seedProxies(page: Page, { sandboxOn }: { sandboxOn?: string } = {}) {
   await page.evaluate((on) => {
-    const mock = (window as unknown as Mock).__shardxMock;
+    const mock = (window as unknown as Mock).__monetMock;
     const base = mock.state.proxies[0];
     mock.state.proxies.push(
       { ...base, id: "px-sr-1", name: "standart resi", host: "198.51.100.21", port: 8000, country: "US" },
@@ -52,7 +52,7 @@ test("Proxy is \"Always shown\" and cannot be hidden", async ({ page }) => {
 });
 
 test("a layout saved with Proxy hidden shows it again", async ({ page }) => {
-  await seed(page, "shardx.profiles.layout", { v: 2, order: ["name", "status", "folder", "tags", "proxy", "notes"], hidden: ["proxy", "folder"], widths: {} });
+  await seed(page, "monet.profiles.layout", { v: 2, order: ["name", "status", "folder", "tags", "proxy", "notes"], hidden: ["proxy", "folder"], widths: {} });
   await openApp(page);
   const shown = await titles(page);
   expect(shown).toContain("Proxy");
@@ -93,7 +93,7 @@ test("the profile form's proxy picker keeps \"Used by N profiles\" beside the ad
   await openApp(page);
   // Three profiles other than Sandbox: one on the first "standart resi", two on the second.
   await page.evaluate(() => {
-    const mock = (window as unknown as Mock).__shardxMock;
+    const mock = (window as unknown as Mock).__monetMock;
     const others = Object.keys(mock.state.profiles).filter((id) => id !== "f62a9d43");
     mock.state.profiles[others[0]]._meta.proxy_id = "px-sr-1";
     mock.state.profiles[others[1]]._meta.proxy_id = "px-sr-2";

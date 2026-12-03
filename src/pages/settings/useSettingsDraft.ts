@@ -35,7 +35,7 @@ type Draft = {
   /** Renames and recolors of tags, and renames and pins of views, oldest first. */
   tagOps: TagOp[];
   viewOps: ViewOp[];
-  /** The window's own preferences (language, theme, size, motion, keys, usage statistics, the direct-start question) that differ from the stored ones. */
+  /** The window's own preferences (language, theme, size, motion, keys, the direct-start question) that differ from the stored ones. */
   prefs: Partial<LocalPrefs>;
   /** False from a (re)open until its read is done: nothing shows before (LAYOUT-21). */
   ready: boolean;
@@ -396,7 +396,7 @@ export function usePendingView(view: ProfileView) {
 /// Settings that change only on Save (manual save, owner 2026-10-07): the
 /// page holds a draft of the settings, of the tag and view changes made here,
 /// and of this window's own preferences (language, theme, size, motion, keys,
-/// usage statistics, the direct-start question); `save` writes it, `discard`
+/// the direct-start question); `save` writes it, `discard`
 /// drops it. Nothing is shown until the settings are read, so no default flips
 /// (LAYOUT-21). Risky launch arguments ask on Save, only when that field
 /// changed (SEC-10).

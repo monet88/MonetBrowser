@@ -28,7 +28,7 @@ const names = (page: Page) => page.locator("[role='row'][data-profile-id] [data-
 // relative-time formatter — `stamp`'s day-and-hour grain cannot hit "59 min
 // ago" or "23 h ago". See `statusProbes` in fixtures.ts.
 async function withStatusProbes(page: Page) {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockStatusProbes: boolean }).__shardxMockStatusProbes = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockStatusProbes: boolean }).__monetMockStatusProbes = true; });
 }
 
 test("the header shows Status right after Name, and no Last run or unlabeled status header", async ({ page }) => {
@@ -173,11 +173,10 @@ test("Display > Order > Status puts running profiles first and Sandbox last amon
   expect(unpinned[unpinned.length - 1]).toBe("Sandbox");
 });
 
-test("a stored column set and View with the removed Last run key still load, showing Status", async ({ page }) => {
+test("a stored View with the removed Last run key still loads, showing Status", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("shardx.profiles.columns", JSON.stringify({ folder: true, tags: true, notes: true, lastRun: false }));
     localStorage.setItem(
-      "shardx.views",
+      "monet.views",
       JSON.stringify({
         version: 1,
         views: [{
@@ -203,7 +202,7 @@ test("a stored column set and View with the removed Last run key still load, sho
 
 test("Chinese: the header reads 状态, a never-run row reads 从未运行, and the widest values fit", async ({ page }) => {
   await withStatusProbes(page);
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await expect(page.getByRole("columnheader", { name: "状态" })).toBeVisible();
   await expect(statusLabel(page, "Sandbox")).toHaveText("从未运行");
@@ -362,7 +361,7 @@ test("a started row's flash is its own layer: with a slide-in both show, under t
 });
 
 test("a failed start reads the same in the row, the pinned sidebar item and Peek; a start the poll sees clears it", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["c31d92f0"]; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = ["c31d92f0"]; });
   await openApp(page);
   await row(page, "FB Ads acc-01").hover();
   await row(page, "FB Ads acc-01").getByRole("button", { name: "Start" }).click();
@@ -373,10 +372,10 @@ test("a failed start reads the same in the row, the pinned sidebar item and Peek
   await expect(page.locator("aside[data-peek] [data-peek-run-status]")).toHaveText("Failed to start");
   // Started where this window cannot see a launch (the API, another window):
   // the poll's first sight of it running settles the failure.
-  type Mock = { __shardxMock: { state: { running: Record<string, { pid: number; started: number }> } } };
-  await page.evaluate(() => { (window as unknown as Mock).__shardxMock.state.running.c31d92f0 = { pid: 4242, started: Date.now() }; });
+  type Mock = { __monetMock: { state: { running: Record<string, { pid: number; started: number }> } } };
+  await page.evaluate(() => { (window as unknown as Mock).__monetMock.state.running.c31d92f0 = { pid: 4242, started: Date.now() }; });
   await expect(pill(page, "FB Ads acc-01")).toHaveText("Running");
-  await page.evaluate(() => { delete (window as unknown as Mock).__shardxMock.state.running.c31d92f0; });
+  await page.evaluate(() => { delete (window as unknown as Mock).__monetMock.state.running.c31d92f0; });
   await expect(pill(page, "FB Ads acc-01")).toHaveAttribute("data-state", "idle");
   await expect(pill(page, "FB Ads acc-01")).toHaveText("Yesterday");
 });

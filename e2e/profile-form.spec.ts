@@ -11,7 +11,7 @@ type Stored = {
   geolocation?: { mode: string; latitude: number };
 };
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     calls: Record<string, number>;
     log: { cmd: string; args: Record<string, unknown> }[];
     state: { order: string[]; profiles: Record<string, Stored>; proxies: { id: string; host: string }[] };
@@ -20,9 +20,9 @@ type Mock = {
 };
 const SANDBOX = "f62a9d43";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__shardxMock.calls[c] ?? 0, cmd);
-const stored = (page: Page, id: string) => page.evaluate((i) => (window as unknown as Mock).__shardxMock.state.profiles[i], id);
-const count = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.order.length);
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__monetMock.calls[c] ?? 0, cmd);
+const stored = (page: Page, id: string) => page.evaluate((i) => (window as unknown as Mock).__monetMock.state.profiles[i], id);
+const count = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.order.length);
 const toastText = (page: Page, text: string) => page.locator("[data-toast]").getByText(text, { exact: true });
 const knob = (page: Page, name: string, value: unknown) =>
   page.evaluate(([n, v]) => { (window as unknown as Record<string, unknown>)[n as string] = v; }, [name, value] as const);
@@ -137,7 +137,7 @@ test("rev conflict keeps the form open with the conflict message", async ({ page
   await d.getByRole("textbox", { name: "Notes" }).fill("Mine");
   // Changed elsewhere (the API, another window) after the form read it.
   await page.evaluate((id) => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.profiles[id]._meta.rev += 1;
     m.state.profiles[id].notes = "Theirs";
     m.save();
@@ -155,7 +155,7 @@ test("failed save shows the error next to Save and keeps values", async ({ page 
   await openApp(page);
   const d = await openEdit(page);
   await d.getByRole("textbox", { name: "Name" }).fill("Will fail");
-  await knob(page, "__shardxMockSaveFails", true);
+  await knob(page, "__monetMockSaveFails", true);
   await saveButton(page).click();
   await expect(d.getByText("Couldn’t save. Your changes are still here.")).toBeVisible();
   // The backend's own words, beside Save and in the toast.
@@ -195,7 +195,7 @@ test("Add a new proxy on the Proxy tab creates it only on Save", async ({ page }
   await saveButton(page).click();
   await expect(d).toHaveCount(0);
   expect(await calls(page, "proxy_save")).toBe(1);
-  const added = await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.proxies.find((p) => p.host === "9.8.7.6")?.id);
+  const added = await page.evaluate(() => (window as unknown as Mock).__monetMock.state.proxies.find((p) => p.host === "9.8.7.6")?.id);
   expect(added).toBeTruthy();
   expect((await stored(page, SANDBOX))._meta.proxy_id).toBe(added);
 });
@@ -286,12 +286,12 @@ test("double Create makes one profile", async ({ page }) => {
   await page.getByRole("button", { name: "New profile" }).first().click();
   const d = dialog(page, "New profile");
   await expect(d.getByRole("textbox", { name: "Name" })).toBeFocused();
-  await knob(page, "__shardxMockSlow", { profile_save: 600 });
+  await knob(page, "__monetMockSlow", { profile_save: 600 });
   await d.getByRole("button", { name: "Create profile" }).dblclick();
   await page.keyboard.press("Enter");
   await expect(d).toHaveCount(0);
   await waitForIdle(page);
-  const created = await page.evaluate(() => (window as unknown as Mock).__shardxMock.log
+  const created = await page.evaluate(() => (window as unknown as Mock).__monetMock.log
     .filter((c) => c.cmd === "profile_save" && !(c.args.payload as Stored)._meta.id).length);
   expect(created).toBe(1);
   expect(await count(page)).toBe(9);
@@ -306,8 +306,8 @@ test("key C and the Setup checklist step open the create form", async ({ page })
   expect(await count(page)).toBe(8);
   // A fresh install: the first load above marked this one as set up.
   await page.addInitScript(() => {
-    (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true;
-    localStorage.removeItem("shardx.onboarding");
+    (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true;
+    localStorage.removeItem("monet.onboarding");
   });
   await openApp(page);
   const checklist = page.getByRole("region", { name: "Get started" });
@@ -322,7 +322,7 @@ test("create failure keeps the form open with the error", async ({ page }) => {
   const d = dialog(page, "New profile");
   await expect(d.getByRole("textbox", { name: "Name" })).toBeFocused();
   await page.keyboard.type("Not made");
-  await knob(page, "__shardxMockSaveFails", true);
+  await knob(page, "__monetMockSaveFails", true);
   await d.getByRole("button", { name: "Create profile" }).click();
   await expect(d.getByText("Couldn’t create the profile. Your changes are still here.")).toBeVisible();
   await expect(d.getByText("No space left on device (os error 28)")).toBeVisible();
@@ -338,7 +338,7 @@ test("a create whose Folder step fails keeps the profile once, and Save finishes
   const d = dialog(page, "New profile");
   await expect(d.getByRole("textbox", { name: "Name" })).toHaveValue(/^Profile \d+$/);
   const name = await d.getByRole("textbox", { name: "Name" }).inputValue();
-  await knob(page, "__shardxMockFail", { profile_set_folder: 1 });
+  await knob(page, "__monetMockFail", { profile_set_folder: 1 });
   await d.getByRole("button", { name: "Create profile" }).click();
   // The profile exists: the form is its edit form now, and says what is left.
   const edit = dialog(page, `Edit ${name}`);
@@ -349,10 +349,10 @@ test("a create whose Folder step fails keeps the profile once, and Save finishes
   await edit.getByRole("button", { name: "Save", exact: true }).click();
   await expect(edit).toHaveCount(0);
   expect(await count(page)).toBe(9);
-  const created = await page.evaluate(() => (window as unknown as Mock).__shardxMock.log
+  const created = await page.evaluate(() => (window as unknown as Mock).__monetMock.log
     .filter((c) => c.cmd === "profile_save" && !(c.args.payload as Stored)._meta.id).length);
   expect(created).toBe(1);
-  const last = await page.evaluate(() => { const s = (window as unknown as Mock).__shardxMock.state; return s.order[s.order.length - 1]; });
+  const last = await page.evaluate(() => { const s = (window as unknown as Mock).__monetMock.state; return s.order[s.order.length - 1]; });
   expect((await stored(page, last))._meta.folder).toBe("Ads");
 });
 
@@ -361,7 +361,7 @@ test("an edit whose Folder move fails stays open with the move still to save, an
   const d = await openEdit(page);
   await d.locator("[data-property='folder'] button").click();
   await page.getByRole("option", { name: "Ads", exact: true }).click();
-  await knob(page, "__shardxMockFail", { profile_set_folder: 1 });
+  await knob(page, "__monetMockFail", { profile_set_folder: 1 });
   await saveButton(page).click();
   await expect(d.getByText("Saved, but couldn’t move it to Ads. Save tries again.")).toBeVisible();
   await expect(page.locator("[data-toast]").filter({ hasText: "Couldn’t move “Sandbox”" })).toBeVisible();
@@ -384,7 +384,7 @@ test("a new profile keeps the hardware the form shows, not what the backend roll
   await d.getByRole("button", { name: "Create profile" }).click();
   await expect(d).toHaveCount(0);
   await waitForIdle(page);
-  const last = await page.evaluate(() => { const s = (window as unknown as Mock).__shardxMock.state; return s.order[s.order.length - 1]; });
+  const last = await page.evaluate(() => { const s = (window as unknown as Mock).__monetMock.state; return s.order[s.order.length - 1]; });
   const nav = (await stored(page, last)).navigator;
   expect(nav.hardware_concurrency).toBe(12);
   expect(nav.device_memory).toBe(32);

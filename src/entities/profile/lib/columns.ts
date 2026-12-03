@@ -62,11 +62,7 @@ export const PROFILE_COLUMN = Object.fromEntries(PROFILE_COLUMNS.map((d) => [d.i
  *  between tracks and the row's side padding (both sides), px. */
 export const PROFILE_TABLE = { lead: 28, tail: 108, gap: 10, padding: 24 } as const;
 
-const LAYOUT_KEY = "shardx.profiles.layout";
-/** Before the model: `{ folder, tags, notes }` booleans, and `lastRun`
- *  (the old column 5d folded into Status). Read once, never written again,
- *  and left in place for an older build. */
-const OLD_KEY = "shardx.profiles.columns";
+const LAYOUT_KEY = "monet.profiles.layout";
 
 const parse = (key: string): unknown => {
   try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
@@ -89,12 +85,10 @@ export function readProfileColumns(raw: unknown): ProfileColumns {
   return defaultSet(PROFILE_COLUMNS);
 }
 
-/** The list's own columns and widths: the stored layout, else the old booleans, else the defaults. */
+/** The list's own columns and widths: the stored layout, else the defaults. */
 export function loadProfileLayout(): { columns: ProfileColumns; widths: ProfileColumnWidths } {
   const now = fromStored(PROFILE_COLUMNS, parse(LAYOUT_KEY));
   if (now) return { columns: now.set, widths: now.widths };
-  const old = parse(OLD_KEY);
-  if (old && typeof old === "object") return { columns: fromOldColumns(old), widths: {} };
   return { columns: defaultSet(PROFILE_COLUMNS), widths: {} };
 }
 

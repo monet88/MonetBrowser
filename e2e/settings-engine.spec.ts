@@ -3,16 +3,16 @@ import { openApp, openEditForm, reloadApp, row, waitForIdle } from "./support/ap
 import { ADMIN_INVITE, joinTeam } from "./support/team";
 
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: { settings: Record<string, unknown>; running: Record<string, unknown> };
     calls: Record<string, number>;
   };
 };
 
 const storedSetting = (page: Page, key: string) =>
-  page.evaluate((k) => (window as unknown as Mock).__shardxMock.state.settings[k], key);
+  page.evaluate((k) => (window as unknown as Mock).__monetMock.state.settings[k], key);
 const callCount = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as Mock).__shardxMock.calls[c] ?? 0, cmd);
+  page.evaluate((c) => (window as unknown as Mock).__monetMock.calls[c] ?? 0, cmd);
 
 const tab = (page: Page, name: string) =>
   page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name, exact: true });
@@ -82,7 +82,7 @@ test("Browser engine selection integrates with Save, Don't save, Unsaved guard, 
 
 test("Google Chrome auto-detect, Browse picker, Use detected reset, and invalid-path inline recovery", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { __shardxMockOpenFile: "C:\\Picked\\Google\\Chrome\\chrome.exe" });
+    Object.assign(window, { __monetMockOpenFile: "C:\\Picked\\Google\\Chrome\\chrome.exe" });
   });
   await openApp(page, { section: "settings" });
   const rowBox = engineRow(page);
@@ -100,7 +100,7 @@ test("Google Chrome auto-detect, Browse picker, Use detected reset, and invalid-
     /selected Google Chrome executable isn’t valid|not a valid Google Chrome/i,
   );
 
-  // Browse picks a valid Chrome executable via __shardxMockOpenFile and recovers.
+  // Browse picks a valid Chrome executable via __monetMockOpenFile and recovers.
   await rowBox.getByRole("button", { name: "Browse", exact: true }).click();
   await expect(pathInput).toHaveValue("C:\\Picked\\Google\\Chrome\\chrome.exe");
   await expect(rowBox.locator("[data-chrome-error]")).toHaveCount(0);
@@ -125,7 +125,7 @@ test("on-demand Download Chromix installs Chromix when missing in Settings", asy
   await expect(toast(page, "Settings saved")).toBeVisible();
 
   await page.addInitScript(() => {
-    Object.assign(window, { __shardxMockChromixInstalled: false, __shardxMockEngineStepMs: 40 });
+    Object.assign(window, { __monetMockChromixInstalled: false, __monetMockEngineStepMs: 40 });
   });
   await reloadApp(page);
   const rowBox = engineRow(page);
@@ -157,7 +157,7 @@ test("Google Chrome mode shows engine inactivity indicators without clearing sav
   await tab(page, "Helper").click();
   const helperBanner = page.locator("[data-engine-inactive='helper']");
   await expect(helperBanner).toContainText("Inactive in Google Chrome mode");
-  await expect(helperBanner).toContainText("Shard Helper is inactive while Google Chrome is the browser engine.");
+  await expect(helperBanner).toContainText("Monet Helper is inactive while Google Chrome is the browser engine.");
 
   await nav(page, "profiles");
   await row(page, "FB Ads acc-02").locator("[data-cell='name']").click();
@@ -180,14 +180,14 @@ test("Chromix default mode shows inactivity banners on Helper and Profile defaul
   const profileDefaultsBanner = page.locator("[data-engine-inactive='profile-defaults']");
   await expect(profileDefaultsBanner).toContainText("Some defaults are inactive in Chromix mode");
   await expect(profileDefaultsBanner).toContainText(
-    "ShardBrowser camera, profile name in the browser and the “Change IP” shortcut are inactive in Chromix.",
+    "MonetBrowser camera, profile name in the browser and the “Change IP” shortcut are inactive in Chromix.",
   );
   await expect(profileDefaultsBanner).not.toContainText("Screen size");
 
   await tab(page, "Helper").click();
   const helperBanner = page.locator("[data-engine-inactive='helper']");
   await expect(helperBanner).toContainText("Inactive in Chromix mode");
-  await expect(helperBanner).toContainText("Shard Helper is inactive while Chromix is the browser engine.");
+  await expect(helperBanner).toContainText("Monet Helper is inactive while Chromix is the browser engine.");
 
   await nav(page, "profiles");
   await row(page, "FB Ads acc-02").locator("[data-cell='name']").click();
@@ -234,7 +234,7 @@ test("Google Chrome mode refuses missing binary, authenticated proxy, synced pro
 
   // 1. Missing Google Chrome executable.
   await page.addInitScript(() => {
-    Object.assign(window, { __shardxMockChromePath: null });
+    Object.assign(window, { __monetMockChromePath: null });
   });
   await openApp(page, { section: "settings" });
   await engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true }).click();
@@ -248,7 +248,7 @@ test("Google Chrome mode refuses missing binary, authenticated proxy, synced pro
 
   // 2. Valid Chrome, but authenticated proxy ("FB Ads acc-01" uses px-us-1 with username/password).
   await page.addInitScript(() => {
-    Object.assign(window, { __shardxMockChromePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", __shardxMockSync: "connected" });
+    Object.assign(window, { __monetMockChromePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", __monetMockSync: "connected" });
   });
   await openApp(page, { section: "settings" });
   await engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true }).click();

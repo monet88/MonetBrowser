@@ -3,9 +3,9 @@ import { appModule, openApp, storedTags } from "./support/app";
 
 // Manual save (Task 8): Settings change only on Save. The page holds a draft;
 // the bar at its bottom saves or drops it; leaving asks.
-type Mock = { __shardxMock: { state: { settings: Record<string, unknown> }; calls: Record<string, number> } };
-const stored = (page: Page, key: string) => page.evaluate((k) => (window as unknown as Mock).__shardxMock.state.settings[k], key);
-const writes = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.settings_save ?? 0);
+type Mock = { __monetMock: { state: { settings: Record<string, unknown> }; calls: Record<string, number> } };
+const stored = (page: Page, key: string) => page.evaluate((k) => (window as unknown as Mock).__monetMock.state.settings[k], key);
+const writes = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.calls.settings_save ?? 0);
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const bar = (page: Page) => page.locator("[data-save-bar]");
 const tray = (page: Page) => page.getByRole("switch", { name: /tray/i });
@@ -25,7 +25,7 @@ const TAGS = {
   byProfile: {},
 };
 const seedTags = (page: Page) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v));
+  if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v));
 }, TAGS);
 const tagStore = async (page: Page) => (await storedTags(page)).tags.map((t) => `${t.name}:${t.color}`);
 
@@ -245,11 +245,11 @@ test("a change to the API server says it needs a restart once it is saved (O6)",
   // Unsaved, nothing differs from the running server yet.
   await expect(page.locator("[data-restart-note]")).toHaveCount(0);
   await saveButton(page).click();
-  await expect(page.locator("[data-restart-note]")).toHaveText("Restart ShardBrowser to apply.");
+  await expect(page.locator("[data-restart-note]")).toHaveText("Restart MonetBrowser to apply.");
 });
 
 test("a save that fails keeps the draft, says why beside Save and toasts", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockFail: { settings_save: 1 } }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockFail: { settings_save: 1 } }));
   await openApp(page, { section: "settings" });
   const before = await tray(page).isChecked();
   await tray(page).click();
@@ -269,18 +269,18 @@ test("a save with no answer in 10 s fails, and Save works again (Pair 34 ruling)
   await openApp(page, { section: "settings" });
   const before = await tray(page).isChecked();
   await tray(page).click();
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: { settings_save: 60_000 } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: { settings_save: 60_000 } }));
   await saveButton(page).click();
   await expect(bar(page).getByRole("button", { name: "Saving" })).toBeVisible();
   await expect(bar(page).getByRole("alert")).toHaveText("Couldn’t save. Your changes are still here.", { timeout: 15_000 });
   await expect(tray(page)).toBeChecked({ checked: !before });
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: {} }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: {} }));
   await saveButton(page).click();
   await expect.poll(() => stored(page, "minimize_to_tray")).toBe(!before);
 });
 
 test("nothing is shown until the settings are read, so nothing flips (LAYOUT-21)", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockSlow: { settings_get: 800 } }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockSlow: { settings_get: 800 } }));
   await openApp(page, { section: "settings", idle: false });
   await expect(tray(page)).toHaveCount(0);
   await expect(tray(page)).toBeVisible({ timeout: 5000 });
@@ -337,7 +337,7 @@ test("leaving by the guard's Don't save restores the previewed theme and motion"
   await expect(html(page)).toHaveAttribute("data-theme", "light");
   await expect(html(page)).toHaveAttribute("data-reduce-motion", "false");
   expect(await local(page, "monet.ui-kit-theme")).toBe("light");
-  expect(await local(page, "shardx.reduceMotion")).not.toBe("true");
+  expect(await local(page, "monet.reduceMotion")).not.toBe("true");
 });
 
 test("Interface size is stored only on Save: a reload without it keeps the old size", async ({ page }) => {
@@ -348,7 +348,7 @@ test("Interface size is stored only on Save: a reload without it keeps the old s
   await page.getByRole("option", { name: "125%" }).click();
   await expect.poll(zoom).toBe("1.25");
   await expect(bar(page)).toBeVisible();
-  expect(await local(page, "shardx.interfaceSize")).toBeNull();
+  expect(await local(page, "monet.interfaceSize")).toBeNull();
   await page.reload();
   await expect.poll(zoom).toBe("");
   // The same choice with Save survives the reload.
@@ -356,7 +356,7 @@ test("Interface size is stored only on Save: a reload without it keeps the old s
   await page.getByRole("combobox", { name: "Interface size" }).click();
   await page.getByRole("option", { name: "125%" }).click();
   await saveButton(page).click();
-  await expect.poll(() => local(page, "shardx.interfaceSize")).toBe("125");
+  await expect.poll(() => local(page, "monet.interfaceSize")).toBe("125");
   await page.reload();
   await expect.poll(zoom).toBe("1.25");
 });
@@ -368,11 +368,11 @@ test("the language previews at once, the draft survives the rebuild, and Don't s
   await expect(html(page)).toHaveAttribute("lang", "zh-CN");
   // The page was rebuilt in Chinese; its unsaved change is still there, in words.
   await expect(bar(page)).toContainText("有未保存的更改");
-  expect(await local(page, "shardx.lang")).toBe("en");
+  expect(await local(page, "monet.lang")).toBe("en");
   await bar(page).getByRole("button", { name: "不保存" }).click();
   await expect(html(page)).toHaveAttribute("lang", "en");
   await expect(bar(page)).toHaveCount(0);
-  expect(await local(page, "shardx.lang")).toBe("en");
+  expect(await local(page, "monet.lang")).toBe("en");
 });
 
 test("single keys change nothing until Save, and count as unsaved", async ({ page }) => {
@@ -380,14 +380,14 @@ test("single keys change nothing until Save, and count as unsaved", async ({ pag
   await page.getByRole("switch", { name: "Single-key shortcuts" }).uncheck();
   await expect(bar(page)).toBeVisible();
   await page.waitForTimeout(300);
-  expect(await local(page, "shardx.singleKeys")).toBeNull();
+  expect(await local(page, "monet.singleKeys")).toBeNull();
   // The guard counts it.
   await nav(page, "proxies");
   await guard(page).getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("main")).toHaveAttribute("data-section", "settings");
   await saveButton(page).click();
   await expect(toast(page, "Settings saved")).toBeVisible();
-  expect(await local(page, "shardx.singleKeys")).toBe("false");
+  expect(await local(page, "monet.singleKeys")).toBe("false");
   await expect(bar(page)).toHaveCount(0);
 });
 

@@ -8,14 +8,14 @@ const cellOf = (page: Page, id: string) => header(page).locator(`[data-col='${id
 const edge = (page: Page, id: string) => header(page).locator(`[data-col-edge='${id}']`);
 const width = (loc: Locator) => loc.evaluate((el) => Math.round(el.getBoundingClientRect().width));
 const htmlCursor = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).cursor);
-const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.profiles.layout") ?? "null"));
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("monet.profiles.layout") ?? "null"));
 const said = (page: Page) => page.locator("[data-column-status]");
 const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
 const DEFAULT = ["Name", "Status", "Folder", "Tags", "Proxy", "Notes"];
 const TAGS = { version: 1, tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }], byProfile: { aed41005: ["t-warm"] } };
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((v) => { if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v)); }, TAGS);
+  await page.addInitScript((v) => { if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v)); }, TAGS);
 });
 
 /** Presses a title and moves past the 4 px that make it a drag. */

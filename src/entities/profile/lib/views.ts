@@ -9,7 +9,7 @@ import { onSpaceChange, spaceKey } from "../../space";
 /// Views: named copies of the Profiles list's query. Kept by the app on this
 /// computer (owner decision, Phase 4: frontend only), in the shape the backend
 /// should store later; each space has its own (`spaceKey`).
-const KEY = "shardx.views";
+const KEY = "monet.views";
 const VERSION = 1;
 /** Longest View name; it has to fit the sidebar. */
 export const VIEW_NAME_MAX = 40;

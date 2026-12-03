@@ -11,7 +11,7 @@ import { openApp, type Theme } from "./support/app";
 
 const seedTags = (page: Page) => page.addInitScript(() => {
   const ids = ["blue", "violet", "magenta", "red", "orange", "yellow", "green", "sky", "gray"];
-  localStorage.setItem("shardx.tags", JSON.stringify({
+  localStorage.setItem("monet.tags", JSON.stringify({
     version: 1,
     tags: ids.map((id) => ({ id: `t-${id}`, name: id, color: id === "gray" ? "blue" : id })),
     byProfile: {},

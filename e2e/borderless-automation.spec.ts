@@ -64,13 +64,13 @@ async function openEditor(page: Page, theme: Theme) {
 async function withRules(page: Page, theme: Theme) {
   await openApp(page, { section: "automation", theme });
   await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { automation: { id: string; rules: unknown[] }[] }; save: () => void } };
-    w.__shardxMock.state.automation.find((p) => p.id === "proj-pricing")!.rules = [
+    const w = window as unknown as { __monetMock: { state: { automation: { id: string; rules: unknown[] }[] }; save: () => void } };
+    w.__monetMock.state.automation.find((p) => p.id === "proj-pricing")!.rules = [
       { match: { url: "*.doubleclick.net/*" }, action: { type: "block" } },
       { match: { url: "*://*.example.com/*", resource: "stylesheet" }, action: { type: "modify", setHeaders: [{ name: "Accept-Language", value: "de-DE" }] } },
       { match: { url: "*.tracker.example/*" }, action: { type: "block" } },
     ];
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   await page.reload();
   await waitForIdle(page);
@@ -162,7 +162,7 @@ test("the review dialog's lines are a list on a tile with inset row lines", asyn
     },
     modules: [], needs: [],
   };
-  await page.locator("main input[type=file]").setInputFiles({ name: "b.shardx-project.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bundle)) });
+  await page.locator("main input[type=file]").setInputFiles({ name: "b.monet-project.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bundle)) });
   const list = page.locator("[data-review-lines]");
   await expect(list).toBeVisible();
   await expectListTile(list, "the review list");

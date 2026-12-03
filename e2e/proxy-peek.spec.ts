@@ -7,7 +7,7 @@ const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, ex
 type P = { id: string; name: string; host: string; port: number; notes: string };
 type M = { calls: Record<string, number>; state: { proxies: P[]; snapshots: Record<string, unknown[]> } };
 const calls = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as { __shardxMock: M }).__shardxMock.calls[c] ?? 0, cmd);
+  page.evaluate((c) => (window as unknown as { __monetMock: M }).__monetMock.calls[c] ?? 0, cmd);
 /** Peek's header Edit: the Edit proxy dialog. */
 async function openEdit(page: Page, name = "DC Tokyo") {
   await row(page, name).locator("[data-cell='name']").click();
@@ -18,9 +18,9 @@ async function openEdit(page: Page, name = "DC Tokyo") {
 }
 const saveButton = (d: ReturnType<typeof dialog>) => d.getByRole("button", { name: "Save", exact: true });
 const stored = (page: Page, id: string) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: M }).__shardxMock.state.proxies.find((p) => p.id === id), id);
+  page.evaluate((id) => (window as unknown as { __monetMock: M }).__monetMock.state.proxies.find((p) => p.id === id), id);
 const tests = (page: Page, id: string) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: M }).__shardxMock.state.snapshots[id]?.length ?? 0, id);
+  page.evaluate((id) => (window as unknown as { __monetMock: M }).__monetMock.state.snapshots[id]?.length ?? 0, id);
 
 test("clicking a proxy's name opens Peek beside the list", async ({ page }) => {
   await openApp(page, { section: "proxies" });
@@ -198,7 +198,7 @@ test("Cancel with changes asks Discard; Mod+S saves; a host pasted with spaces i
 test("a failed save keeps the dialog open with what was typed, and says so next to Save", async ({ page }) => {
   await openApp(page, { section: "proxies" });
   const d = await openEdit(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { proxy_save: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { proxy_save: 1 }; });
   await d.getByRole("textbox", { name: "Notes" }).fill("keep me");
   await saveButton(d).click();
   await expect(d.getByText("Couldn’t save. Your changes are still here.")).toBeVisible();
@@ -277,7 +277,7 @@ test("a proxy deleted from its row menu closes Peek and stays deleted", async ({
 test("a country the test fills in survives the next Edit proxy save", async ({ page }) => {
   await openApp(page, { section: "proxies" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { proxies: P[] & { country: string }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { proxies: P[] & { country: string }[] }; save: () => void } }).__monetMock;
     (m.state.proxies.find((p) => p.id === "px-jp-1") as unknown as { country: string }).country = "";
     m.save();
   });
@@ -305,7 +305,7 @@ test("a proxy deleted by the API while its dialog is open is not brought back, a
   const d = await openEdit(page);
   await d.getByRole("textbox", { name: "Notes" }).fill("pending");
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { proxies: P[] }; save: () => void; emit: (e: string, p: unknown) => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { proxies: P[] }; save: () => void; emit: (e: string, p: unknown) => void } }).__monetMock;
     m.state.proxies = m.state.proxies.filter((p) => p.id !== "px-jp-1");
     m.save();
     m.emit("store-changed", "proxies");
@@ -322,7 +322,7 @@ test("a proxy deleted while its dialog is clean says it was deleted, not that a 
   await openApp(page, { section: "proxies" });
   const d = await openEdit(page);
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { proxies: P[] }; save: () => void; emit: (e: string, p: unknown) => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { proxies: P[] }; save: () => void; emit: (e: string, p: unknown) => void } }).__monetMock;
     m.state.proxies = m.state.proxies.filter((p) => p.id !== "px-jp-1");
     m.save();
     m.emit("store-changed", "proxies");
@@ -349,7 +349,7 @@ test("Test checks the saved proxy", async ({ page }) => {
   await row(page, "DC Tokyo").locator("[data-cell='name']").click();
   await peek(page).getByRole("button", { name: "Test now" }).click();
   await expect.poll(() => page.evaluate(() =>
-    ((window as unknown as { __shardxMockTests?: { id: string; host: string }[] }).__shardxMockTests ?? []).map((x) => x.host),
+    ((window as unknown as { __monetMockTests?: { id: string; host: string }[] }).__monetMockTests ?? []).map((x) => x.host),
   ), { timeout: 6000 }).toEqual(["203.0.113.90"]);
   // The test is not a save: nothing was written before it.
   expect(await calls(page, "proxy_save")).toBe(0);

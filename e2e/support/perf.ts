@@ -6,12 +6,12 @@ import { openApp, waitForIdle } from "./app";
 /// sorted, which would make the name sort free (performance.md, "Runtime").
 export async function twoThousandByName(page: Page) {
   await page.addInitScript(() => {
-    (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 2000;
-    localStorage.setItem("shardx.profiles.sort", "name-asc");
+    (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 2000;
+    localStorage.setItem("monet.profiles.sort", "name-asc");
   });
   await openApp(page);
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { order: string[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { order: string[] }; save: () => void } }).__monetMock;
     let seed = 42;
     const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
     const o = m.state.order;
@@ -375,7 +375,7 @@ export async function bulkUndoTint(page: Page, cdp: CDPSession, rows = 15) {
   // backend's (the mock answers each in 60 to 180 ms, one by one), so the
   // update that lands then is measured too (speed lane 2026-10-02: the
   // Undo now puts every answered row in at once, after the last answer).
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __shardxMock: { pending: number } }).__shardxMock.pending), { timeout: 10_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __monetMock: { pending: number } }).__monetMock.pending), { timeout: 10_000 }).toBe(0);
   await page.waitForTimeout(300);
   const settleMs = Date.now() - clickAt;
   const after = await metrics();
@@ -469,8 +469,8 @@ export async function firstRowsMs(page: Page, rate: number, runs = 5) {
   const ctx = await page.context().browser()!.newContext({ storageState: await page.context().storageState(), viewport: { width: 1280, height: 800 } });
   const p = await ctx.newPage();
   await p.addInitScript(() => {
-    const w = window as unknown as { __firstRows: number; __shardxMockLatency: number };
-    w.__shardxMockLatency = 0;
+    const w = window as unknown as { __firstRows: number; __monetMockLatency: number };
+    w.__monetMockLatency = 0;
     w.__firstRows = -1;
     const observer = new MutationObserver(() => {
       if (!document.querySelector("[role='row'][data-profile-id]")) return;

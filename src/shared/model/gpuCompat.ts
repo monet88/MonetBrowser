@@ -14,7 +14,7 @@ import type { GpuCompat, HostGlCaps } from "../../entities/fingerprint/model/typ
 /// Loaded once per app run. The first call is slow (the engine is started
 /// off-screen to be asked), so nothing waits on it: the verdict arrives and the
 /// badges appear.
-const WARN_OFF_KEY = "shardx.gpuCompat.suppressWarning";
+const WARN_OFF_KEY = "monet.gpuCompat.suppressWarning";
 
 type State = {
   caps: HostGlCaps | null;
