@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@monet/ui-kit";
-import { GH_REPO_URL, SITE_HOST, siteUrl } from "../../../shared/lib/utils";
+import { GH_REPO_URL } from "../../../shared/lib/utils";
 import type { RtUpdate } from "../../../shared/types";
 import { useWhatsNew } from "../../../shared/model/whatsNew";
 import { toast } from "../../../shared/model/toast";
@@ -12,7 +12,6 @@ import { useT } from "../../../shared/i18n";
 import { DetailRow, DetailsCard } from "../../../shared/ui/DetailsCard";
 import { askLauncherUpdate } from "../../../features/launcher-update";
 
-const ABOUT_SITE = siteUrl("settings_about");
 
 export function AboutSection() {
   const t = useT();
@@ -51,22 +50,12 @@ export function AboutSection() {
   // copy for a bug report, and the update status; the actions under it.
   return (
     <div className="flex flex-col gap-[10px]">
-      <DetailsCard id="about" title="ShardBrowser Launcher">
+      <DetailsCard id="about" title="MonetBrowser">
         <DetailRow id="version" label={t("settings.aboutVersionLabel")} copy={info ? { value: info.current } : undefined}>
           {info?.current ?? "…"}
         </DetailRow>
         <DetailRow id="updates" label={t("settings.aboutUpdatesLabel")}>
           <span className={info?.update_available ? "text-warning-text" : undefined}>{status}</span>
-        </DetailRow>
-        <DetailRow id="website" label={t("settings.aboutWebsiteLabel")}>
-          {/* A real href for the link's role; the click opens the system browser. */}
-          <a
-            href={ABOUT_SITE}
-            className="text-primary-text underline underline-offset-2"
-            onClick={(e) => { e.preventDefault(); openUrl(ABOUT_SITE).catch(() => {}); }}
-          >
-            {SITE_HOST}
-          </a>
         </DetailRow>
       </DetailsCard>
       <div className="flex flex-wrap items-center gap-2">

@@ -9,7 +9,7 @@ import { useT } from "../../shared/i18n";
 import { hasOwn } from "../../shared/lib/utils";
 
 /**
- * Shard Helper: offers to fill a form the browser noticed. It only ever offers —
+ * Monet Helper: offers to fill a form the browser noticed. It only ever offers —
  * nothing is typed until the button is pressed — and closes itself once the page
  * has nothing left to fill.
  */
