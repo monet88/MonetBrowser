@@ -113,6 +113,7 @@ pub enum Outcome {
     /// Not sent in time, the server out of reach: the copy is kept here, and
     /// the next start sends it.
     Unsent(String),
+    UpgradeRequired(String),
     Discarded,
     Kept,
 }
@@ -136,6 +137,9 @@ struct Marker {
     /// Its browser as spawned, for a reaper when the launcher dies before the browser writes its lock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     browser: Option<crate::process::Spawned>,
+    /// The browser engine that opened this session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engine: Option<crate::engine::BrowserEngine>,
 }
 
 const MARKER: &str = "open.json";
@@ -153,6 +157,7 @@ pub struct Session {
     work: PathBuf,
     /// A synced personal profile's own browser data, used in place of `work/udd`.
     own: Option<PathBuf>,
+    engine: crate::engine::BrowserEngine,
     state: Mutex<State>,
     nudge: Notify,
     /// Held across a renewal, so none lands after the lease is given back.
@@ -282,7 +287,12 @@ pub async fn close_all(limit: Duration) {
         unregister(&s);
         // A synced profile's own data stays, and goes up at the next sync.
         if s.own.is_some() {
-            super::sync::session_closed(&s.id, &Outcome::NotSaved("not saved in time".into()), false);
+            super::sync::session_closed(
+                &s.id,
+                &Outcome::NotSaved("not saved in time".into()),
+                false,
+                s.engine,
+            );
         }
     }
 }
@@ -345,36 +355,95 @@ pub struct Opened {
 }
 
 /// Open a team profile on this device: lease, session, unpacked copy.
+#[cfg(all(test, unix))]
 pub async fn open_team(team: &str, start: &Granted<Start>, cdp: bool) -> Result<Opened> {
+    open_team_for(team, start, cdp, crate::engine::active_engine()).await
+}
+
+/// Open a team profile for a specific captured `engine`.
+pub async fn open_team_for(
+    team: &str,
+    start: &Granted<Start>,
+    cdp: bool,
+    engine: crate::engine::BrowserEngine,
+) -> Result<Opened> {
+    if engine == crate::engine::BrowserEngine::Chrome {
+        bail!("Google Chrome cannot open team profiles; switch Browser engine to Chromix");
+    }
     let id = start.profile_id();
     let stored = cache::profile_detail(team, id).await?;
-    let session = Session::claim(Home::team(team), id, &remote::name_of(&stored), cdp, None)?;
+    let session = Session::claim(Home::team(team), id, &remote::name_of(&stored), cdp, None, engine)?;
     // From here a start that stops short gives the lease back and wipes the copy.
     let hand = Handoff(Some(session.clone()));
-    let front = session.begin().await?;
-    let proxy = bound_proxy(id, &front)?;
-    session.unpack(front.size).await?;
+    let front = match session.begin().await {
+        Ok(f) => f,
+        Err(e) => {
+            hand.abort().await;
+            return Err(e);
+        }
+    };
+    let proxy = match bound_proxy(id, &front) {
+        Ok(p) => p,
+        Err(e) => {
+            hand.abort().await;
+            return Err(e);
+        }
+    };
+    if let Err(e) = session.unpack(front.size).await {
+        hand.abort().await;
+        return Err(e);
+    }
     Ok(Opened { stored, proxy, udd: session.udd(), ext: session.work.join("ext"), hand })
 }
 
-/// A personal profile synced through `/me`, opened on its own browser data at
-/// `udd`: the lease taken and kept alive. Answers the server's session revision;
-/// the caller then takes the server's session or keeps its own.
-pub async fn open_own(team: &str, id: &str, name: &str, udd: PathBuf, cdp: bool) -> Result<(Handoff, u64)> {
-    let session = Session::claim(Home::mine(team), id, name, cdp, Some(udd))?;
+
+/// Open a synced personal profile for a specific captured `engine`.
+pub async fn open_own_for(
+    team: &str,
+    id: &str,
+    name: &str,
+    udd: PathBuf,
+    cdp: bool,
+    engine: crate::engine::BrowserEngine,
+) -> Result<(Handoff, u64)> {
+    if engine == crate::engine::BrowserEngine::Chrome {
+        bail!("Google Chrome cannot open synced profiles; switch Browser engine to Chromix");
+    }
+    let session = Session::claim(Home::mine(team), id, name, cdp, Some(udd), engine)?;
     let hand = Handoff(Some(session.clone()));
-    session.take_lease().await?;
-    let rev = session.server_rev().await?;
+    if let Err(e) = session.take_lease().await {
+        hand.abort().await;
+        return Err(e);
+    }
+    let rev = match session.server_rev().await {
+        Ok(r) => r,
+        Err(e) => {
+            hand.abort().await;
+            return Err(e);
+        }
+    };
     Ok((hand, rev))
 }
 
-/// A synced profile's session sent up while nothing has it open: its own data
-/// as made from `base`, under a lease taken for the upload. How it went is told
-/// to sync as a close is.
-pub async fn upload_own(team: &str, id: &str, name: &str, udd: PathBuf, base: u64) -> Result<Outcome> {
-    let session = Session::claim(Home::mine(team), id, name, false, Some(udd))?;
+
+/// Upload a synced profile's session for `engine` while nothing has it open.
+pub async fn upload_own_for(
+    team: &str,
+    id: &str,
+    name: &str,
+    udd: PathBuf,
+    base: u64,
+    engine: crate::engine::BrowserEngine,
+) -> Result<Outcome> {
+    if engine == crate::engine::BrowserEngine::Chrome {
+        bail!("Google Chrome sessions cannot be uploaded to sync");
+    }
+    let session = Session::claim(Home::mine(team), id, name, false, Some(udd), engine)?;
     let hand = Handoff(Some(session.clone()));
-    session.take_lease().await?;
+    if let Err(e) = session.take_lease().await {
+        hand.abort().await;
+        return Err(e);
+    }
     session.state().base = Some(base);
     Ok(hand.finish().await)
 }
@@ -420,21 +489,22 @@ impl Handoff {
     /// A synced profile: the server's session, unpacked over its own data.
     pub async fn take_servers(&self) -> Result<()> {
         let Some(s) = &self.0 else { bail!("the profile is not open") };
+        if s.engine == crate::engine::BrowserEngine::Chrome {
+            bail!("Google Chrome cannot open synced profiles; switch Browser engine to Chromix");
+        }
         let path = s.home.path(&s.id, "session").map_err(|e| s.refusal(e))?;
         let c = s.home.client()?;
         let front = c.download(&path, &s.archive()).await.map_err(|e| s.refusal(e))?;
-        let (zip, udd, incoming) = (s.archive(), s.udd(), s.work.join("incoming"));
+        let (zip, udd, work, engine) = (s.archive(), s.udd(), s.work.clone(), s.engine);
         let size = front.size;
         tokio::task::spawn_blocking(move || -> Result<()> {
-            remove_all(&incoming)?;
-            fs::create_dir_all(&incoming)?;
-            if size > 0 {
-                pack::unpack(&zip, &incoming)?;
+            if size == 0 {
+                remove_all(&udd)?;
+                fs::create_dir_all(&udd)?;
+            } else {
+                unpack_into_target(&zip, &work, &udd, engine)?;
             }
             let _ = fs::remove_file(&zip);
-            // Whole, it takes the place of what was here.
-            remove_all(&udd)?;
-            fs::rename(&incoming, &udd)?;
             Ok(())
         })
         .await??;
@@ -447,6 +517,14 @@ impl Handoff {
         let Some(s) = &self.0 else { bail!("the profile is not open") };
         s.state().base = Some(base);
         s.mark()
+    }
+
+    /// Abort before the browser starts: discard local staging and release the lease immediately.
+    pub(super) async fn abort(mut self) {
+        if let Some(s) = self.0.take() {
+            s.ask(End::Discard);
+            s.finish().await;
+        }
     }
 
     /// Its browser closed: the session goes back as it was asked to.
@@ -473,7 +551,17 @@ impl Drop for Handoff {
 impl Session {
     /// Take the profile's place on this device: its folder made fresh, marked,
     /// watched by a reaper, registered.
-    fn claim(home: Home, id: &str, name: &str, cdp: bool, own: Option<PathBuf>) -> Result<Arc<Session>> {
+    fn claim(
+        home: Home,
+        id: &str,
+        name: &str,
+        cdp: bool,
+        own: Option<PathBuf>,
+        engine: crate::engine::BrowserEngine,
+    ) -> Result<Arc<Session>> {
+        if engine == crate::engine::BrowserEngine::Chrome {
+            bail!("Google Chrome cannot open synced or team sessions; switch Browser engine to Chromix");
+        }
         let work = root()?.join(home.folder()).join(safe(id));
         let mut all = open_now();
         if all.iter().any(|s| s.home == home && s.id == id) {
@@ -503,6 +591,7 @@ impl Session {
             nonce: uuid::Uuid::new_v4().simple().to_string(),
             work,
             own,
+            engine,
             state: Mutex::new(State { dir: Some(dir), ..Default::default() }),
             nudge: Notify::new(),
             renewing: tokio::sync::Mutex::new(()),
@@ -539,6 +628,7 @@ impl Session {
             nonce: m.nonce,
             work,
             own: m.own,
+            engine: m.engine.unwrap_or(crate::engine::BrowserEngine::ShardX),
             state: Mutex::new(state),
             nudge: Notify::new(),
             renewing: tokio::sync::Mutex::new(()),
@@ -572,6 +662,7 @@ impl Session {
             nonce: self.nonce.clone(),
             own: self.own.clone(),
             browser: st.browser,
+            engine: Some(self.engine),
         };
         let tmp = self.work.join("open.json.tmp");
         fs::write(&tmp, serde_json::to_vec(&m)?)?;
@@ -624,12 +715,13 @@ impl Session {
     }
 
     async fn unpack(&self, size: u64) -> Result<()> {
-        let (zip, udd) = (self.archive(), self.udd());
+        let (zip, udd, work, engine) = (self.archive(), self.udd(), self.work.clone(), self.engine);
         tokio::task::spawn_blocking(move || -> Result<()> {
-            fs::create_dir_all(&udd)?;
             // Nothing uploaded yet: a fresh profile.
-            if size > 0 {
-                pack::unpack(&zip, &udd)?;
+            if size == 0 {
+                fs::create_dir_all(&udd)?;
+            } else {
+                unpack_into_target(&zip, &work, &udd, engine)?;
             }
             let _ = fs::remove_file(&zip);
             Ok(())
@@ -872,7 +964,7 @@ impl Session {
         // Taken over while its browser ran: what was done here was not sent.
         if self.own.is_some() {
             let outcome = if lost && ran { Outcome::Stale } else { outcome.clone() };
-            super::sync::session_closed(&self.id, &outcome, ran);
+            super::sync::session_closed(&self.id, &outcome, ran, self.engine);
         }
         self.tell(&outcome);
         outcome
@@ -885,8 +977,8 @@ impl Session {
         let Some(base) = self.state().base else {
             return Outcome::NotSaved("it had not finished opening".into());
         };
-        let (udd, zip) = (self.udd(), self.archive());
-        let packed = tokio::task::spawn_blocking(move || pack::pack(&udd, &zip, BUDGET)).await;
+        let (udd, zip, engine) = (self.udd(), self.archive(), self.engine);
+        let packed = tokio::task::spawn_blocking(move || pack::pack_for_engine(&udd, &zip, BUDGET, engine)).await;
         let packed = match packed {
             Ok(Ok(p)) => p,
             Ok(Err(e)) => return Outcome::NotSaved(format!("{e:#}")),
@@ -968,11 +1060,16 @@ impl Session {
             Ok(p) => format!("{p}?base_session_rev={base}"),
             Err(e) => return Ok(Outcome::NotSaved(e.to_string())),
         };
-        match c.upload(&path, &self.archive()).await {
+        let format = match pack::format_for_engine(self.engine) {
+            Ok(f) => f,
+            Err(e) => return Ok(Outcome::NotSaved(e.to_string())),
+        };
+        match c.upload_session(&path, &self.archive(), format).await {
             Ok(info) => Ok(Outcome::Saved(info.session_rev)),
             Err(e) if e.code() == Some(&Code::Stale) => Ok(Outcome::Stale),
             // Another of the person's devices took it: theirs stays on the server.
             Err(e) if self.own.is_some() && e.code() == Some(&Code::Leased) => Ok(Outcome::Stale),
+            Err(e) if e.code() == Some(&Code::UpgradeRequired) => Ok(Outcome::UpgradeRequired(e.to_string())),
             Err(e) if resend(&e) => Err(e.to_string()),
             Err(e) => Ok(Outcome::NotSaved(e.to_string())),
         }
@@ -1015,7 +1112,7 @@ impl Session {
                     self.name
                 )),
             ),
-            Outcome::NotSaved(why) => {
+            Outcome::NotSaved(why) | Outcome::UpgradeRequired(why) => {
                 ("not_saved", Some(format!("{} closed, and its session was not saved to the team: {why}", self.name)))
             }
             Outcome::Unsent(why) => {
@@ -1033,6 +1130,76 @@ impl Session {
         tell("team-session", payload);
         tell("store-changed", json!("profiles"));
     }
+}
+
+fn unpack_into_target(
+    zip: &Path,
+    _work: &Path,
+    target_udd: &Path,
+    engine: crate::engine::BrowserEngine,
+) -> Result<()> {
+    if engine == crate::engine::BrowserEngine::Chrome {
+        bail!("Google Chrome cannot open synced or team sessions; switch Browser engine to Chromix");
+    }
+    let parent = target_udd
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("target user-data directory has no parent"))?;
+    fs::create_dir_all(parent)?;
+    let name = target_udd
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("udd");
+    let nonce = &uuid::Uuid::new_v4().simple().to_string()[..8];
+    let stage_unpack = parent.join(format!("{name}.in.{nonce}"));
+    let stage_migrating = parent.join(format!("{name}.mig.{nonce}"));
+    let prev_backup = parent.join(format!("{name}.prev.{nonce}"));
+    // Recover a lone `.prev.` backup left by a crash between rename(target, prev) and rename(ready, target).
+    if !target_udd.exists() {
+        let prev_prefix = format!("{name}.prev.");
+        if let Ok(rd) = fs::read_dir(parent) {
+            let mut prevs: Vec<PathBuf> = rd
+                .flatten()
+                .filter_map(|e| {
+                    let fname = e.file_name();
+                    let s = fname.to_str()?;
+                    let rest = s.strip_prefix(&prev_prefix)?;
+                    (rest.len() == 8 && rest.bytes().all(|b| b.is_ascii_hexdigit()) && e.path().is_dir())
+                        .then(|| e.path())
+                })
+                .collect();
+            if prevs.len() == 1 {
+                let _ = fs::rename(prevs.remove(0), target_udd);
+            }
+        }
+    }
+    fs::create_dir_all(&stage_unpack)?;
+    let res = (|| -> Result<()> {
+        let unpacked = pack::unpack_for_engine(zip, &stage_unpack, engine)?;
+        let ready = if unpacked.legacy_shardx {
+            crate::profile_migration::migrate_staging_dir(&stage_unpack, &stage_migrating)?;
+            &stage_migrating
+        } else {
+            &stage_unpack
+        };
+        let had_target = target_udd.exists();
+        if had_target {
+            fs::rename(target_udd, &prev_backup)
+                .map_err(|e| anyhow::anyhow!("move existing {} aside: {e}", target_udd.display()))?;
+        }
+        if let Err(e) = fs::rename(ready, target_udd) {
+            if had_target {
+                let _ = fs::rename(&prev_backup, target_udd);
+            }
+            anyhow::bail!("promote unpacked session to {}: {e}", target_udd.display());
+        }
+        if had_target {
+            let _ = remove_all(&prev_backup);
+        }
+        Ok(())
+    })();
+    let _ = remove_all(&stage_unpack);
+    let _ = remove_all(&stage_migrating);
+    res
 }
 
 /// No answer, the lease run out, or a gateway between: the same upload may go through later.

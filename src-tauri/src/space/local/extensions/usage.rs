@@ -52,16 +52,23 @@ impl World for System {
     }
 
     fn untracked(&self) -> Vec<String> {
-        let Ok(root) = crate::store::user_data_root() else { return Vec::new() };
-        let Ok(rd) = std::fs::read_dir(&root) else { return Vec::new() };
         let tracker = crate::process::Tracker::shared();
-        let mut out: Vec<String> = rd
-            .flatten()
-            .filter(|e| e.path().is_dir())
-            .map(|e| e.file_name().to_string_lossy().to_string())
-            .filter(|id| !tracker.is_running(id) && crate::reset::lock_is_live(&root.join(id)))
-            .collect();
+        let mut out: Vec<String> = Vec::new();
+        for engine in crate::engine::BrowserEngine::ALL {
+            let Ok(root) = crate::store::user_data_root_path_for(engine) else { continue };
+            let Ok(rd) = std::fs::read_dir(&root) else { continue };
+            for e in rd.flatten() {
+                if !e.path().is_dir() {
+                    continue;
+                }
+                let id = e.file_name().to_string_lossy().to_string();
+                if !tracker.is_running(&id) && crate::reset::lock_is_live(&root.join(&id)) {
+                    out.push(id);
+                }
+            }
+        }
         out.sort();
+        out.dedup();
         out
     }
 

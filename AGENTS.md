@@ -16,6 +16,10 @@ Default five canonical triage labels (`needs-triage`, `needs-info`, `ready-for-a
 
 Single-context: `GLOSSARY.md` at repo root + `docs/adr/`. See `docs/agents/domain.md`.
 
+### Rust work
+
+When working with Rust (src-tauri, team-server, sdks/rust, any new crate or tool in rust), use the installed Rust skills from `actionbook/rust-skills` for the matching concern: ownership/borrow errors → `m01-ownership`, mutability/interior mutability → `m03-mutability`, trait bounds/generics → `m04-zero-cost`, Result/anyhow error handling → `m06-error-handling`, tokio/async/Send-Sync → `m07-concurrency`, code review → `m15-anti-pattern` + `unsafe-checker` (any `unsafe`/FFI code, always), style/naming → `coding-guidelines`. Before a new Rust tool, crate, or module, run the `rust-skill-selector` flow to pick and install any additional skills the task needs.
+
 <!-- gitnexus:start -->
 ## GitNexus — Code Intelligence
 

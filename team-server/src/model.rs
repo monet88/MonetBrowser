@@ -27,6 +27,9 @@ pub struct TeamProfile {
     pub updated_by: String,
     /// When it was made, unix seconds; None for a row from before the server kept it.
     pub created_at: Option<u64>,
+    /// Minimum session archive format required to open/upload this profile (e.g. `Some(2)` for Chromix).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_session_format: Option<u32>,
 }
 
 /// A member of the team. The token itself is never stored — only its hash, so

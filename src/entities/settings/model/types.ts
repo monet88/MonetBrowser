@@ -1,5 +1,28 @@
+export type BrowserEngine = "chromix" | "chrome" | "shardx";
+export type DefaultEngine = "chromix" | "shardx";
+
+export type ChromeValidation = {
+  valid: boolean;
+  path: string;
+  version: string | null;
+  error: string | null;
+};
+
+export type EngineStatus = {
+  active_engine: BrowserEngine;
+  default_engine: DefaultEngine;
+  chromix_default_build: boolean;
+  chromix_installed: boolean;
+  chromix_version: string | null;
+  shardx_installed: boolean;
+  detected_chrome_path: string | null;
+  chrome_validation: ChromeValidation | null;
+};
+
 export type Settings = {
   browser_path: string | null;
+  browser_engine?: BrowserEngine | null;
+  chrome_path?: string | null;
   theme: string;
   geo_checker?: string | null;
   /** #157: an own geo service (http/https), asked before the built-in ones. */

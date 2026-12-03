@@ -273,7 +273,48 @@ function stopRun(state: MockState, id: string): void {
 const engineMode = () => (window as { __shardxMockEngine?: string }).__shardxMockEngine;
 const engineOffline = () => engineMode() === "offline";
 let engineDownloaded = false;
+let chromixDownloaded = false;
 const engineInstalled = () => engineDownloaded || (engineMode() !== "offline" && engineMode() !== "missing");
+const chromixDefaultBuild = () => Boolean((window as { __shardxMockChromixDefault?: boolean }).__shardxMockChromixDefault);
+const chromixInstalled = () =>
+  chromixDownloaded
+  || ((window as { __shardxMockChromixInstalled?: boolean }).__shardxMockChromixInstalled ?? (engineMode() !== "offline" && engineMode() !== "missing"));
+const defaultMockChromePath = (): string | null => {
+  const override = (window as { __shardxMockChromePath?: string | null }).__shardxMockChromePath;
+  if (override !== undefined) return override;
+  const plat = hostPlatform();
+  if (plat === "Windows") return "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+  if (plat === "macOS") return "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+  return "/usr/bin/google-chrome";
+};
+const validateMockChrome = (path: string) => {
+  const trimmed = path.trim();
+  if (!trimmed) return { valid: false, path: trimmed, version: null, error: "Google Chrome executable path is empty." };
+  const invalidOverride = (window as { __shardxMockChromeInvalid?: string }).__shardxMockChromeInvalid;
+  if (invalidOverride) return { valid: false, path: trimmed, version: null, error: invalidOverride };
+  if (/invalid|not-chrome|missing|shardx|chromix/i.test(trimmed)) {
+    return { valid: false, path: trimmed, version: null, error: "Selected executable is not a valid Google Chrome binary." };
+  }
+  const version = (window as { __shardxMockChromeVersion?: string }).__shardxMockChromeVersion ?? "131.0.6778.86";
+  return { valid: true, path: trimmed, version, error: null };
+};
+const activeMockEngine = (state: MockState) =>
+  state.settings.browser_engine ?? (chromixDefaultBuild() ? "chromix" : "shardx");
+const buildEngineStatus = (state: MockState) => {
+  const detected = defaultMockChromePath();
+  const chromeTarget = state.settings.chrome_path?.trim() || detected || "";
+  const chromixOk = chromixInstalled();
+  return {
+    active_engine: activeMockEngine(state),
+    default_engine: chromixDefaultBuild() ? "chromix" : "shardx",
+    chromix_default_build: chromixDefaultBuild(),
+    chromix_installed: chromixOk,
+    chromix_version: chromixOk ? "157.0.8103.78" : null,
+    shardx_installed: engineInstalled(),
+    detected_chrome_path: detected,
+    chrome_validation: chromeTarget ? validateMockChrome(chromeTarget) : null,
+  };
+};
 const engineStepMs = () => Number((window as { __shardxMockEngineStepMs?: number }).__shardxMockEngineStepMs ?? 150);
 
 /** An install that stops short (#122), as runtime.rs `engine_failed` reports it.
@@ -378,15 +419,52 @@ function emptyAfterReset(s: MockState, backups: string[]) {
 
 export const handlers: Record<string, Handler> = {
   // ---- runtime, host, launcher ---------------------------------------------
-  runtime_status: () => {
+  runtime_status: (_a, { state }) => {
     const update_available = engineMode() === "update" && !engineDownloaded;
+    const installedDigest = engineDownloaded ? remoteEtag() : "e2f22d25";
+    const remoteDigest = remoteEtag();
     return {
-      installed: engineInstalled(), binary_path: `${DATA_ROOT}/engine/ShardX.app`, installed_browser_etag: engineDownloaded ? remoteEtag() : "e2f22d25", remote_browser_etag: remoteEtag(),
+      installed: engineInstalled(), binary_path: `${DATA_ROOT}/engine/ShardX.app`, installed_browser_etag: installedDigest, remote_browser_etag: remoteDigest,
+      installed_browser_sha256: installedDigest, remote_browser_sha256: remoteDigest,
+      active_engine: activeMockEngine(state), default_engine: chromixDefaultBuild() ? "chromix" : "shardx", chromix_default_build: chromixDefaultBuild(),
       update_available, spec: { browser: { key: "ShardX-Mac-arm64.zip", label: "macOS (Apple Silicon)" } },
       fingerprints_installed: engineInstalled(), needs_newer_launcher: false, min_launcher_version: "2.0.1", launcher_version: "2.0.3",
       install_error: update_available || !engineInstalled() ? lastEngineError() : null,
       update_staged: update_available && engineIsStaged(),
     };
+  },
+  engine_status: (_a, { state }) => buildEngineStatus(state),
+  chrome_detect: () => defaultMockChromePath(),
+  chrome_validate: ({ path }) => validateMockChrome(String(path ?? "")),
+  runtime_install_engine: async ({ engine }, ctx) => {
+    const label = engine === "chromix" ? "chromix-v157.0.8103.78.zip" : "ShardX-Mac-arm64.zip";
+    const step = (phase: "download" | "extract", received: number, percent: number) =>
+      ctx.emit("runtime:progress", { label, phase, received, total: 2e7, percent });
+    const fail = engineKnobs().__shardxMockEngineFail;
+    if (engineOffline()) {
+      step("download", 0, 0);
+      const err = { stage: "download" as const, message: "Downloading the engine failed (error sending request).", running_browsers: 0, starting: 0, engine_kept: true, target: null, at_ms: Date.now() };
+      ctx.emit("runtime:failed", { ...err, update_staged: false });
+      throw err.message;
+    }
+    for (let i = 1; i <= 4; i++) {
+      await sleep(engineStepMs());
+      step(i < 4 ? "download" : "extract", i * 5e6, i * 25);
+      if (fail === "download" && i === 2) {
+        const err = { stage: "download" as const, message: ENGINE_STOPS.download, running_browsers: 0, starting: 0, engine_kept: true, target: null, at_ms: Date.now() };
+        ctx.emit("runtime:failed", { ...err, update_staged: false });
+        throw err.message;
+      }
+    }
+    if (fail === "extract" || fail === "verify" || fail === "space" || fail === "swap") {
+      const err = { stage: fail, message: ENGINE_STOPS[fail], running_browsers: 0, starting: 0, engine_kept: true, target: null, at_ms: Date.now() };
+      ctx.emit("runtime:failed", { ...err, update_staged: false });
+      throw err.message;
+    }
+    if (engine === "chromix") chromixDownloaded = true;
+    else engineDownloaded = true;
+    ctx.emit("runtime:done");
+    return null;
   },
   runtime_install: async (_a, ctx) => {
     const step = (phase: "download" | "extract", received: number, percent: number) =>
@@ -689,9 +767,30 @@ export const handlers: Record<string, Handler> = {
     // As the backend: another device holds a synced profile's lease.
     const lease = syncLease(ctx.state, String(profileId));
     if (lease) throw SYNC_REFUSALS.leased(lease);
+    const storedProfile = profile(ctx.state, String(profileId));
+    const meta = storedProfile._meta;
+    const engine = activeMockEngine(ctx.state);
+    if (engine === "chrome") {
+      if (teamInUse(ctx.state)) throw "Google Chrome cannot start a team profile: select Chromix in Settings.";
+      if (metaOf(storedProfile).sync?.on) throw "Google Chrome cannot start a synced profile: select Chromix in Settings.";
+      const chromePath = ctx.state.settings.chrome_path?.trim() || defaultMockChromePath() || "";
+      if (!chromePath) throw "Google Chrome was not found on this computer.";
+      const check = validateMockChrome(chromePath);
+      if (!check.valid) throw check.error || "Selected executable is not a valid Google Chrome binary.";
+      if (meta.proxy_id) {
+        const px = ctx.state.proxies.find((x) => x.id === meta.proxy_id);
+        if (px && (px.username || px.password)) {
+          throw "Google Chrome cannot honor proxy authentication: select Chromix in Settings.";
+        }
+      }
+      if (storedProfile.webrtc === "block") {
+        throw "Google Chrome cannot honor WebRTC block policy: select Chromix in Settings.";
+      }
+    } else if (engine === "chromix" && !chromixInstalled()) {
+      throw "Chromix is not installed yet. Download it in Settings or restart ShardBrowser.";
+    }
     // What the engine starts with is read now, as the backend does: recorded for tests.
     const w = window as { __shardxMockLaunches?: { id: string; proxy_id: string | null }[]; __shardxMockStartPayloads?: { id: string; extensions: string[]; bookmarks: string[] }[] };
-    const meta = profile(ctx.state, String(profileId))._meta;
     (w.__shardxMockLaunches ??= []).push({ id: String(profileId), proxy_id: meta.proxy_id });
     // Its extensions and the team's bookmarks come with the start (items.rs, ?profile=), whatever the member's lists show.
     (w.__shardxMockStartPayloads ??= []).push({ id: String(profileId), extensions: [...meta.extensions], bookmarks: ctx.state.bookmarks.map((b) => b.id) });
@@ -733,6 +832,9 @@ export const handlers: Record<string, Handler> = {
     return null;
   },
   sync_launch: async ({ profileIds, group }, ctx) => {
+    if (activeMockEngine(ctx.state) !== "shardx") {
+      throw "Start in sync is not supported in Chromix or Google Chrome mode.";
+    }
     await sleep(700);
     // As lib.rs: a profile that cannot start is left out; only all of them failing is an error.
     const failed: string[] = [];
@@ -1266,6 +1368,8 @@ export const handlers: Record<string, Handler> = {
   "plugin:app|tauri_version": () => "2.5.0",
   "plugin:dialog|open": ({ options }) => {
     const o = options ?? {};
+    const single = (window as { __shardxMockOpenFile?: string | null }).__shardxMockOpenFile;
+    if (single !== undefined && !o.multiple && !o.directory) return single;
     // `window.__shardxMockOpenFiles = [paths]`: what a multi-file pick answers.
     const picked = (window as { __shardxMockOpenFiles?: string[] }).__shardxMockOpenFiles;
     if (picked && o.multiple && !o.directory) return picked;

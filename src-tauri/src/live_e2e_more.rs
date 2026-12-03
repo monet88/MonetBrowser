@@ -28,16 +28,7 @@ fn outcomes(events: &Value) -> Vec<String> {
 
 /// Main browser processes (not helpers) started on `udd`.
 fn browsers_on(udd: &Path) -> Vec<u32> {
-    let ps = std::process::Command::new("ps")
-        .args(["-axo", "pid=,command="])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
-    let mark = format!("--user-data-dir={}", udd.display());
-    ps.lines()
-        .filter(|l| l.contains(&mark) && !l.contains("--type=") && !l.contains("--reap"))
-        .filter_map(|l| l.trim().split_whitespace().next().and_then(|p| p.parse().ok()))
-        .collect()
+    harness::browsers_on(udd)
 }
 
 fn log_lines(w: &World, role: &str, pat: &[&str]) -> Vec<String> {
@@ -228,7 +219,7 @@ async fn f9(w: &mut World) -> R {
 async fn f9_on(w: &mut World, e: &mut Dev) -> R {
     let p = e.call("create_profile", json!({ "name": "Double click", "folder": "" })).await?;
     let id = p["id"].as_str().unwrap_or_default().to_string();
-    let udd = e.data().join("user-data").join(&id);
+    let udd = harness::udd_dir_for(&e.data(), w.engine_kind, &id);
     let r = e.call("launch_twice", json!({ "id": id, "gap_ms": 0 })).await?;
     w.report.note(format!("E (personal) started {id} twice at once: {}", short(&r)));
     let oks = [&r["first"], &r["second"]].iter().filter(|x| x["ok"] == json!(true)).count();
@@ -246,7 +237,7 @@ async fn f9_on(w: &mut World, e: &mut Dev) -> R {
     w.report.note(format!("Stop: {}; browsers left on the folder: {left:?}", match &stop { Ok(v) => short(v), Err(e) => e.clone() }));
     w.report.check(left.is_empty(), "after Stop no browser is left on the profile");
     for pid in left {
-        unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+        let _ = tokio::task::spawn_blocking(move || harness::kill_pid_term(pid)).await;
     }
     Ok(())
 }
@@ -708,14 +699,16 @@ async fn f10_on(w: &mut World, c: &mut Dev) -> R<Option<Dev>> {
     let copy = w.copy_dir(c, &id);
     tokio::time::sleep(Duration::from_secs(2)).await;
     let pid = c.pid;
-    unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
+    harness::kill_pid_hard(pid);
     let t0 = Instant::now();
     let mut gone = None;
     while t0.elapsed() < Duration::from_secs(40) {
         if gone.is_none() && !World::pids_alive(browser) {
             gone = Some(t0.elapsed());
         }
-        let reaped = std::process::Command::new("pgrep").args(["-f", "--", "--reap"]).output().map(|o| !String::from_utf8_lossy(&o.stdout).trim().is_empty()).unwrap_or(false);
+        let reaped = tokio::task::spawn_blocking(harness::reaper_active)
+            .await
+            .unwrap_or(false);
         if gone.is_some() && t0.elapsed() > Duration::from_secs(22) && !reaped {
             break;
         }

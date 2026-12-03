@@ -95,9 +95,10 @@ use crate::model::{
     admin_grants, decide, reads_items, Action, Card, Grant, Member, Target, TeamProfile, ADMIN_ID, ITEM_KINDS,
 };
 use crate::store::{
-    personal_space, BlobMeta, BodyRef, Folder, FolderDelete, FolderRename, Item, Lease, Listed,
-    ProfileFields, ProxyFields, Refusal, Restored, SessionHead, Standing, Store, StoredItem,
-    TeamProxy, TrashItem, TrashKind, Upload, Writer, CHUNK, META_TEAM_NAME, TEAM,
+    personal_space, supports_session_format, BlobMeta, BodyRef, Folder, FolderDelete, FolderRename,
+    Item, Lease, Listed, ProfileFields, ProxyFields, Refusal, Restored, SessionHead, Standing,
+    Store, StoredItem, TeamProxy, TrashItem, TrashKind, Upload, Writer, CHUNK,
+    MAX_SUPPORTED_SESSION_FORMAT, META_TEAM_NAME, TEAM,
 };
 use hyper::body::{Frame, SizeHint};
 
@@ -117,6 +118,64 @@ const SESSION_TYPE: &str = "application/vnd.shardx.session";
 
 /// The revision of the package a download carries.
 const PACKAGE_REV: &str = "x-package-rev";
+
+const SESSION_FORMATS_HEADER: &str = "x-shardbrowser-session-formats";
+const SESSION_FORMAT_HEADER: &str = "x-shardbrowser-session-format";
+
+fn session_formats(headers: &HeaderMap) -> Result<std::borrow::Cow<'static, [u32]>, ApiError> {
+    let mut vals = headers.get_all(SESSION_FORMATS_HEADER).iter().peekable();
+    if vals.peek().is_none() {
+        return Ok(std::borrow::Cow::Borrowed(&[1]));
+    }
+    let mut parsed = Vec::new();
+    for val in vals {
+        let raw = val
+            .to_str()
+            .map_err(|_| ApiError::bad("invalid X-ShardBrowser-Session-Formats"))?;
+        if raw.trim().is_empty() {
+            return Err(ApiError::bad("invalid X-ShardBrowser-Session-Formats"));
+        }
+        for part in raw.split(',') {
+            let trimmed = part.trim();
+            let n = trimmed
+                .parse::<u32>()
+                .ok()
+                .filter(|&n| (1..=MAX_SUPPORTED_SESSION_FORMAT).contains(&n))
+                .ok_or_else(|| ApiError::bad("invalid X-ShardBrowser-Session-Formats"))?;
+            if !parsed.contains(&n) {
+                parsed.push(n);
+            }
+        }
+    }
+    Ok(std::borrow::Cow::Owned(parsed))
+}
+
+fn uploaded_session_format(headers: &HeaderMap, formats: &[u32]) -> Result<Option<u32>, ApiError> {
+    let mut all = headers.get_all(SESSION_FORMAT_HEADER).iter();
+    if let Some(raw) = all.next() {
+        if all.next().is_some() {
+            return Err(ApiError::bad("duplicate X-ShardBrowser-Session-Format"));
+        }
+        let s = raw
+            .to_str()
+            .map_err(|_| ApiError::bad("invalid X-ShardBrowser-Session-Format"))?;
+        let n = s
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .filter(|&n| (1..=MAX_SUPPORTED_SESSION_FORMAT).contains(&n))
+            .ok_or_else(|| ApiError::bad("invalid X-ShardBrowser-Session-Format"))?;
+        return Ok(Some(n));
+    }
+    if headers.contains_key(SESSION_FORMATS_HEADER) && !formats.contains(&1) {
+        if let Some(&max_fmt) = formats.iter().max() {
+            if max_fmt >= 2 {
+                return Ok(Some(max_fmt));
+            }
+        }
+    }
+    Ok(None)
+}
 
 /// An item's id, in characters.
 const MAX_ITEM_ID: usize = 128;
@@ -322,6 +381,7 @@ pub mod code {
     /// The id waits in the team's trash: restore or purge it, or pick another.
     pub const IN_TRASH: &str = "in_trash";
     pub const TOO_LARGE: &str = "too_large";
+    pub const UPGRADE_REQUIRED: &str = "upgrade_required";
     pub const METHOD: &str = "method_not_allowed";
     /// A vouch for a token this server never issued, or one since removed.
     pub const UNKNOWN_TOKEN: &str = team_wire::UNKNOWN_TOKEN;
@@ -488,6 +548,14 @@ impl From<Refusal> for ApiError {
             Refusal::Removed => ApiError::unauthorized(),
             // Said only where the caller may see it there: see `refused_team_write`.
             Refusal::OtherSpace | Refusal::Missing | Refusal::InTrash(_) => ApiError::missing(),
+            Refusal::UpgradeRequired { min_format } => {
+                let msg = match min_format {
+                    0..=2 => "this profile was moved to Chromix: update ShardBrowser on this computer to open it",
+                    3 => "this profile was moved to Chromix (format 3): update ShardBrowser on this computer to open it",
+                    _ => "this profile was moved to Chromix (newer format): update ShardBrowser on this computer to open it",
+                };
+                ApiError::new(StatusCode::UPGRADE_REQUIRED, code::UPGRADE_REQUIRED, msg)
+            }
         }
     }
 }
@@ -1219,6 +1287,9 @@ struct ProfileWrite {
     /// When the profile was made, unix seconds, as the writer knows it.
     #[serde(default)]
     created_at: Option<i64>,
+    /// Explicit minimum session format (e.g. `2` for Chromix cutover).
+    #[serde(default)]
+    min_session_format: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1249,6 +1320,9 @@ fn profile_args(body: &ProfileWrite) -> Result<ProfileArgs<'_>, ApiError> {
     let name = label(body.name.trim())?;
     if name.is_empty() {
         return Err(ApiError::bad("a profile needs a name"));
+    }
+    if body.min_session_format.is_some_and(|v| v == 0 || v > MAX_SUPPORTED_SESSION_FORMAT) {
+        return Err(ApiError::bad("invalid min_session_format"));
     }
     let card = card_arg(body.card.as_ref())?;
     Ok((name, folder_arg(&body.folder)?, data_arg(&body.data)?, card))
@@ -1387,40 +1461,56 @@ async fn profile_put(
 ) -> Result<(StatusCode, Json<TeamProfile>), ApiError> {
     let c = require_member(&st, &headers)?;
     let (name, folder, data, card) = profile_args(&body)?;
-    let fields = ProfileFields { name, folder, data: &data, card: card.as_ref(), created_at: body.created_at };
+    let (store, id_owned, folder_owned, name_owned) =
+        (st.store.clone(), id.clone(), folder.to_owned(), name.to_owned());
+    let writer_member = c.member.id.clone();
+    let writer_device = c.device.id.clone();
+    let base_rev = body.base_revision;
+    let created_at = body.created_at;
+    let min_session_format = body.min_session_format;
 
     // Rights, lease and revision are all decided inside the write's transaction,
     // so a profile made a moment ago by someone else is an Edit, not a Create.
-    let mut was: Option<String> = None;
-    let r = st.store.put_profile_with(
-        TEAM,
-        &id,
-        &fields,
-        c.writer(),
-        body.base_revision,
-        |s, existing, found| {
-            let g = live(s)?;
-            was = existing.map(|p| p.folder.clone());
-            match existing {
-                // Against the folder it is in now, never the one in the body;
-                // and a move asks about where it lands too.
-                Some(p) => {
-                    see_then(g, Action::Edit, &Target::profile(&id, &p.folder))?;
-                    if p.folder != folder {
-                        may_move(g, &id, &p.folder, folder)?;
+    let (r, was) = blocking(move || {
+        let fields = ProfileFields {
+            name: &name_owned,
+            folder: &folder_owned,
+            data: &data,
+            card: card.as_ref(),
+            created_at,
+            min_session_format,
+        };
+        let writer = Writer { member_id: &writer_member, device_id: writer_device.as_deref() };
+        let mut was: Option<String> = None;
+        let r = store.put_profile_with(
+            TEAM,
+            &id_owned,
+            &fields,
+            writer,
+            base_rev,
+            |s, existing, found| {
+                let g = live(s)?;
+                was = existing.map(|p| p.folder.clone());
+                match existing {
+                    Some(p) => {
+                        see_then(g, Action::Edit, &Target::profile(&id_owned, &p.folder))?;
+                        if p.folder != folder_owned {
+                            may_move(g, &id_owned, &p.folder, &folder_owned)?;
+                        }
                     }
-                }
-                // New: Create where it lands, and Edit there if a rule already names it.
-                None if allows(g, Action::Create, &Target::folder(folder)) => {
-                    if found.named {
-                        may_take_name(g, &Target::profile(&id, folder))?;
+                    None if allows(g, Action::Create, &Target::folder(&folder_owned)) => {
+                        if found.named {
+                            may_take_name(g, &Target::profile(&id_owned, &folder_owned))?;
+                        }
                     }
+                    None => return Err(Refusal::Forbidden),
                 }
-                None => return Err(Refusal::Forbidden),
-            }
-            may_bind(g, found.bound)
-        },
-    )?;
+                may_bind(g, found.bound)
+            },
+        )?;
+        Ok((r, was))
+    })
+    .await?;
     let p = r.map_err(|e| refused_team_write(&c, e, c.may(Action::Create, &Target::folder(folder))))?;
     tell_regranted(&st).await;
     let folders: Vec<&str> = was.iter().map(String::as_str).chain([folder]).collect();
@@ -1458,22 +1548,37 @@ async fn take_lease(
     c: &Caller,
     space: &str,
     id: &str,
-    authorize: impl FnOnce(&Standing, &TeamProfile) -> Result<(), Refusal>,
+    client_formats: &[u32],
+    authorize: impl FnOnce(&Standing, &TeamProfile) -> Result<(), Refusal> + Send + 'static,
 ) -> Result<Json<Lease>, ApiError> {
-    let device_id = c.device.id.as_deref().ok_or_else(ApiError::no_device)?;
-    let mut folder = String::new();
-    let taken = st.store.lease_take(
-        space,
-        id,
-        &c.member.id,
-        device_id,
-        &c.device.name,
-        LEASE_TTL_SECS,
-        |s, p| {
-            folder = p.folder.clone();
-            authorize(s, p)
-        },
-    )??;
+    let device_id = c.device.id.clone().ok_or_else(ApiError::no_device)?;
+    let (store, space_owned, id_owned, member_id, device_name, formats) = (
+        st.store.clone(),
+        space.to_owned(),
+        id.to_owned(),
+        c.member.id.clone(),
+        c.device.name.clone(),
+        client_formats.to_vec(),
+    );
+    let (taken, folder) = blocking(move || {
+        let mut folder = String::new();
+        let res = store.lease_take_with_formats(
+            &space_owned,
+            &id_owned,
+            &member_id,
+            &device_id,
+            &device_name,
+            LEASE_TTL_SECS,
+            &formats,
+            |s, p| {
+                folder = p.folder.clone();
+                authorize(s, p)
+            },
+        )?;
+        Ok((res, folder))
+    })
+    .await?;
+    let taken = taken?;
     // An open is news for the lists; a renewal every half minute is not.
     if taken.fresh {
         tell_lease(st, c, space, id, &folder).await;
@@ -1537,9 +1642,11 @@ async fn lease_take(
     if !c.may(Action::Start, &Target::profile(&id, &p.folder)) {
         return Err(ApiError::forbidden());
     }
+    let formats = session_formats(&headers)?;
+    let key = id.clone();
     // Again under the lock: it may have moved, or the right gone, since.
-    take_lease(&st, &c, TEAM, &id, |s, p| {
-        see_then(live(s)?, Action::Start, &Target::profile(&id, &p.folder))
+    take_lease(&st, &c, TEAM, &id, &formats, move |s, p| {
+        see_then(live(s)?, Action::Start, &Target::profile(&key, &p.folder))
     })
     .await
 }
@@ -1568,20 +1675,33 @@ async fn my_lease_take(
 ) -> Result<Json<Lease>, ApiError> {
     let c = require_member(&st, &headers)?;
     own_profile(&st, &c, &id)?;
+    let formats = session_formats(&headers)?;
     if !q.takeover {
-        return take_lease(&st, &c, &c.mine(), &id, |s, _| still_on(s)).await;
+        return take_lease(&st, &c, &c.mine(), &id, &formats, |s, _| still_on(s)).await;
     }
     // The device that had it hears `leased` at its next renewal, and closes it.
-    let device_id = c.device.id.as_deref().ok_or_else(ApiError::no_device)?;
-    let taken = st.store.lease_take_over(
-        &c.mine(),
-        &id,
-        &c.member.id,
-        device_id,
-        &c.device.name,
-        LEASE_TTL_SECS,
-        |s, _| still_on(s),
-    )??;
+    let device_id = c.device.id.clone().ok_or_else(ApiError::no_device)?;
+    let (store, mine, id_owned, member_id, device_name, formats_vec) = (
+        st.store.clone(),
+        c.mine(),
+        id.clone(),
+        c.member.id.clone(),
+        c.device.name.clone(),
+        formats.to_vec(),
+    );
+    let taken = blocking(move || {
+        store.lease_take_over_with_formats(
+            &mine,
+            &id_owned,
+            &member_id,
+            &device_id,
+            &device_name,
+            LEASE_TTL_SECS,
+            &formats_vec,
+            |s, _| still_on(s),
+        )
+    })
+    .await??;
     tell_owner(&st, &c.member.id, "lease", id).await;
     Ok(Json(taken.lease))
 }
@@ -1719,16 +1839,26 @@ struct UnderLease {
 
 impl UnderLease {
     /// Renew it, as the launcher would; an error saying why when it is gone.
-    fn renew(&self, st: &AppState) -> Result<(), ApiError> {
-        if st.store.lease_extend(&self.id, &self.member_id, &self.device_id, LEASE_TTL_SECS)? {
-            return Ok(());
-        }
-        // Removed or switched off took it, or another device has it now, or it ran out.
-        let s = st.store.standing(&self.member_id)?;
-        Err(match live(&s) {
-            Err(r) => r.into(),
-            Ok(_) => st.store.lease_live(&self.id)?.map_or(Refusal::NoLease, Refusal::Leased).into(),
+    async fn renew(&self, st: &AppState) -> Result<(), ApiError> {
+        let (store, id, member_id, device_id) = (
+            st.store.clone(),
+            self.id.clone(),
+            self.member_id.clone(),
+            self.device_id.clone(),
+        );
+        let res = blocking(move || -> anyhow::Result<Result<(), Refusal>> {
+            if store.lease_extend(&id, &member_id, &device_id, LEASE_TTL_SECS)? {
+                return Ok(Ok(()));
+            }
+            // Removed or switched off took it, or another device has it now, or it ran out.
+            let s = store.standing(&member_id)?;
+            Ok(match live(&s) {
+                Err(r) => Err(r),
+                Ok(_) => Err(store.lease_live(&id)?.map_or(Refusal::NoLease, Refusal::Leased)),
+            })
         })
+        .await?;
+        res.map_err(Into::into)
     }
 }
 
@@ -1779,7 +1909,7 @@ async fn receive(
     lease: Option<&UnderLease>,
 ) -> Result<Incoming, ApiError> {
     if let Some(l) = lease {
-        l.renew(st)?;
+        l.renew(st).await?;
     }
     let mut renew = tokio::time::interval_at(tokio::time::Instant::now() + RENEW_EVERY, RENEW_EVERY);
     let mut idle = tokio::time::Instant::now() + BODY_IDLE;
@@ -1808,7 +1938,7 @@ async fn receive(
             }
             _ = renew.tick(), if lease.is_some() => {
                 if let Some(l) = lease {
-                    l.renew(st)?;
+                    l.renew(st).await?;
                 }
             }
         }
@@ -1877,9 +2007,10 @@ async fn session_get(
     if !c.may(Action::Start, &Target::profile(&id, &p.folder)) {
         return Err(ApiError::forbidden());
     }
+    let formats = session_formats(&headers)?;
     // Again under the read's lock: it may have moved, or the right gone, since.
     let key = id.clone();
-    read_session(&st, &c, TEAM, id, move |s, p| {
+    read_session(&st, &c, TEAM, id, &formats, move |s, p| {
         see_then(live(s)?, Action::Start, &Target::profile(&key, &p.folder))
     })
     .await
@@ -1892,7 +2023,8 @@ async fn my_session_get(
 ) -> Result<Response, ApiError> {
     let c = require_member(&st, &headers)?;
     own_profile(&st, &c, &id)?;
-    read_session(&st, &c, &c.mine(), id, |s, _| still_on(s)).await
+    let formats = session_formats(&headers)?;
+    read_session(&st, &c, &c.mine(), id, &formats, |s, _| still_on(s)).await
 }
 
 async fn read_session(
@@ -1900,12 +2032,23 @@ async fn read_session(
     c: &Caller,
     space: &str,
     id: String,
-    authorize: impl FnOnce(&Standing, &TeamProfile) -> Result<(), Refusal>,
+    client_formats: &[u32],
+    authorize: impl FnOnce(&Standing, &TeamProfile) -> Result<(), Refusal> + Send + 'static,
 ) -> Result<Response, ApiError> {
-    let device = c.device.id.as_deref().ok_or_else(ApiError::no_device)?;
-    let reader = Writer { member_id: &c.member.id, device_id: Some(device) };
+    let device = c.device.id.clone().ok_or_else(ApiError::no_device)?;
+    let (store, space_owned, id_owned, member_id, formats) = (
+        st.store.clone(),
+        space.to_owned(),
+        id,
+        c.member.id.clone(),
+        client_formats.to_vec(),
+    );
     // Judged and the body held in one short call: nothing waits for the bytes.
-    let (head, body) = st.store.session_open(space, &id, reader, authorize)??;
+    let (head, body) = blocking(move || {
+        let reader = Writer { member_id: &member_id, device_id: Some(&device) };
+        store.session_open_with_formats(&space_owned, &id_owned, reader, &formats, authorize)
+    })
+    .await??;
     let held = body.as_ref().map(|b| Held { store: st.store.clone(), body: b.body });
     let front = session_front(&head)?;
     let stream = Streamed::new(st.store.clone(), front, body, held);
@@ -1949,17 +2092,34 @@ async fn write_session(
     body: Body,
 ) -> Result<Json<SessionInfo>, ApiError> {
     let team = space == TEAM;
-    let p = match st.store.profile_meta(&id)? {
-        Some((p, sp)) if sp == space => p,
-        _ => return Err(ApiError::missing()),
+    let (store_meta, id_meta, space_meta) = (st.store.clone(), id.clone(), space.to_owned());
+    let Some((p, lease)) = blocking(move || {
+        let Some((p, sp)) = store_meta.profile_meta(&id_meta)? else {
+            return Ok(None);
+        };
+        if sp != space_meta {
+            return Ok(None);
+        }
+        let lease = store_meta.lease_live(&id_meta)?;
+        Ok(Some((p, lease)))
+    })
+    .await?
+    else {
+        return Err(ApiError::missing());
     };
-    let lease = st.store.lease_live(&id)?;
     let holds = lease.as_ref().is_some_and(|l| {
         l.member_id == c.member.id && c.device.id.as_deref() == Some(l.device_id.as_str())
     });
     // Who holds it is only for someone who may know the profile is there.
     if team && !holds && !c.may(Action::See, &Target::profile(&id, &p.folder)) {
         return Err(ApiError::missing());
+    }
+    let formats = session_formats(headers)?;
+    let uploaded_format = uploaded_session_format(headers, &formats)?;
+    if !supports_session_format(&formats, p.min_session_format)
+        || p.min_session_format.is_some_and(|m| m >= 2 && uploaded_format.unwrap_or(1) < m)
+    {
+        return Err(Refusal::UpgradeRequired { min_format: p.min_session_format.unwrap_or(2) }.into());
     }
     let base = q
         .base_session_rev
@@ -1971,13 +2131,15 @@ async fn write_session(
 
     declared_within(headers, st.session_max)?;
     let lease = UnderLease { id: id.clone(), member_id: c.member.id.clone(), device_id: device.clone() };
-    let inc = Incoming::new(st, st.store.session_upload(&id)?);
+    let (store_up, id_up) = (st.store.clone(), id.clone());
+    let up = blocking(move || store_up.session_upload(&id_up)).await?;
+    let inc = Incoming::new(st, up);
     let inc = receive(st, inc, body, st.session_max, Some(&lease)).await?;
     let (store, member, sp, key) = (st.store.clone(), c.member.id.clone(), space.to_owned(), id.clone());
     // The hold goes after the commit, whatever happens to this request.
     let (p, meta) = blocking(move || {
         let writer = Writer { member_id: &member, device_id: Some(&device) };
-        store.session_commit(&sp, &key, writer, base, &inc.up, |s, p, holds| {
+        store.session_commit_with_formats(&sp, &key, writer, base, &inc.up, &formats, uploaded_format, |s, p, holds| {
             let g = live(s)?;
             if team && !holds && !allows(g, Action::See, &Target::profile(&p.id, &p.folder)) {
                 Err(Refusal::Missing)
@@ -2574,17 +2736,40 @@ async fn my_profile_put(
 ) -> Result<(StatusCode, Json<TeamProfile>), ApiError> {
     let c = require_member(&st, &headers)?;
     let (name, folder, data, card) = profile_args(&body)?;
-    let fields = ProfileFields { name, folder, data: &data, card: card.as_ref(), created_at: body.created_at };
+    let (store, space, id_owned, name_owned, folder_owned) = (
+        st.store.clone(),
+        c.mine(),
+        id.clone(),
+        name.to_owned(),
+        folder.to_owned(),
+    );
+    let writer_member = c.member.id.clone();
+    let writer_device = c.device.id.clone();
+    let base_rev = body.base_revision;
+    let created_at = body.created_at;
+    let min_session_format = body.min_session_format;
     // An id already in the team or in someone else's space comes back as
     // OtherSpace, which reads as missing. A bound proxy must be one of mine.
-    let p = st.store.put_profile_with(
-        &c.mine(),
-        &id,
-        &fields,
-        c.writer(),
-        body.base_revision,
-        |s, _, _| still_on(s),
-    )??;
+    let p = blocking(move || {
+        let fields = ProfileFields {
+            name: &name_owned,
+            folder: &folder_owned,
+            data: &data,
+            card: card.as_ref(),
+            created_at,
+            min_session_format,
+        };
+        let writer = Writer { member_id: &writer_member, device_id: writer_device.as_deref() };
+        store.put_profile_with(
+            &space,
+            &id_owned,
+            &fields,
+            writer,
+            base_rev,
+            |s, _, _| still_on(s),
+        )
+    })
+    .await??;
     tell_owner(&st, &c.member.id, "profile", id).await;
     Ok((written(p.revision), Json(p)))
 }
@@ -2815,7 +3000,7 @@ impl Brought {
 
     fn wants(&self, kind: &str, item: &StoredItem) -> bool {
         match kind {
-            "extension" => self.extensions.iter().any(|e| *e == item.item.id),
+            "extension" => self.extensions.contains(&item.item.id),
             // A bookmark of no folder is for every profile.
             "bookmark" => {
                 let folder = serde_json::from_slice::<serde_json::Value>(&item.data)
@@ -2967,7 +3152,7 @@ async fn read_package(
         Some(p) if team && !c.may(Action::See, &team_wide()) => Brought::of(st, c, p)?,
         _ => None,
     };
-    let brought = brought.filter(|b| b.extensions.iter().any(|e| *e == id));
+    let brought = brought.filter(|b| b.extensions.contains(&id));
     if team && !c.may(Action::See, &team_wide()) && brought.is_none() {
         return Err(ApiError::missing());
     }
@@ -3232,6 +3417,7 @@ mod tests {
             base_revision: None,
             card: None,
             created_at: None,
+            min_session_format: None,
         }
     }
 
@@ -3911,6 +4097,7 @@ mod tests {
                 base_revision: None,
                 card: None,
                 created_at: None,
+                min_session_format: None,
             }),
         )
         .await
@@ -3934,6 +4121,7 @@ mod tests {
                 base_revision: None,
                 card: None,
                 created_at: None,
+                min_session_format: None,
             }),
         )
         .await
@@ -4067,6 +4255,7 @@ mod tests {
                 base_revision: None,
                 card: None,
                 created_at: None,
+                min_session_format: None,
             }),
         )
         .await;
@@ -4118,7 +4307,10 @@ mod tests {
 
     /// The same request, from one named device of the member's.
     fn on(b: Builder, id: &str, name: &str) -> Builder {
-        b.header(DEVICE_ID, id).header(DEVICE_NAME, name)
+        // Production clients send UTF-8 device names as raw header bytes (`HeaderValue::from_bytes`);
+        // `http 1.6+` rejects non-ASCII in `HeaderValue::from_str`.
+        b.header(DEVICE_ID, id)
+            .header(DEVICE_NAME, HeaderValue::from_bytes(name.as_bytes()).unwrap())
     }
 
     /// Status and JSON body of one request through the whole router.
@@ -7110,5 +7302,215 @@ mod tests {
         let mut reply = String::new();
         let _ = tokio::time::timeout(std::time::Duration::from_secs(5), s.read_to_string(&mut reply)).await;
         assert!(reply.starts_with("HTTP/1.1 401") && reply.contains("token_replaced"), "{reply}");
+    }
+
+    #[tokio::test]
+    async fn chromix_cutover_blocks_legacy_clients_on_lease_and_session_while_allowing_compatible_clients() {
+        let st = state();
+        let a = admin(&st);
+        let body = profile_json("Shop", "Ads", b"settings");
+        assert_eq!(answer(&st, ask("PUT", "/profiles/p1", &a), Some(body)).await.0, StatusCode::CREATED);
+        let (_, vera) = member(&st, "Vera", everything()).await;
+        let (_, stranger) = member(&st, "Stranger", vec![]).await;
+
+        let compat = |b: Builder, dev: &str| {
+            on(b, dev, "Chromix PC").header("X-ShardBrowser-Session-Formats", "1,2")
+        };
+        let legacy_no_hdr = |b: Builder, dev: &str| on(b, dev, "Legacy v2.1.6");
+        let legacy_v1_only = |b: Builder, dev: &str| {
+            on(b, dev, "Legacy v1").header("X-ShardBrowser-Session-Formats", "1")
+        };
+
+        // Before cutover: legacy client can lease, download, upload format 1, and release.
+        assert_eq!(answer(&st, legacy_no_hdr(ask("POST", "/profiles/p1/lease", &vera), "leg"), None).await.0, StatusCode::OK);
+        let (code, _, _) = bytes_answer(&st, legacy_no_hdr(ask("GET", "/profiles/p1/session", &vera), "leg"), vec![]).await;
+        assert_eq!(code, StatusCode::OK);
+        let put_v1 = legacy_no_hdr(ask("PUT", "/profiles/p1/session?base_session_rev=0", &vera), "leg")
+            .header("X-ShardBrowser-Session-Format", "1");
+        let (code, _, _) = bytes_answer(&st, put_v1, b"fmt1".to_vec()).await;
+        assert_eq!(code, StatusCode::OK);
+        assert_eq!(answer(&st, legacy_no_hdr(ask("DELETE", "/profiles/p1/lease", &vera), "leg"), None).await.0, StatusCode::NO_CONTENT);
+
+        // Compatible Chromix client leases and uploads format 2: profile is now cut over.
+        assert_eq!(answer(&st, compat(ask("POST", "/profiles/p1/lease", &vera), "chr"), None).await.0, StatusCode::OK);
+        let put_v2 = compat(ask("PUT", "/profiles/p1/session?base_session_rev=1", &vera), "chr")
+            .header("X-ShardBrowser-Session-Format", "2");
+        let (code, _, raw) = bytes_answer(&st, put_v2, b"fmt2".to_vec()).await;
+        assert_eq!(code, StatusCode::OK, "{}", String::from_utf8_lossy(&raw));
+        let (_, row) = answer(&st, ask("GET", "/profiles/p1", &vera), None).await;
+        assert_eq!(row["min_session_format"], 2);
+
+        // Even while Chromix holds or after Chromix releases the lease, legacy clients get 426 on /lease and /session.
+        assert_eq!(answer(&st, compat(ask("DELETE", "/profiles/p1/lease", &vera), "chr"), None).await.0, StatusCode::NO_CONTENT);
+        for req_fn in [legacy_no_hdr, legacy_v1_only] {
+            let (code, body) = answer(&st, req_fn(ask("POST", "/profiles/p1/lease", &vera), "leg"), None).await;
+            assert_eq!(code, StatusCode::UPGRADE_REQUIRED);
+            assert_eq!(body["code"], code::UPGRADE_REQUIRED);
+            assert!(body["error"].as_str().unwrap().contains("moved to Chromix"));
+        }
+        // Unauthorized stranger still gets 404 (not 426, no existence leak).
+        let (code, _) = answer(&st, legacy_no_hdr(ask("POST", "/profiles/p1/lease", &stranger), "s"), None).await;
+        assert_eq!(code, StatusCode::NOT_FOUND);
+
+        // Simulate legacy client holding a stale lease from before cutover: GET/PUT /session still rejected with 426, DELETE allowed.
+        st.store.lease_acquire("p1", &st.store.members().unwrap()[0].id, "leg", "Legacy", 90).unwrap().unwrap();
+        let (code, _, raw) = bytes_answer(&st, legacy_no_hdr(ask("GET", "/profiles/p1/session", &vera), "leg"), vec![]).await;
+        assert_eq!((code, code_of(&raw).as_str()), (StatusCode::UPGRADE_REQUIRED, code::UPGRADE_REQUIRED));
+        let (code, _, raw) = bytes_answer(
+            &st,
+            legacy_v1_only(ask("PUT", "/profiles/p1/session?base_session_rev=2", &vera), "leg")
+                .header("X-ShardBrowser-Session-Format", "1"),
+            b"overwrite".to_vec(),
+        )
+        .await;
+        assert_eq!((code, code_of(&raw).as_str()), (StatusCode::UPGRADE_REQUIRED, code::UPGRADE_REQUIRED));
+        assert_eq!(answer(&st, legacy_no_hdr(ask("DELETE", "/profiles/p1/lease", &vera), "leg"), None).await.0, StatusCode::NO_CONTENT);
+
+        // Compatible client continues to work normally, and metadata update without min_session_format does not clear it.
+        assert_eq!(answer(&st, compat(ask("POST", "/profiles/p1/lease", &vera), "chr"), None).await.0, StatusCode::OK);
+        let (code, _, _) = bytes_answer(&st, compat(ask("GET", "/profiles/p1/session", &vera), "chr"), vec![]).await;
+        assert_eq!(code, StatusCode::OK);
+        assert_eq!(answer(&st, compat(ask("DELETE", "/profiles/p1/lease", &vera), "chr"), None).await.0, StatusCode::NO_CONTENT);
+        let mut edit = profile_json("Shop Updated", "Ads", b"settings2");
+        edit["base_revision"] = json!(1);
+        assert_eq!(answer(&st, ask("PUT", "/profiles/p1", &a), Some(edit)).await.0, StatusCode::OK);
+        let (_, row) = answer(&st, ask("GET", "/profiles/p1", &vera), None).await;
+        assert_eq!(row["min_session_format"], 2);
+        // Trash delete + restore preserves min_session_format.
+        assert_eq!(answer(&st, ask("DELETE", "/profiles/p1", &a), None).await.0, StatusCode::NO_CONTENT);
+        assert_eq!(answer(&st, ask("POST", "/trash/p1/restore", &a), None).await.0, StatusCode::OK);
+        let (code, _) = answer(&st, legacy_no_hdr(ask("POST", "/profiles/p1/lease", &vera), "leg"), None).await;
+        assert_eq!(code, StatusCode::UPGRADE_REQUIRED);
+
+        // Personal Sync (/me) explicit cutover (even at session_rev == 0) + takeover guard.
+        let mut own = profile_json("My Chromix", "", b"own");
+        own["min_session_format"] = json!(2);
+        assert_eq!(answer(&st, ask("PUT", "/me/profiles/own-c", &vera), Some(own)).await.0, StatusCode::CREATED);
+        for uri in ["/me/profiles/own-c/lease", "/me/profiles/own-c/lease?takeover=true"] {
+            let (code, body) = answer(&st, legacy_no_hdr(ask("POST", uri, &vera), "leg"), None).await;
+            assert_eq!(code, StatusCode::UPGRADE_REQUIRED, "{uri}");
+            assert_eq!(body["code"], code::UPGRADE_REQUIRED);
+        }
+        assert_eq!(answer(&st, compat(ask("POST", "/me/profiles/own-c/lease", &vera), "chr"), None).await.0, StatusCode::OK);
+        let (code, _, _) = bytes_answer(
+            &st,
+            compat(ask("PUT", "/me/profiles/own-c/session?base_session_rev=0", &vera), "chr")
+                .header("X-ShardBrowser-Session-Format", "2"),
+            b"own-fmt2".to_vec(),
+        )
+        .await;
+        assert_eq!(code, StatusCode::OK);
+        let (code, _, raw) = bytes_answer(&st, legacy_v1_only(ask("GET", "/me/profiles/own-c/session", &vera), "leg"), vec![]).await;
+        assert_eq!((code, code_of(&raw).as_str()), (StatusCode::UPGRADE_REQUIRED, code::UPGRADE_REQUIRED));
+    }
+
+    #[tokio::test]
+    async fn malformed_or_unsupported_session_format_headers_and_writes_are_rejected_with_400() {
+        let st = state();
+        let a = admin(&st);
+        let body = profile_json("Shop", "Ads", b"settings");
+        assert_eq!(answer(&st, ask("PUT", "/profiles/p1", &a), Some(body)).await.0, StatusCode::CREATED);
+        let (_, vera) = member(&st, "Vera", everything()).await;
+
+        // Unsupported min_session_format on ProfileWrite (> 2 or 0) returns 400.
+        for bad_min in [0u32, 3, 20] {
+            let mut bad_profile = profile_json("Bad", "Ads", b"settings");
+            bad_profile["min_session_format"] = json!(bad_min);
+            let (code, body) = answer(&st, ask("PUT", "/profiles/p2", &a), Some(bad_profile)).await;
+            assert_eq!((code, body["code"].as_str()), (StatusCode::BAD_REQUEST, Some(code::BAD_REQUEST)));
+        }
+
+        // Malformed / empty / unsupported X-ShardBrowser-Session-Formats on /lease and /session returns 400 (never falls back to [1] or sets min=20).
+        for bad_hdr in ["", "   ", "2a", "1,", "0", "3", "20", "1,20"] {
+            let req = on(ask("POST", "/profiles/p1/lease", &vera), "chr", "Chromix")
+                .header("X-ShardBrowser-Session-Formats", bad_hdr);
+            let (code, body) = answer(&st, req, None).await;
+            assert_eq!((code, body["code"].as_str()), (StatusCode::BAD_REQUEST, Some(code::BAD_REQUEST)), "lease {bad_hdr:?}");
+        }
+
+        // Acquire lease legitimately, then verify bad headers on GET/PUT /session return 400 without setting min_session_format.
+        assert_eq!(
+            answer(
+                &st,
+                on(ask("POST", "/profiles/p1/lease", &vera), "chr", "Chromix").header("X-ShardBrowser-Session-Formats", "1,2"),
+                None,
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+        for bad_hdr in ["", "2a", "20"] {
+            let (code, _, raw) = bytes_answer(
+                &st,
+                on(ask("GET", "/profiles/p1/session", &vera), "chr", "Chromix")
+                    .header("X-ShardBrowser-Session-Formats", bad_hdr),
+                vec![],
+            )
+            .await;
+            assert_eq!((code, code_of(&raw).as_str()), (StatusCode::BAD_REQUEST, code::BAD_REQUEST), "get {bad_hdr:?}");
+
+            let (code, _, raw) = bytes_answer(
+                &st,
+                on(ask("PUT", "/profiles/p1/session?base_session_rev=0", &vera), "chr", "Chromix")
+                    .header("X-ShardBrowser-Session-Formats", bad_hdr),
+                b"bytes".to_vec(),
+            )
+            .await;
+            assert_eq!((code, code_of(&raw).as_str()), (StatusCode::BAD_REQUEST, code::BAD_REQUEST), "put formats {bad_hdr:?}");
+        }
+        for bad_fmt in ["", "0", "2a", "3", "20"] {
+            let (code, _, raw) = bytes_answer(
+                &st,
+                on(ask("PUT", "/profiles/p1/session?base_session_rev=0", &vera), "chr", "Chromix")
+                    .header("X-ShardBrowser-Session-Formats", "1,2")
+                    .header("X-ShardBrowser-Session-Format", bad_fmt),
+                b"bytes".to_vec(),
+            )
+            .await;
+            assert_eq!((code, code_of(&raw).as_str()), (StatusCode::BAD_REQUEST, code::BAD_REQUEST), "put fmt {bad_fmt:?}");
+        }
+
+        // Profile remained cleanly untouched (min_session_format still None; format-2 upload works normally).
+        let (_, row) = answer(&st, ask("GET", "/profiles/p1", &vera), None).await;
+        assert!(row.get("min_session_format").is_none());
+
+        // Untagged upload (X-ShardBrowser-Session-Formats: 1,2 without X-ShardBrowser-Session-Format)
+        // must be rejected with 426 once min_session_format = 2 is set, and duplicate format headers return 400.
+        let mut p_cut = profile_json("Cutover", "Ads", b"settings");
+        p_cut["min_session_format"] = json!(2);
+        assert_eq!(answer(&st, ask("PUT", "/profiles/p3", &a), Some(p_cut)).await.0, StatusCode::CREATED);
+        assert_eq!(
+            answer(
+                &st,
+                on(ask("POST", "/profiles/p3/lease", &vera), "chr", "Chromix")
+                    .header("X-ShardBrowser-Session-Formats", "1,2"),
+                None,
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+        let (code, _, raw) = bytes_answer(
+            &st,
+            on(ask("PUT", "/profiles/p3/session?base_session_rev=0", &vera), "chr", "Chromix")
+                .header("X-ShardBrowser-Session-Formats", "1,2"),
+            b"untagged".to_vec(),
+        )
+        .await;
+        assert_eq!((code, code_of(&raw).as_str()), (StatusCode::UPGRADE_REQUIRED, code::UPGRADE_REQUIRED));
+
+        let (code, _, raw) = bytes_answer(
+            &st,
+            on(ask("PUT", "/profiles/p3/session?base_session_rev=0", &vera), "chr", "Chromix")
+                .header("X-ShardBrowser-Session-Formats", "1,2")
+                .header("X-ShardBrowser-Session-Format", "2")
+                .header("X-ShardBrowser-Session-Format", "1"),
+            b"dup".to_vec(),
+        )
+        .await;
+        assert_eq!((code, code_of(&raw).as_str()), (StatusCode::BAD_REQUEST, code::BAD_REQUEST));
+
+        assert!(crate::store::supports_session_format(&[3], Some(2)));
+        assert!(!crate::store::supports_session_format(&[1], Some(2)));
     }
 }

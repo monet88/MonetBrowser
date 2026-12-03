@@ -29,8 +29,8 @@ fn engine_files(layout: &Layout, version: &str) -> Vec<(String, Vec<u8>)> {
         ("resources/en-US.pak".into(), vec![7u8; 4096]),
     ];
     match layout.marker {
-        Marker::MacFramework => files.push((
-            format!("ShardX.app/Contents/Frameworks/ShardX Framework.framework/Versions/{version}/ShardX Framework"),
+        Marker::MacFramework(app) => files.push((
+            format!("{app}.app/Contents/Frameworks/{app} Framework.framework/Versions/{version}/{app} Framework"),
             b"framework".to_vec(),
         )),
         Marker::WinManifest => files.push((format!("{version}.manifest"), b"<assembly/>".to_vec())),
@@ -70,7 +70,7 @@ fn zip_of(path: &Path, entries: &[(String, Vec<u8>)]) {
 fn download(layout: &Layout, version: &str) -> Downloaded {
     let entries: Vec<(String, Vec<u8>)> = engine_files(layout, version)
         .into_iter()
-        .map(|(rel, body)| (format!("{}/{rel}", layout.root), body))
+        .map(|(rel, body)| (format!("{}/{rel}", layout.zip_top), body))
         .collect();
     zip_of(&layout.part(), &entries);
     keep_download(layout, &format!("etag-{version}")).unwrap()
@@ -83,7 +83,7 @@ fn version_of(dir: &Path) -> Option<String> {
 /// The real file system, but all room, nobody running, and no waiting.
 fn ops() -> Ops {
     Ops {
-        extract: Box::new(|zip, dest| unzip(zip, dest)),
+        extract: Box::new(unzip),
         free_bytes: Box::new(|_| Some(u64::MAX)),
         holders: Box::new(|_| Holders::default()),
         starting: Box::new(|| 0),
@@ -392,7 +392,7 @@ fn a_new_tree_still_held_is_refused_before_the_swap() {
     let dl = download(&l, "157.0.0.1");
     let mut o = ops();
     o.tries = 3;
-    let unpacked = l.unpack().join(&l.root);
+    let unpacked = l.unpack().join(&l.zip_top);
     o.rename = Box::new(move |a, b| if a == unpacked { Err(refused()) } else { fs::rename(a, b) });
     let f = stage(&l, &dl, &o).unwrap_err();
     assert_eq!(f.stage, Stage::Extract);
@@ -738,7 +738,108 @@ fn the_version_marker_is_read_per_platform() {
         &[("ShardX.app/Contents/Frameworks/ShardX Framework.framework/Versions/157.0.1.2/x".into(), vec![1])],
     );
     fs::create_dir_all(tree.join("ShardX.app/Contents/Frameworks/ShardX Framework.framework/Versions/Current")).unwrap();
-    assert_eq!(version_in(&tree, Marker::MacFramework).as_deref(), Some("157.0.1.2"));
+    assert_eq!(version_in(&tree, Marker::MacFramework("ShardX")).as_deref(), Some("157.0.1.2"));
+    write_tree(
+        &tree,
+        &[("Chromium.app/Contents/Frameworks/Chromium Framework.framework/Versions/157.0.8103.78/x".into(), vec![1])],
+    );
+    fs::create_dir_all(tree.join("Chromium.app/Contents/Frameworks/Chromium Framework.framework/Versions/Current")).unwrap();
+    assert_eq!(version_in(&tree, Marker::MacFramework("Chromium")).as_deref(), Some("157.0.8103.78"));
     assert_eq!(version_in(&tree, Marker::None), None);
     assert_eq!(version_in(&l.base.join("missing"), Marker::WinManifest), None);
+}
+
+#[test]
+fn chromix_zip_prefix_extracts_into_chromix_root_and_preserves_shardx() {
+    let dir = std::env::temp_dir().join(format!("shardx-chromix-swap-{}", uuid::Uuid::new_v4().simple()));
+    fs::create_dir_all(&dir).unwrap();
+    let _b = Base(dir.clone());
+
+    let shardx = Layout::host(dir.clone(), "ShardX-Test.zip");
+    live(&shardx, "158.0.8127.36");
+    let sentinel = shardx.live().join("shardx-sentinel.txt");
+    fs::write(&sentinel, b"keep-me").unwrap();
+
+    let chromix = Layout::chromix(dir.clone(), "chromix-test.zip");
+    assert_eq!(chromix.zip_top, "chromix");
+    assert_ne!(chromix.root, chromix.zip_top);
+
+    let dl = download(&chromix, "157.0.8103.78");
+    let staged = stage(&chromix, &dl, &ops()).unwrap();
+    assert!(!dir.join("chromix").exists(), "archive prefix must not land in runtime root");
+    let rec = Record {
+        etag: "deadbeef".into(),
+        version: Some("157.0.8103.78".into()),
+        build: None,
+    };
+    swap(&chromix, &ops(), &rec).unwrap();
+    assert!(cleanup(&chromix, &ops()));
+
+    assert_eq!(version_of(&chromix.live()).as_deref(), Some("157.0.8103.78"));
+    assert!(chromix.live().join(&chromix.binary).is_file());
+    if chromix.marker != Marker::None {
+        assert_eq!(version_in(&chromix.live(), chromix.marker).as_deref(), Some("157.0.8103.78"));
+    }
+    assert_eq!(staged.etag, "etag-157.0.8103.78");
+    assert_eq!(fs::read(&sentinel).unwrap(), b"keep-me", "ShardX tree must remain untouched");
+}
+
+#[test]
+fn chromix_interrupted_swap_recovery_leaves_shardx_untouched() {
+    let dir = std::env::temp_dir().join(format!("shardx-chromix-recover-{}", uuid::Uuid::new_v4().simple()));
+    fs::create_dir_all(&dir).unwrap();
+    let _b = Base(dir.clone());
+
+    let shardx = Layout::host(dir.clone(), "ShardX-Test.zip");
+    live(&shardx, "158.0.8127.36");
+
+    let chromix = Layout::chromix(dir, "chromix-test.zip");
+    live(&chromix, "157.0.8103.77");
+    let dl = download(&chromix, "157.0.8103.78");
+    stage(&chromix, &dl, &ops()).unwrap();
+
+    let mut killed = ops();
+    let tree = chromix.staged_tree();
+    killed.rename = Box::new(move |a, b| {
+        if a == tree {
+            panic!("killed between Chromix renames");
+        }
+        fs::rename(a, b)
+    });
+    let rec = Record {
+        etag: "newsha256".into(),
+        version: Some("157.0.8103.78".into()),
+        build: None,
+    };
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| swap(&chromix, &killed, &rec)));
+    assert!(r.is_err());
+    assert!(!chromix.live().exists());
+
+    sweep(&chromix, &ops());
+    assert_eq!(version_of(&chromix.live()).as_deref(), Some("157.0.8103.77"));
+    assert!(staged(&chromix).is_some(), "staged Chromix update survives recovery");
+    assert_eq!(version_of(&shardx.live()).as_deref(), Some("158.0.8127.36"));
+}
+
+#[test]
+fn path_traversal_entry_in_archive_is_refused() {
+    let dir = std::env::temp_dir().join(format!("shardx-zip-slip-{}", uuid::Uuid::new_v4().simple()));
+    fs::create_dir_all(&dir).unwrap();
+    let _b = Base(dir.clone());
+    let chromix = Layout::chromix(dir, "chromix-test.zip");
+    live(&chromix, "157.0.8103.78");
+
+    let mut entries: Vec<(String, Vec<u8>)> = engine_files(&chromix, "157.0.8103.78")
+        .into_iter()
+        .map(|(rel, body)| (format!("{}/{rel}", chromix.zip_top), body))
+        .collect();
+    entries.push(("chromix/../../evil.txt".into(), b"pwn".to_vec()));
+    zip_of(&chromix.part(), &entries);
+    let dl = keep_download(&chromix, "etag-evil").unwrap();
+
+    let f = stage(&chromix, &dl, &ops()).unwrap_err();
+    assert_eq!(f.stage, Stage::Verify);
+    assert!(!chromix.archive().exists(), "unsafe archive must be dropped");
+    assert!(!chromix.staging().exists(), "unsafe archive must not unpack");
+    assert_eq!(version_of(&chromix.live()).as_deref(), Some("157.0.8103.78"));
 }

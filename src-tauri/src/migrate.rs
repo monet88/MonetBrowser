@@ -62,7 +62,16 @@ pub struct Progress {
 /// Directories that move; everything else in the config dir stays where the
 /// launcher can always find it. A team copy kept for a new invite moves too,
 /// or no sweep would find it again.
-const MOVED: &[&str] = &["profiles", "user-data", "extensions", "trash", "team-open", "protected"];
+const MOVED: &[&str] = &[
+    "profiles",
+    "user-data",
+    "user-data-chromix",
+    "user-data-chrome",
+    "extensions",
+    "trash",
+    "team-open",
+    "protected",
+];
 
 fn emit(app: &tauri::AppHandle, p: Progress) {
     let _ = app.emit("data-migration", p);

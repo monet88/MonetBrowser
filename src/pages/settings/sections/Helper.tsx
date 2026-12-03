@@ -1,13 +1,22 @@
-import { Chip, Switch } from "@proxyshard/shardx-ui-kit";
-import { HELPER_KINDS } from "../../../entities/settings";
+import { Alert, Chip, Switch } from "@proxyshard/shardx-ui-kit";
+import { HELPER_KINDS, useEngineStatus } from "../../../entities/settings";
 import { useT } from "../../../shared/i18n";
 import { SettingRow, SettingsGroup, type SettingsProps } from "../SettingRow";
 
 export function HelperSection({ s, setS }: SettingsProps) {
   const t = useT();
   const on = s.helper_enabled ?? true;
+  const chromeActive = useEngineStatus()?.active_engine === "chrome";
   return (
-    <SettingsGroup>
+    <div className="flex flex-col gap-3.5">
+      {chromeActive && (
+        <div data-chrome-inactive="helper">
+          <Alert status="information" variant="lighter" title={t("settings.chromeHelperTitle")}>
+            {t("settings.chromeHelperBody")}
+          </Alert>
+        </div>
+      )}
+      <SettingsGroup>
       <SettingRow
         id="helper"
         title={t("settings.helperEnableLabel")}
@@ -42,6 +51,7 @@ export function HelperSection({ s, setS }: SettingsProps) {
           }
         />
       )}
-    </SettingsGroup>
+      </SettingsGroup>
+    </div>
   );
 }

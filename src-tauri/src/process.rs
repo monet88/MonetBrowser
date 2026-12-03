@@ -1,7 +1,7 @@
 // Tracker for launched ShardX child processes; keyed by profile_id.
 
 use anyhow::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -38,6 +38,23 @@ fn ms(t: std::time::SystemTime) -> u64 {
 
 pub struct Tracker {
     inner: Mutex<HashMap<String, ChildEntry>>,
+    sealing: Mutex<HashSet<String>>,
+}
+
+struct SealingGuard {
+    profile_id: String,
+    tracker: &'static Tracker,
+}
+
+impl Drop for SealingGuard {
+    fn drop(&mut self) {
+        let mut s = self
+            .tracker
+            .sealing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        s.remove(&self.profile_id);
+    }
 }
 
 /// What a Stop asks for, and where its answer goes: `true` only once a browser
@@ -56,6 +73,8 @@ struct ChildEntry {
     started_at: Instant,
     /// Library extensions it started with: their folders are not swapped under it.
     extensions: Vec<String>,
+    /// Engine binary this child was launched with.
+    engine: crate::engine::BrowserEngine,
 }
 
 /// What is done once a browser has closed for good.
@@ -101,19 +120,44 @@ impl Tracker {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(HashMap::new()),
+            sealing: Mutex::new(HashSet::new()),
         }
     }
 
     /// Take a spawned child + monitor it; entry removed on exit/kill. `udd` is
     /// the folder the browser was started on, watched as given after the child
     /// exits; `extensions` the library ids it was started with.
+    #[cfg(all(test, unix))]
+    #[allow(clippy::needless_arbitrary_self_type)]
     pub fn track(
+        self: &'static Self,
+        profile_id: String,
+        child: Child,
+        udd: PathBuf,
+        exit: ExitHook,
+        extensions: Vec<String>,
+    ) -> u32 {
+        self.track_with_relay(
+            profile_id,
+            child,
+            udd,
+            exit,
+            extensions,
+            crate::engine::BrowserEngine::ShardX,
+            None,
+        )
+    }
+
+    #[allow(clippy::needless_arbitrary_self_type, clippy::too_many_arguments)]
+    pub fn track_with_relay(
         self: &'static Self,
         profile_id: String,
         mut child: Child,
         udd: PathBuf,
         exit: ExitHook,
         extensions: Vec<String>,
+        engine: crate::engine::BrowserEngine,
+        proxy_relay: Option<crate::proxy_relay::ProxyRelayHandle>,
     ) -> u32 {
         static GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let pid = child.id().unwrap_or(0);
@@ -121,10 +165,10 @@ impl Tracker {
         let (tx, mut rx) = tokio::sync::mpsc::channel::<StopAck>(1);
 
         {
-            let mut g = self.inner.lock().unwrap();
+            let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             let previous = g.insert(
                 profile_id.clone(),
-                ChildEntry { pid, gen, killer: tx, cdp: None, started_at: Instant::now(), extensions },
+                ChildEntry { pid, gen, killer: tx, cdp: None, started_at: Instant::now(), extensions, engine },
             );
             // Replacing the entry drops the old killer and orphans that browser.
             // `launch` refuses a second launch up front; this is the backstop.
@@ -143,28 +187,27 @@ impl Tracker {
         // and then by `watch_lock`. The profile is offered a Stop button the
         // whole time, so a channel nobody reads is a button that does nothing.
         let started_at = Instant::now();
+        let tracker = self;
         tokio::spawn(async move {
             watch_child(&profile_id, &udd, &mut child, &mut rx).await;
-            // The process we started is gone — which is not the same as the
-            // browser being gone.
-            //
-            // On Windows a launcher running as administrator makes Chromium
-            // restart itself without those rights, and the process we hold
-            // exits within a second while the real browser carries on. The
-            // same shape appears when a browser from a previous run of the
-            // launcher is still up: the new process hands its command line to
-            // that one through Chromium's singleton and exits. Either way the
-            // entry was dropped here, the profile went back to Idle with its
-            // window open, Stop was no longer offered, and starting it again
-            // just repeated the handover.
-            //
-            // The profile's own lock says which it is, and it is the same
-            // answer Chromium itself reads. While it is held the profile is
-            // running, whoever owns it, so the entry stays and the status
-            // stays honest; `after_exit` waits for the browser that is really
-            // there rather than for the shell that launched it.
             watch_lock(&profile_id, &udd, &mut rx).await;
-            if let Ok(mut g) = Self::shared().inner.lock() {
+            if let Some(relay) = proxy_relay {
+                relay.stop();
+            }
+            let _sealing_guard = if matches!(exit, ExitHook::Sealed(_)) {
+                {
+                    let mut s = tracker.sealing.lock().unwrap_or_else(|e| e.into_inner());
+                    s.insert(profile_id.clone());
+                }
+                Some(SealingGuard {
+                    profile_id: profile_id.clone(),
+                    tracker,
+                })
+            } else {
+                None
+            };
+            {
+                let mut g = tracker.inner.lock().unwrap_or_else(|e| e.into_inner());
                 if g.get(&profile_id).is_some_and(|e| e.gen == gen) {
                     g.remove(&profile_id);
                 }
@@ -209,6 +252,23 @@ impl Tracker {
             .lock()
             .map(|g| g.contains_key(profile_id))
             .unwrap_or(false)
+    }
+
+    /// Whether `ExitHook::Sealed` is actively sealing this profile's UDD.
+    pub fn is_sealing(&self, profile_id: &str) -> bool {
+        self.sealing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(profile_id)
+    }
+
+    pub fn running_count_for(&self, engine: crate::engine::BrowserEngine) -> usize {
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .filter(|e| e.engine == engine)
+            .count()
     }
 
     pub fn cdp(&self, profile_id: &str) -> Option<CdpInfo> {

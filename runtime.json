@@ -52,5 +52,29 @@
       53
     ]
   },
-  "revision": 1
+  "revision": 1,
+  "chromix": {
+    "version": "157.0.8103.78",
+    "release_tag": "v157.0.8103.78",
+    "platforms": {
+      "win-x64": {
+        "asset": "chromix-win-x64.zip",
+        "url": "https://github.com/xiaozhou26/Chromix/releases/download/v157.0.8103.78/chromix-win-x64.zip",
+        "sha256": "ba5be91a09df9648f665ae9a6b680b512568543b3e46518aff46e0b5cab98557",
+        "size": 216671038
+      },
+      "mac-arm64": {
+        "asset": "chromix-mac-arm64.zip",
+        "url": "https://github.com/xiaozhou26/Chromix/releases/download/v157.0.8103.78/chromix-mac-arm64.zip",
+        "sha256": "10ba5c73f41b0bed6cdde8f4e0fab8c1515a3b67a18d884b05c78d6f6379d708",
+        "size": 215468069
+      },
+      "linux-x64": {
+        "asset": "chromix-linux-x64.zip",
+        "url": "https://github.com/xiaozhou26/Chromix/releases/download/v157.0.8103.78/chromix-linux-x64.zip",
+        "sha256": "d87a3260d0395bc3388c49f5d07a09bb239cc43a1a6462e6a37f8c15859aaf9b",
+        "size": 259359983
+      }
+    }
+  }
 }

@@ -475,7 +475,7 @@ const STALL: std::time::Duration = std::time::Duration::from_secs(30);
 /// The extension file a link names, streamed into `to`.
 pub(in crate::space) async fn download(raw: &str, to: &Path) -> Result<()> {
     let url = resolve_download_url(raw)?;
-    let ua = format!("Mozilla/5.0 Chrome/{}", crate::runtime::CHROMIUM_VERSION);
+    let ua = format!("Mozilla/5.0 Chrome/{}", crate::runtime::active_chromium_version());
     fetch(&url, to, &ua, DOWNLOAD_MAX, &|_| {}).await
 }
 
@@ -625,7 +625,7 @@ fn resolve_download_url(raw: &str) -> Result<String> {
         return Ok(format!(
             "{}?response=redirect&acceptformat=crx3&prodversion={}&x=id%3D{}%26uc",
             store_base(),
-            crate::runtime::CHROMIUM_VERSION,
+            crate::runtime::active_chromium_version(),
             id,
         ));
     }

@@ -698,6 +698,8 @@ export function seed(): MockState {
     trash: empty ? [] : [...TRASH.map((t) => ({ ...t })), ...extraTrash()],
     settings: {
       browser_path: null,
+      browser_engine: null,
+      chrome_path: null,
       theme: "dark",
       geo_checker: "ip-api.com",
       screen_resolution_mode: "fingerprint",

@@ -66,7 +66,15 @@ const CONFIG_MARKERS: &[&str] = &["settings.json.bad", "settings.json"];
 
 /// The data folders (`store::data_root`; the config folder until moved, and
 /// swept there too after a move). `profiles`, the data marker, last.
-const DATA_ENTRIES: &[&str] = &["user-data", "extensions", "trash", "profiles", "protected"];
+const DATA_ENTRIES: &[&str] = &[
+    "user-data",
+    "user-data-chromix",
+    "user-data-chrome",
+    "extensions",
+    "trash",
+    "profiles",
+    "protected",
+];
 
 /// In the engine's folder (`runtime::runtime_dir`): window icons drawn from
 /// profile names. The engine beside them stays.
@@ -102,6 +110,8 @@ pub struct Layout {
     pub data: PathBuf,
     /// `runtime::runtime_dir`, where the engine lives.
     pub runtime: Option<PathBuf>,
+    /// `settings::engine_local_path()`, `local_root()/engine.json`.
+    pub engine_local: Option<PathBuf>,
     pub home: Option<PathBuf>,
     /// Folders other apps use too (Documents, Application Support…): never a
     /// root, nor any folder that holds one.
@@ -146,6 +156,7 @@ impl Layout {
             config: crate::store::config_root()?,
             data: crate::store::data_root()?,
             runtime: crate::runtime::runtime_dir().ok(),
+            engine_local: crate::settings::engine_local_path().ok(),
             home,
             shared,
             same_disk,
@@ -195,6 +206,7 @@ pub struct Plan {
     config: PathBuf,
     moved: Option<PathBuf>,
     runtime: Option<PathBuf>,
+    local: Option<PathBuf>,
     /// The folders backups go in: beside the config folder first, then beside
     /// a moved data folder on another disk.
     spots: Vec<PathBuf>,
@@ -204,7 +216,11 @@ pub struct Plan {
 
 impl Plan {
     fn roots(&self) -> Vec<PathBuf> {
-        std::iter::once(self.config.clone()).chain(self.moved.clone()).chain(self.runtime.clone()).collect()
+        std::iter::once(self.config.clone())
+            .chain(self.moved.clone())
+            .chain(self.runtime.clone())
+            .chain(self.local.clone())
+            .collect()
     }
 
     /// Every path and count, so any change shows. Sizes stay out: a running
@@ -385,7 +401,36 @@ pub fn plan(l: &Layout) -> Result<Plan> {
             steps.push(Step::Move { from, spot: 0, rel: PathBuf::from(name) });
         }
     }
-    Ok(Plan { config, moved, runtime, spots, steps, counts })
+    let mut local = None;
+    if let Some(p) = l.engine_local.as_deref().filter(|p| p.file_name() == Some(OsStr::new("engine.json")) && exists(p)) {
+        if let Some(parent) = p.parent() {
+            if let Ok(safe) = safe_root(parent, l) {
+                if safe.file_name() == Some(OsStr::new(CONFIG_NAME)) {
+                    if let Some((from, _)) = exact(&safe, "engine.json") {
+                        let (spot, rel) = if safe == config {
+                            (0, PathBuf::from("engine.json"))
+                        } else {
+                            local = Some(safe.clone());
+                            if (l.same_disk)(&safe, &home_spot) {
+                                (0, Path::new("local").join("engine.json"))
+                            } else {
+                                let spot_parent = safe.parent().context("the local settings folder has no folder above it")?.to_path_buf();
+                                let idx = if let Some(i) = spots.iter().position(|s| s == &spot_parent) {
+                                    i
+                                } else {
+                                    spots.push(spot_parent);
+                                    spots.len() - 1
+                                };
+                                (idx, PathBuf::from("engine.json"))
+                            }
+                        };
+                        steps.push(Step::Move { from, spot, rel });
+                    }
+                }
+            }
+        }
+    }
+    Ok(Plan { config, moved, runtime, local, spots, steps, counts })
 }
 
 impl Plan {
@@ -416,11 +461,13 @@ fn stamp_of(id: &str) -> Option<(&str, &str)> {
 /// earlier one (the tracker knows only this run's browsers).
 fn running_profile(plan: &Plan) -> Option<PathBuf> {
     for root in std::iter::once(&plan.config).chain(plan.moved.iter()) {
-        let Some(dir) = exact_dir(root, "user-data") else { continue };
-        let Ok(entries) = fs::read_dir(&dir) else { continue };
-        for e in entries.flatten() {
-            if e.file_type().is_ok_and(|t| t.is_dir()) && lock_is_live(&e.path()) {
-                return Some(e.path());
+        for ud in ["user-data", "user-data-chromix", "user-data-chrome"] {
+            let Some(dir) = exact_dir(root, ud) else { continue };
+            let Ok(entries) = fs::read_dir(&dir) else { continue };
+            for e in entries.flatten() {
+                if e.file_type().is_ok_and(|t| t.is_dir()) && lock_is_live(&e.path()) {
+                    return Some(e.path());
+                }
             }
         }
     }
@@ -458,11 +505,13 @@ pub(crate) fn lock_is_live(udd: &Path) -> bool {
 #[cfg(unix)]
 pub(crate) fn this_host() -> Option<String> {
     let mut buf = [0 as libc::c_char; 256];
-    // SAFETY: gethostname writes at most buf.len() bytes and NUL-terminates
-    // whenever it returns 0; the buffer outlives the CStr borrowed from it.
-    if unsafe { libc::gethostname(buf.as_mut_ptr(), buf.len()) } != 0 {
+    let cap = buf.len() - 1;
+    // SAFETY: `gethostname` writes at most `cap` bytes; we force NUL-termination at `buf[cap]`.
+    if unsafe { libc::gethostname(buf.as_mut_ptr(), cap) } != 0 {
         return None;
     }
+    buf[cap] = 0;
+    // SAFETY: `buf` is NUL-terminated within bounds and outlives the borrowed `CStr`.
     unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }
         .to_str()
         .ok()
@@ -1102,10 +1151,32 @@ fn app_named(folder: &str, name: &OsStr, is_dir: bool) -> bool {
     let uuid_with = |suffix: &str| name.strip_suffix(suffix).is_some_and(is_uuid);
     match folder {
         "profiles" => !is_dir && (uuid_with(".json") || uuid_with(".json.tmp")),
-        "user-data" => is_dir && (is_uuid(name) || uuid_with(".opening")),
+        "user-data" | "user-data-chromix" | "user-data-chrome" => {
+            let uuid_short_stage = || -> bool {
+                let Some((stem, nonce)) = name.rsplit_once('.') else {
+                    return false;
+                };
+                nonce.len() == 8
+                    && nonce.bytes().all(|b| b.is_ascii_hexdigit())
+                    && stem
+                        .strip_suffix(".in")
+                        .or_else(|| stem.strip_suffix(".mig"))
+                        .or_else(|| stem.strip_suffix(".prev"))
+                        .is_some_and(is_uuid)
+            };
+            is_dir && (is_uuid(name) || uuid_with(".opening") || uuid_with(".migrating") || uuid_short_stage())
+        }
         "extensions" => is_dir && name.len() == 32 && name.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'p').contains(&b)),
         "trash" => !is_dir && (uuid_with(".zip") || uuid_with(".json")),
-        "protected" => !is_dir && (uuid_with(".data") || uuid_with(".sealing")),
+        "protected" => {
+            !is_dir
+                && (uuid_with(".data")
+                    || uuid_with(".sealing")
+                    || uuid_with(".chromix.data")
+                    || uuid_with(".chromix.sealing")
+                    || uuid_with(".chrome.data")
+                    || uuid_with(".chrome.sealing"))
+        }
         _ => false,
     }
 }
@@ -1437,7 +1508,7 @@ pub async fn app_reset_keep_storage(
     let target = PathBuf::from(&backup);
     let known = LAST_BACKUPS
         .lock()
-        .map(|l| l.iter().any(|b| *b == target))
+        .map(|l| l.contains(&target))
         .unwrap_or(false);
     if !known {
         return Err("not a backup this reset made".into());
@@ -1600,6 +1671,7 @@ mod tests {
             config: fx.config.clone(),
             data: fx.config.clone(),
             runtime: Some(fx.runtime.clone()),
+            engine_local: Some(fx.config.join("engine.json")),
             home: Some(fx.home.clone()),
             shared: vec![fx.home.join("Documents")],
             same_disk,
@@ -2297,14 +2369,62 @@ mod tests {
         assert!(ok("profiles", &format!("{P1}.json"), false));
         assert!(!ok("profiles", "notes.json", false));
         assert!(!ok("profiles", &format!("{P1}.json"), true));
-        assert!(ok("user-data", P1, true));
-        assert!(!ok("user-data", "Default", true));
+        for ud in ["user-data", "user-data-chromix", "user-data-chrome"] {
+            assert!(ok(ud, P1, true));
+            assert!(ok(ud, &format!("{P1}.opening"), true));
+            assert!(ok(ud, &format!("{P1}.migrating"), true));
+            assert!(!ok(ud, "Default", true));
+        }
+        for ext in [".data", ".sealing", ".chromix.data", ".chromix.sealing", ".chrome.data", ".chrome.sealing"] {
+            assert!(ok("protected", &format!("{P1}{ext}"), false));
+            assert!(!ok("protected", &format!("notes{ext}"), false));
+        }
         assert!(ok("extensions", EXT, true));
         assert!(ok("extensions", "acmacodkjbdgmoleebolmdjonilkdbch", true));
         assert!(!ok("extensions", "my-extension", true));
         assert!(ok("trash", &format!("{P1}.zip"), false));
         assert!(!ok("trash", "keep.txt", false));
         assert!(!ok("Trash", &format!("{P1}.zip"), false));
+    }
+
+    #[test]
+    fn all_engine_user_data_and_local_engine_json_are_backed_up_and_cleaned() {
+        let _s = serial();
+        let fx = install();
+        let local_dir = fx.home.join("AppData/Local").join(CONFIG_NAME);
+        let engine_json = local_dir.join("engine.json");
+        put(&engine_json, r#"{"browser_engine":"chromix"}"#);
+        put(&fx.config.join(format!("user-data-chromix/{P1}/Default/Cookies")), "cx");
+        put(&fx.config.join(format!("user-data-chrome/{P1}/Default/Cookies")), "gc");
+        put(&fx.config.join(format!("protected/{P1}.chromix.data")), "sealed-cx");
+        put(&fx.config.join(format!("protected/{P1}.chrome.data")), "sealed-gc");
+
+        let l = Layout { engine_local: Some(engine_json.clone()), ..layout(&fx) };
+        let backup = reset(&l).unwrap().remove(0);
+        assert!(!engine_json.exists());
+        assert!(backup.join("local/engine.json").is_file());
+        for ud in ["user-data", "user-data-chromix", "user-data-chrome"] {
+            assert!(!fx.config.join(ud).exists(), "{ud} should be moved");
+            assert!(backup.join(ud).exists(), "{ud} should be in backup");
+        }
+        assert!(backup.join(format!("protected/{P1}.chromix.data")).is_file());
+        assert!(backup.join(format!("protected/{P1}.chrome.data")).is_file());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn running_chromix_or_chrome_profile_stops_the_reset() {
+        use std::os::unix::fs::symlink;
+        let _s = serial();
+        for ud in ["user-data-chromix", "user-data-chrome"] {
+            let fx = install();
+            let dir = fx.config.join(format!("{ud}/{P1}"));
+            fs::create_dir_all(&dir).unwrap();
+            let host = this_host().unwrap();
+            symlink(format!("{host}-{}", std::process::id()), dir.join("SingletonLock")).unwrap();
+            let e = reset(&layout(&fx)).unwrap_err().to_string();
+            assert_eq!(e, STILL_RUNNING, "{ud}");
+        }
     }
 
     #[test]

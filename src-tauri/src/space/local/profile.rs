@@ -234,7 +234,7 @@ fn is_false(b: &bool) -> bool {
 }
 
 /// Write `stored` as it is: no rev, no seeds, no guard. The protection module owns those itself.
-pub(in crate::space) fn write_raw(stored: &StoredProfile) -> Result<()> {
+pub(crate) fn write_raw(stored: &StoredProfile) -> Result<()> {
     let path = path_for(&stored.meta.id)?;
     write_atomic(&path, serde_json::to_string_pretty(stored)?.as_bytes())
 }
@@ -543,12 +543,34 @@ pub(in crate::space) fn delete(id: &str) -> Result<()> {
     if path.exists() {
         fs::remove_file(path)?;
     }
-    // Also wipe per-profile user-data-dir.
-    let udd = store::user_data_root()?.join(id);
-    if udd.exists() {
-        let _ = fs::remove_dir_all(&udd);
+    // Also wipe per-profile user-data-dirs and staging leftovers across all engines.
+    for engine in crate::engine::BrowserEngine::ALL {
+        if let Ok(root) = store::user_data_root_path_for(engine) {
+            let udd = root.join(id);
+            if udd.exists() {
+                let _ = fs::remove_dir_all(&udd);
+            }
+            store::remove_browser_cache(&udd);
+            for suffix in ["opening", "migrating"] {
+                let tmp = root.join(format!("{id}.{suffix}"));
+                if tmp.exists() {
+                    let _ = fs::remove_dir_all(&tmp);
+                }
+            }
+            if let Ok(rd) = fs::read_dir(&root) {
+                for entry in rd.flatten() {
+                    let fname = entry.file_name();
+                    let Some(s) = fname.to_str() else { continue };
+                    let is_stage = s.starts_with(&format!("{id}.in."))
+                        || s.starts_with(&format!("{id}.mig."))
+                        || s.starts_with(&format!("{id}.prev."));
+                    if is_stage && entry.path().is_dir() {
+                        let _ = fs::remove_dir_all(entry.path());
+                    }
+                }
+            }
+        }
     }
-    store::remove_browser_cache(&udd);
     super::protect::forget(id);
     Ok(())
 }
@@ -732,19 +754,18 @@ pub(in crate::space) fn delete_folder(name: &str, delete_profiles: bool) -> Resu
     Ok(n)
 }
 
-/// Per-profile user-data-dir; created on first call.
-pub(in crate::space) fn user_data_dir(id: &str) -> Result<PathBuf> {
-    if id.contains(['/', '\\', '.']) {
-        anyhow::bail!("invalid profile id");
-    }
+/// Per-profile user-data-dir for `engine`; created on first call.
+pub(crate) fn user_data_dir_for(id: &str, engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
+    store::validate_profile_id(id)?;
     // Its data is sealed: a folder made here would be an empty profile beside it.
     if load_raw(id).is_ok_and(|p| p.meta.lock.is_some()) {
         anyhow::bail!(super::protect::NOT_FOR_PROTECTED);
     }
-    let p = store::user_data_root()?.join(id);
+    let p = store::user_data_dir_for(id, engine)?;
     std::fs::create_dir_all(&p)?;
     Ok(p)
 }
+
 
 fn chrono_now_iso() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};

@@ -61,3 +61,5 @@ e2e/__screenshots__/
 # The decisions themselves live in docs/adr and stay.
 docs/ui-redesign/
 docs/handoff/
+.claude
+.agents

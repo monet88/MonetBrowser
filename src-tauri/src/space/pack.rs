@@ -10,9 +10,14 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use super::local::cookies;
+use crate::engine::BrowserEngine;
 
-/// The format this launcher writes; a newer one is refused, not half-read.
+/// The format this launcher writes for ShardX; a newer one is refused, not half-read.
 const FORMAT: u32 = 1;
+/// The format written for Chromix sessions.
+pub const CHROMIX_FORMAT: u32 = 2;
+/// Local migration receipt; must never enter Sync/team archives.
+const MIGRATION_RECEIPT: &str = ".chromix-migrated.json";
 /// Where the browser data sits in the archive.
 const UDD: &str = "udd/";
 const MANIFEST: &str = "manifest.json";
@@ -92,6 +97,8 @@ const BULKY: &[&str] = &[
 #[derive(Debug, Serialize, Deserialize)]
 struct Manifest {
     format: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engine: Option<String>,
     /// `std::env::consts::OS` of the machine that packed it.
     os: String,
     made_at: u64,
@@ -120,6 +127,8 @@ pub struct Unpacked {
     pub raw: bool,
     pub cookies: usize,
     pub logins: usize,
+    /// Unpacked from a format-1 (ShardX) archive for Chromix: requires migration before launch.
+    pub legacy_shardx: bool,
 }
 
 struct Item {
@@ -129,21 +138,55 @@ struct Item {
     size: u64,
 }
 
-/// Pack the browser data at `udd` into `out`, at most `budget` bytes of it.
-pub fn pack(udd: &Path, out: &Path, budget: u64) -> Result<Packed> {
-    pack_as(udd, out, budget, std::env::consts::OS)
+/// The archive format number for `engine`, or an error if `engine` cannot sync/share sessions.
+pub fn format_for_engine(engine: BrowserEngine) -> Result<u32> {
+    match engine {
+        BrowserEngine::ShardX => Ok(FORMAT),
+        BrowserEngine::Chromix => Ok(CHROMIX_FORMAT),
+        BrowserEngine::Chrome => bail!("Google Chrome sessions cannot be packed for sync or team sharing"),
+    }
 }
 
-fn pack_as(udd: &Path, out: &Path, budget: u64, os: &str) -> Result<Packed> {
-    // A store that cannot be read costs its own part of the session, not the rest.
-    let jar = cookies::export(udd).unwrap_or_else(|e| {
-        eprintln!("[launcher] session: cookies not read for the portable copy: {e:#}");
-        Vec::new()
-    });
-    let logins = cookies::export_logins(udd).unwrap_or_else(|e| {
-        eprintln!("[launcher] session: saved passwords not read for the portable copy: {e:#}");
-        Vec::new()
-    });
+/// Pack the browser data at `udd` into `out`, at most `budget` bytes of it.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn pack(udd: &Path, out: &Path, budget: u64) -> Result<Packed> {
+    pack_for_engine(udd, out, budget, BrowserEngine::ShardX)
+}
+
+/// Pack the browser data at `udd` for `engine` into `out`, at most `budget` bytes of it.
+pub fn pack_for_engine(udd: &Path, out: &Path, budget: u64, engine: BrowserEngine) -> Result<Packed> {
+    pack_as(udd, out, budget, std::env::consts::OS, engine)
+}
+
+fn pack_as(udd: &Path, out: &Path, budget: u64, os: &str, engine: BrowserEngine) -> Result<Packed> {
+    let format = format_for_engine(engine)?;
+    let engine_tag = match engine {
+        BrowserEngine::Chromix => Some("chromix".to_string()),
+        BrowserEngine::ShardX => None,
+        BrowserEngine::Chrome => unreachable!(),
+    };
+    let jar = match cookies::export(udd) {
+        Ok(j) => j,
+        Err(e) => {
+            let msg = format!("{e:#}");
+            if msg.contains(cookies::V20_ABE_ERROR) || msg.contains("encrypted_key") {
+                return Err(e);
+            }
+            eprintln!("[launcher] session: cookies not read for the portable copy: {msg}");
+            Vec::new()
+        }
+    };
+    let logins = match cookies::export_logins(udd) {
+        Ok(l) => l,
+        Err(e) => {
+            let msg = format!("{e:#}");
+            if msg.contains(cookies::V20_ABE_ERROR) || msg.contains("encrypted_key") {
+                return Err(e);
+            }
+            eprintln!("[launcher] session: saved passwords not read for the portable copy: {msg}");
+            Vec::new()
+        }
+    };
     let jar_json = serde_json::to_vec(&jar)?;
     let logins_json = serde_json::to_vec(&logins)?;
     let mut items = gather(udd);
@@ -154,7 +197,8 @@ fn pack_as(udd: &Path, out: &Path, budget: u64, os: &str) -> Result<Packed> {
         bail!("the session is {} MB, more than the {} MB the server keeps", mb(total), mb(budget));
     }
     let manifest = Manifest {
-        format: FORMAT,
+        format,
+        engine: engine_tag,
         os: os.to_string(),
         made_at: now(),
         launcher: env!("CARGO_PKG_VERSION").to_string(),
@@ -191,6 +235,9 @@ fn pack_as(udd: &Path, out: &Path, budget: u64, os: &str) -> Result<Packed> {
 fn gather(udd: &Path) -> Vec<Item> {
     let mut out = Vec::new();
     for rel in KEEP {
+        if *rel == MIGRATION_RECEIPT {
+            continue;
+        }
         let path = udd.join(rel);
         match fs::symlink_metadata(&path) {
             Ok(m) if m.is_file() => out.push(Item { rel: rel.to_string(), path, size: m.len() }),
@@ -205,7 +252,10 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<Item>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let name = e.file_name();
-        if crate::store::is_os_litter(&name) || NOT_INSIDE.iter().any(|n| name == *n) {
+        if crate::store::is_os_litter(&name)
+            || name == MIGRATION_RECEIPT
+            || NOT_INSIDE.iter().any(|n| name == *n)
+        {
             continue;
         }
         let child = format!("{rel}/{}", name.to_string_lossy());
@@ -251,17 +301,18 @@ fn trim(items: &mut Vec<Item>, room: u64) -> Vec<String> {
 /// The site storage a file belongs to: an origin's folder, or the whole store.
 /// An origin's IndexedDB is two folders, its database and its blobs: one group.
 fn group(rel: &str) -> Option<String> {
-    let base = BULKY.iter().find(|b| rel.starts_with(&format!("{b}/")))?;
-    let rest = &rel[base.len() + 1..];
+    let (base, rest) = BULKY
+        .iter()
+        .find_map(|b| rel.strip_prefix(b)?.strip_prefix('/').map(|r| (*b, r)))?;
     match rest.split_once('/') {
-        Some((origin, _)) if *base == "Default/IndexedDB" => {
+        Some((origin, _)) if base == "Default/IndexedDB" => {
             let origin = [".indexeddb.leveldb", ".indexeddb.blob"]
                 .iter()
                 .find_map(|s| origin.strip_suffix(s))
                 .unwrap_or(origin);
             Some(format!("{base}/{origin}"))
         }
-        Some((origin, _)) if *base == "Default/File System" => Some(format!("{base}/{origin}")),
+        Some((origin, _)) if base == "Default/File System" => Some(format!("{base}/{origin}")),
         _ => Some(base.to_string()),
     }
 }
@@ -269,11 +320,20 @@ fn group(rel: &str) -> Option<String> {
 /// Unpack a session into `udd`. From another OS, or any Windows, the cookie
 /// store is rebuilt from the portable copy and the passwords sealed with this
 /// machine's key: the raw ones are bound to the machine that wrote them.
+#[cfg(test)]
 pub fn unpack(zip: &Path, udd: &Path) -> Result<Unpacked> {
-    unpack_on(zip, udd, std::env::consts::OS)
+    unpack_for_engine(zip, udd, BrowserEngine::ShardX)
 }
 
-fn unpack_on(zip_path: &Path, udd: &Path, os: &str) -> Result<Unpacked> {
+/// Unpack a session for `engine` into `udd`.
+pub fn unpack_for_engine(zip: &Path, udd: &Path, engine: BrowserEngine) -> Result<Unpacked> {
+    unpack_on(zip, udd, std::env::consts::OS, engine)
+}
+
+fn unpack_on(zip_path: &Path, udd: &Path, os: &str, engine: BrowserEngine) -> Result<Unpacked> {
+    if engine == BrowserEngine::Chrome {
+        bail!("Google Chrome cannot open synced or team sessions; switch Browser engine to Chromix");
+    }
     fs::create_dir_all(udd)?;
     let file = fs::File::open(zip_path).with_context(|| format!("open {}", zip_path.display()))?;
     let mut zip = zip::ZipArchive::new(io::BufReader::new(file)).context("the session is not an archive")?;
@@ -281,9 +341,19 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str) -> Result<Unpacked> {
         let entry = zip.by_name(MANIFEST).context("the session has no manifest")?;
         serde_json::from_reader(entry).context("the session's manifest is not readable")?
     };
-    if manifest.format > FORMAT {
+    if manifest.format == 0 || manifest.format > CHROMIX_FORMAT {
         bail!("this session was saved by a newer launcher: update this one to open it");
     }
+    if manifest.format > FORMAT && engine != BrowserEngine::Chromix {
+        bail!("this session was saved by a newer launcher: switch Browser engine to Chromix or update ShardBrowser to open it");
+    }
+    if manifest.format == CHROMIX_FORMAT && manifest.engine.as_deref().is_some_and(|e| e != "chromix") {
+        bail!(
+            "this session was saved for another browser engine ({})",
+            manifest.engine.as_deref().unwrap_or("unknown")
+        );
+    }
+    let legacy_shardx = manifest.format == FORMAT && engine == BrowserEngine::Chromix;
     let raw = manifest.os == os && os != "windows";
     let mut total = 0u64;
     for i in 0..zip.len() {
@@ -295,11 +365,11 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str) -> Result<Unpacked> {
         let Some(name) = entry.enclosed_name() else { continue };
         let name = name.to_string_lossy().replace('\\', "/");
         let Some(rel) = name.strip_prefix(UDD) else { continue };
-        if rel.is_empty() || (!raw && RAW_COOKIES.contains(&rel)) {
+        if rel.is_empty() || rel == MIGRATION_RECEIPT || (!raw && RAW_COOKIES.contains(&rel)) {
             continue;
         }
         let size = entry.size();
-        total += size;
+        total = total.saturating_add(size);
         if total > UNPACK_MAX {
             bail!("the session unpacks to more than {} MB", mb(UNPACK_MAX));
         }
@@ -308,20 +378,20 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str) -> Result<Unpacked> {
             fs::create_dir_all(parent)?;
         }
         let mut out = fs::File::create(&dest).with_context(|| format!("unpack {rel}"))?;
-        let n = io::copy(&mut entry.by_ref().take(size + 1), &mut out)?;
+        let n = io::copy(&mut entry.by_ref().take(size.saturating_add(1)), &mut out)?;
         if n != size {
             bail!("{rel} in the session is not the size it says");
         }
     }
     if raw {
-        return Ok(Unpacked { raw: true, cookies: 0, logins: 0 });
+        return Ok(Unpacked { raw: true, cookies: 0, logins: 0, legacy_shardx });
     }
     cookies::forget_key(udd)?;
     let jar: Vec<cookies::Cookie> = read_json(&mut zip, COOKIES)?;
     let jar_n = if jar.is_empty() { 0 } else { cookies::import(udd, &jar)? };
     let logins: Vec<cookies::SavedLogin> = read_json(&mut zip, LOGINS)?;
     let logins_n = cookies::reseal_logins(udd, &logins)?;
-    Ok(Unpacked { raw: false, cookies: jar_n, logins: logins_n })
+    Ok(Unpacked { raw: false, cookies: jar_n, logins: logins_n, legacy_shardx })
 }
 
 fn read_json<T: serde::de::DeserializeOwned + Default, R: Read + io::Seek>(
@@ -427,7 +497,7 @@ mod tests {
 
         let udd = dir.join("udd");
         let got = unpack(&foreign, &udd).unwrap();
-        assert_eq!(got, Unpacked { raw: false, cookies: 2, logins: 1 });
+        assert_eq!(got, Unpacked { raw: false, cookies: 2, logins: 1, legacy_shardx: false });
         let back = cookies::export(&udd).unwrap();
         let mut pairs: Vec<_> = back.iter().map(|c| (c.domain.as_str(), c.name.as_str(), c.value.as_str())).collect();
         pairs.sort();
@@ -529,6 +599,49 @@ mod tests {
         z.finish().unwrap();
         let err = unpack(&zip_path, &dir.join("udd")).unwrap_err().to_string();
         assert!(err.contains("newer launcher"), "{err}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn chromix_format_2_pack_and_unpack_excludes_receipt_and_rejects_legacy_and_chrome() {
+        let dir = temp("chromix-fmt2");
+        let src = dir.join("src");
+        put(&src.join("Local State"), b"{}");
+        put(&src.join("Default/Preferences"), br#"{"chromix":1}"#);
+        put(&src.join(MIGRATION_RECEIPT), br#"{"migrated_at":1}"#);
+        cookies::import(&src, &jar()).unwrap();
+
+        let err = pack_for_engine(&src, &dir.join("bad.zip"), 1 << 20, BrowserEngine::Chrome).unwrap_err().to_string();
+        assert!(err.contains("Google Chrome"), "{err}");
+
+        let zip_v2 = dir.join("v2.zip");
+        pack_for_engine(&src, &zip_v2, 1 << 20, BrowserEngine::Chromix).unwrap();
+        let listed = names(&zip_v2);
+        assert!(!listed.iter().any(|n| n.contains(MIGRATION_RECEIPT)), "receipt must not be packed: {listed:?}");
+
+        let mut z = zip::ZipArchive::new(fs::File::open(&zip_v2).unwrap()).unwrap();
+        let manifest: Manifest = serde_json::from_reader(z.by_name(MANIFEST).unwrap()).unwrap();
+        assert_eq!(manifest.format, CHROMIX_FORMAT);
+        assert_eq!(manifest.engine.as_deref(), Some("chromix"));
+        drop(z);
+
+        // Legacy ShardX client rejects format 2; Chrome is refused defensively.
+        let err = unpack_for_engine(&zip_v2, &dir.join("udd-shardx"), BrowserEngine::ShardX).unwrap_err().to_string();
+        assert!(err.contains("newer launcher"), "{err}");
+        let err = unpack_for_engine(&zip_v2, &dir.join("udd-chrome"), BrowserEngine::Chrome).unwrap_err().to_string();
+        assert!(err.contains("Google Chrome"), "{err}");
+
+        // Chromix unpacks format 2 directly without setting legacy_shardx.
+        let got = unpack_for_engine(&zip_v2, &dir.join("udd-chromix"), BrowserEngine::Chromix).unwrap();
+        assert!(!got.legacy_shardx);
+        assert_eq!(fs::read(dir.join("udd-chromix/Default/Preferences")).unwrap(), br#"{"chromix":1}"#);
+
+        // Chromix unpacking format 1 flags legacy_shardx so open.rs runs verified-copy migration.
+        let zip_v1 = dir.join("v1.zip");
+        pack_for_engine(&src, &zip_v1, 1 << 20, BrowserEngine::ShardX).unwrap();
+        let got_v1 = unpack_for_engine(&zip_v1, &dir.join("udd-v1"), BrowserEngine::Chromix).unwrap();
+        assert!(got_v1.legacy_shardx);
+
         fs::remove_dir_all(&dir).unwrap();
     }
 }

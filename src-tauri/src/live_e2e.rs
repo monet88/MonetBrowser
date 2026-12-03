@@ -35,14 +35,28 @@ const ENV_FP: &str = "SHARDX_LIVE_FINGERPRINT";
 const ENV_ROLE: &str = "SHARDX_LIVE_ROLE";
 const ENV_ROOT: &str = "SHARDX_LIVE_ROOT";
 const ENV_NAME: &str = "SHARDX_LIVE_NAME";
+const ENV_ENGINE_KIND: &str = "SHARDX_LIVE_ENGINE_KIND";
+const ENV_CHROMIX_ZIP: &str = "SHARDX_CHROMIX_ZIP";
 /// A device's answers on stdout start with this; everything else is its log.
 const MARK: &str = "@@LIVE ";
 /// The library fingerprint every device creates its profiles from.
 const FP_ID: &str = "live-mac";
 
+fn live_engine_kind() -> crate::engine::BrowserEngine {
+    match std::env::var(ENV_ENGINE_KIND).as_deref() {
+        Ok("shardx") => crate::engine::BrowserEngine::ShardX,
+        Ok("chrome") => crate::engine::BrowserEngine::Chrome,
+        _ => crate::engine::BrowserEngine::Chromix,
+    }
+}
+
 /// The executable inside an app bundle, or the path as given.
 fn engine_binary(p: &Path) -> PathBuf {
     if p.extension().is_some_and(|e| e == "app") {
+        let chromix = p.join("Contents").join("MacOS").join("Chromium");
+        if chromix.is_file() {
+            return chromix;
+        }
         p.join("Contents").join("MacOS").join("ShardX")
     } else {
         p.to_path_buf()
@@ -52,6 +66,44 @@ fn engine_binary(p: &Path) -> PathBuf {
 /// `profiles/examples/mac-m2-air13.json` in a folder above the engine.
 fn fingerprint_near(engine: &Path) -> Option<PathBuf> {
     engine.ancestors().map(|a| a.join("profiles/examples/mac-m2-air13.json")).find(|p| p.is_file())
+}
+
+fn default_fingerprint_json() -> String {
+    json!({
+        "name": "Live Windows 11",
+        "timezone": "America/New_York",
+        "icu_locale": "en-US",
+        "webrtc": "auto",
+        "navigator": {
+            "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+            "platform": "Win32",
+            "hardware_concurrency": 8,
+            "device_memory": 8,
+            "language": "en-US",
+            "platform_version": "15.0.0"
+        },
+        "client_hints": {
+            "platform_version": "15.0.0"
+        },
+        "screen": {
+            "width": 1920,
+            "height": 1080,
+            "avail_width": 1920,
+            "avail_height": 1032,
+            "color_depth": 24,
+            "device_pixel_ratio": 1,
+            "refresh_rate": 60
+        },
+        "media_devices": { "audio_input_count": 1, "audio_output_count": 1, "video_input_count": 1 },
+        "geolocation": { "mode": "auto" },
+        "webgl": { "vendor": "Google Inc. (NVIDIA)", "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)" },
+        "noise": {
+            "canvas": { "enabled": true, "seed": 12345 },
+            "audio": { "enabled": true, "seed": 12346 },
+            "webgl": { "enabled": true, "seed": 12347 }
+        },
+        "blocked_ports": []
+    }).to_string()
 }
 
 /// An invite as the join form splits it: the address, and the token after "#".
@@ -108,10 +160,20 @@ mod device {
 
     /// The app's setup, the parts a launcher without a window runs.
     async fn setup(name: &str, engine: &Path, fp: &Path) -> Result<Value, String> {
+        let kind = live_engine_kind();
         let mut st = crate::settings_get()?;
-        st.browser_path = Some(engine.display().to_string());
+        st.browser_engine = Some(kind);
+        st.browser_path = if kind == crate::engine::BrowserEngine::ShardX {
+            Some(engine.display().to_string())
+        } else {
+            None
+        };
         crate::settings_save(st)?;
-        let text = std::fs::read_to_string(fp).map_err(|e| format!("{}: {e}", fp.display()))?;
+        let text = if fp.is_file() {
+            std::fs::read_to_string(fp).map_err(|e| format!("{}: {e}", fp.display()))?
+        } else {
+            default_fingerprint_json()
+        };
         crate::fingerprints::import(&text, Some(FP_ID.into())).map_err(|e| e.to_string())?;
         crate::team::set_device_name(name).map_err(|e| e.to_string())?;
         crate::space::live::set_tell(Arc::new(|event: &str, payload| record(event, payload)));
@@ -334,6 +396,13 @@ mod device {
                 let ids: Vec<String> = from(&a["ids"])?;
                 crate::profile_sync_set(ids, a["on"].as_bool().unwrap_or(true)).await.map(val)
             }
+            "set_engine" => {
+                let mut st = crate::settings_get()?;
+                st.browser_engine = from(&a["engine"])?;
+                st.chrome_path = from(&a["chrome_path"])?;
+                crate::settings_save(st)?;
+                Ok(Value::Null)
+            }
             other => Err(format!("harness: no command {other}")),
         }
     }
@@ -440,6 +509,179 @@ mod harness {
         std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
     }
 
+    pub fn udd_dir_for(data_root: &Path, kind: crate::engine::BrowserEngine, id: &str) -> PathBuf {
+        let dir = match kind {
+            crate::engine::BrowserEngine::ShardX => "user-data",
+            crate::engine::BrowserEngine::Chromix => "user-data-chromix",
+            crate::engine::BrowserEngine::Chrome => "user-data-chrome",
+        };
+        data_root.join(dir).join(id)
+    }
+
+    #[cfg(unix)]
+    fn to_pid_t(pid: u32) -> Option<libc::pid_t> {
+        libc::pid_t::try_from(pid).ok().filter(|&p| p > 0)
+    }
+
+    pub fn kill_pid_term(pid: u32) {
+        if pid == 0 {
+            return;
+        }
+        #[cfg(unix)]
+        if let Some(p) = to_pid_t(pid) {
+            // SAFETY: `p` is a positive `pid_t` validated above.
+            unsafe {
+                libc::kill(p, libc::SIGTERM);
+            }
+        }
+        #[cfg(windows)]
+        {
+            let _ = std::process::Command::new("taskkill")
+                .args(["/PID", &pid.to_string(), "/T"])
+                .output();
+        }
+    }
+
+    pub fn kill_pid_hard(pid: u32) {
+        if pid == 0 {
+            return;
+        }
+        #[cfg(unix)]
+        if let Some(p) = to_pid_t(pid) {
+            // SAFETY: `p` is a positive `pid_t` validated above.
+            unsafe {
+                libc::kill(p, libc::SIGKILL);
+            }
+        }
+        #[cfg(windows)]
+        // SAFETY: `OpenProcess`/`TerminateProcess`/`CloseHandle` use a valid PID and close the handle on all paths.
+        unsafe {
+            use windows_sys::Win32::Foundation::CloseHandle;
+            use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+            let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+            if !h.is_null() {
+                TerminateProcess(h, 1);
+                CloseHandle(h);
+            }
+        }
+    }
+
+    pub fn pid_alive(pid: u32) -> bool {
+        if pid == 0 {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            let Some(p) = to_pid_t(pid) else {
+                return false;
+            };
+            // SAFETY: signal 0 checks process existence for positive `p` without sending a signal.
+            unsafe { libc::kill(p, 0) == 0 }
+        }
+        #[cfg(windows)]
+        // SAFETY: `OpenProcess`/`WaitForSingleObject`/`CloseHandle` use a valid handle and close it before returning.
+        unsafe {
+            use windows_sys::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
+            use windows_sys::Win32::System::Threading::{
+                OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
+            };
+            let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if h.is_null() {
+                return false;
+            }
+            let alive = WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
+            CloseHandle(h);
+            alive
+        }
+    }
+
+    pub fn process_cmdline(pid: u32) -> String {
+        if pid == 0 {
+            return String::new();
+        }
+        #[cfg(unix)]
+        {
+            std::process::Command::new("ps")
+                .args(["-o", "command=", "-p", &pid.to_string()])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+                .unwrap_or_default()
+        }
+        #[cfg(windows)]
+        {
+            std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    &format!("(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"),
+                ])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .unwrap_or_default()
+        }
+    }
+
+    pub fn processes_matching(substr: &str) -> Vec<(u32, String)> {
+        #[cfg(unix)]
+        {
+            let ps = std::process::Command::new("ps")
+                .args(["-axo", "pid=,command="])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+                .unwrap_or_default();
+            ps.lines()
+                .filter(|l| l.contains(substr))
+                .filter_map(|l| {
+                    let l = l.trim();
+                    let (p, c) = l.split_once(' ')?;
+                    Some((p.trim().parse().ok()?, c.trim().to_string()))
+                })
+                .collect()
+        }
+        #[cfg(windows)]
+        {
+            let escaped = substr.replace('\'', "''");
+            let ps = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    &format!(
+                        "Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -and $_.CommandLine.Contains('{escaped}') }} | ForEach-Object {{ \"$($_.ProcessId)`t$($_.CommandLine)\" }}"
+                    ),
+                ])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+                .unwrap_or_default();
+            ps.lines()
+                .filter_map(|l| {
+                    let (p, c) = l.trim().split_once('\t')?;
+                    Some((p.trim().parse().ok()?, c.trim().to_string()))
+                })
+                .collect()
+        }
+    }
+
+    pub fn browsers_on(udd: &Path) -> Vec<u32> {
+        let mark = format!("--user-data-dir={}", udd.display());
+        processes_matching(&mark)
+            .into_iter()
+            .filter(|(_, cmd)| !cmd.contains("--type=") && !cmd.contains("--reap"))
+            .map(|(pid, _)| pid)
+            .collect()
+    }
+
+    pub fn reaper_active() -> bool {
+        !processes_matching("--reap").is_empty()
+    }
+
+    pub fn reaper_lines(needle: &str) -> Vec<String> {
+        processes_matching("--reap")
+            .into_iter()
+            .filter(|(_, cmd)| cmd.contains(needle))
+            .map(|(pid, cmd)| format!("{pid} {cmd}"))
+            .collect()
+    }
+
     fn append(path: &Path) -> std::fs::File {
         std::fs::OpenOptions::new().create(true).append(true).open(path).expect("a log file")
     }
@@ -512,11 +754,11 @@ mod harness {
             }
         }
 
-        /// SIGTERM, as `docker stop` asks; killed if it does not go.
+        /// SIGTERM (or kill on Windows), as `docker stop` asks; killed if it does not go.
         pub async fn stop(&mut self) {
             if let Some(mut c) = self.child.take() {
                 if let Some(pid) = c.id() {
-                    unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
+                    kill_pid_term(pid);
                 }
                 if tokio::time::timeout(Duration::from_secs(15), c.wait()).await.is_err() {
                     let _ = c.kill().await;
@@ -634,7 +876,7 @@ mod harness {
 
         /// kill -9: the launcher dies with whatever it has open.
         pub async fn kill9(mut self) {
-            unsafe { libc::kill(self.pid as libc::pid_t, libc::SIGKILL) };
+            kill_pid_hard(self.pid);
             let _ = self.child.wait().await;
         }
 
@@ -710,7 +952,24 @@ mod harness {
             while let Ok((conn, _)) = l.accept().await {
                 let seen = seen.clone();
                 tokio::spawn(async move {
-                    let _ = relay(conn, site_port, seen).await;
+                    let _ = relay(conn, site_port, seen, None).await;
+                });
+            }
+        });
+        Proxy { port, log }
+    }
+
+    pub async fn http_auth_proxy(site_port: u16, expected_basic_b64: String) -> Proxy {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let seen = log.clone();
+        tokio::spawn(async move {
+            while let Ok((conn, _)) = l.accept().await {
+                let seen = seen.clone();
+                let auth = expected_basic_b64.clone();
+                tokio::spawn(async move {
+                    let _ = relay(conn, site_port, seen, Some(auth)).await;
                 });
             }
         });
@@ -718,7 +977,12 @@ mod harness {
     }
 
     /// One request per connection: CONNECT is tunnelled, plain HTTP rewritten to origin form.
-    async fn relay(mut conn: tokio::net::TcpStream, site_port: u16, seen: Arc<Mutex<Vec<String>>>) -> std::io::Result<()> {
+    async fn relay(
+        mut conn: tokio::net::TcpStream,
+        site_port: u16,
+        seen: Arc<Mutex<Vec<String>>>,
+        expected_auth: Option<String>,
+    ) -> std::io::Result<()> {
         let mut buf = Vec::new();
         let mut chunk = [0u8; 8192];
         let head_end = loop {
@@ -740,7 +1004,24 @@ mod harness {
         let first = lines.next().unwrap_or_default();
         let mut parts = first.split_whitespace();
         let (method, target, version) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""), parts.next().unwrap_or("HTTP/1.1"));
-        seen.lock().unwrap().push(format!("{method} {target}"));
+        let rest_lines: Vec<&str> = lines.filter(|l| !l.is_empty()).collect();
+        if let Some(want) = &expected_auth {
+            let got = rest_lines.iter().find_map(|l| {
+                let (k, v) = l.split_once(':')?;
+                k.trim().eq_ignore_ascii_case("proxy-authorization").then(|| v.trim())
+            });
+            let expected_hdr = format!("Basic {want}");
+            if got != Some(expected_hdr.as_str()) {
+                seen.lock().unwrap().push(format!("407 {method} {target} got={got:?}"));
+                conn.write_all(
+                    b"HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"live\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                ).await?;
+                return Ok(());
+            }
+            seen.lock().unwrap().push(format!("AUTH-OK {method} {target}"));
+        } else {
+            seen.lock().unwrap().push(format!("{method} {target}"));
+        }
         let map = |host: &str, port: u16| -> (String, u16) {
             if host.ends_with(".test") {
                 ("127.0.0.1".into(), site_port)
@@ -765,7 +1046,7 @@ mod harness {
             path.push_str(q);
         }
         let mut out = format!("{method} {path} {version}\r\n");
-        for l in lines.filter(|l| !l.is_empty()) {
+        for l in rest_lines {
             let name = l.split(':').next().unwrap_or("").trim().to_ascii_lowercase();
             if !matches!(name.as_str(), "proxy-connection" | "connection" | "keep-alive" | "proxy-authorization") {
                 out.push_str(l);
@@ -778,6 +1059,130 @@ mod harness {
         up.write_all(&rest).await?;
         tokio::io::copy_bidirectional(&mut conn, &mut up).await?;
         Ok(())
+    }
+
+    pub async fn socks5_auth_proxy(site_port: u16, expected_user: String, expected_pass: String) -> Proxy {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let seen = log.clone();
+        tokio::spawn(async move {
+            while let Ok((conn, _)) = l.accept().await {
+                let seen = seen.clone();
+                let u = expected_user.clone();
+                let p = expected_pass.clone();
+                tokio::spawn(async move {
+                    let _ = socks5_relay(conn, site_port, seen, u, p).await;
+                });
+            }
+        });
+        Proxy { port, log }
+    }
+
+    async fn socks5_relay(
+        mut conn: tokio::net::TcpStream,
+        site_port: u16,
+        seen: Arc<Mutex<Vec<String>>>,
+        expected_user: String,
+        expected_pass: String,
+    ) -> std::io::Result<()> {
+        let mut hdr = [0u8; 2];
+        conn.read_exact(&mut hdr).await?;
+        if hdr[0] != 5 {
+            return Ok(());
+        }
+        let mut methods = vec![0u8; hdr[1] as usize];
+        conn.read_exact(&mut methods).await?;
+        if !methods.contains(&0x02) {
+            conn.write_all(&[0x05, 0xff]).await?;
+            return Ok(());
+        }
+        conn.write_all(&[0x05, 0x02]).await?;
+
+        // RFC 1929 username/password subnegotiation.
+        let mut av = [0u8; 2];
+        conn.read_exact(&mut av).await?;
+        if av[0] != 0x01 {
+            conn.write_all(&[0x01, 0x01]).await?;
+            return Ok(());
+        }
+        let mut ubuf = vec![0u8; av[1] as usize];
+        conn.read_exact(&mut ubuf).await?;
+        let mut plen = [0u8; 1];
+        conn.read_exact(&mut plen).await?;
+        let mut pbuf = vec![0u8; plen[0] as usize];
+        conn.read_exact(&mut pbuf).await?;
+        let u = String::from_utf8_lossy(&ubuf).to_string();
+        let p = String::from_utf8_lossy(&pbuf).to_string();
+        if u != expected_user || p != expected_pass {
+            seen.lock().unwrap().push(format!("SOCKS5-BAD-AUTH user={u}"));
+            conn.write_all(&[0x01, 0x01]).await?;
+            return Ok(());
+        }
+        conn.write_all(&[0x01, 0x00]).await?;
+
+        let mut req = [0u8; 4];
+        conn.read_exact(&mut req).await?;
+        if req[0] != 5 || req[1] != 1 {
+            conn.write_all(&[0x05, 0x07, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
+            return Ok(());
+        }
+        let host = match req[3] {
+            0x01 => {
+                let mut ip = [0u8; 4];
+                conn.read_exact(&mut ip).await?;
+                std::net::Ipv4Addr::from(ip).to_string()
+            }
+            0x03 => {
+                let mut l = [0u8; 1];
+                conn.read_exact(&mut l).await?;
+                let mut d = vec![0u8; l[0] as usize];
+                conn.read_exact(&mut d).await?;
+                String::from_utf8_lossy(&d).to_string()
+            }
+            0x04 => {
+                let mut ip = [0u8; 16];
+                conn.read_exact(&mut ip).await?;
+                std::net::Ipv6Addr::from(ip).to_string()
+            }
+            _ => return Ok(()),
+        };
+        let mut port_bytes = [0u8; 2];
+        conn.read_exact(&mut port_bytes).await?;
+        let dst_port = u16::from_be_bytes(port_bytes);
+        seen.lock().unwrap().push(format!("SOCKS5-AUTH-OK user={u} {host}:{dst_port}"));
+
+        let (up_host, up_port) = if host.ends_with(".test") {
+            ("127.0.0.1".to_string(), site_port)
+        } else {
+            (host, dst_port)
+        };
+        let mut up = tokio::net::TcpStream::connect((up_host.as_str(), up_port)).await?;
+        conn.write_all(&[0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 0]).await?;
+        tokio::io::copy_bidirectional(&mut conn, &mut up).await?;
+        Ok(())
+    }
+
+    pub async fn http_call(
+        method: reqwest::Method,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: Option<Vec<u8>>,
+    ) -> R<(u16, Value)> {
+        let client = reqwest::Client::builder().no_proxy().build().map_err(e2s)?;
+        let mut req = client.request(method, url);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        if let Some(b) = body {
+            req = req.body(b);
+        }
+        let resp = req.send().await.map_err(e2s)?;
+        let st = resp.status().as_u16();
+        let bytes = resp.bytes().await.map_err(e2s)?;
+        let val = serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).to_string()));
+        Ok((st, val))
     }
 
     // ---- a link that can be cut: a TCP relay in front of the team server ----
@@ -1074,6 +1479,7 @@ struct World {
     out: PathBuf,
     logs: PathBuf,
     engine: PathBuf,
+    engine_kind: crate::engine::BrowserEngine,
     fp: PathBuf,
     server: Server,
     site: harness::Site,
@@ -1249,7 +1655,7 @@ impl World {
     }
 
     fn pids_alive(pid: u32) -> bool {
-        unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+        harness::pid_alive(pid)
     }
 
     fn save(&self) {
@@ -1541,7 +1947,10 @@ async fn b_session_look(w: &mut World, id: &str) -> R<Value> {
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
-    let argv = std::process::Command::new("ps").args(["-o", "command=", "-p", &l["pid"].as_u64().unwrap_or(0).to_string()]).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+    let pid_arg = l["pid"].as_u64().unwrap_or(0) as u32;
+    let argv = tokio::task::spawn_blocking(move || harness::process_cmdline(pid_arg))
+        .await
+        .unwrap_or_default();
     let load = argv.split_whitespace().filter(|a| a.starts_with("--load-extension") || a.starts_with("--disable-extensions-except")).collect::<Vec<_>>().join(" ");
     w.b.call("stop", json!({ "id": id })).await?;
     let mut titles = Vec::new();
@@ -1619,8 +2028,7 @@ async fn t11(w: &mut World) -> R {
     w.set_in_browser(&ws, &base, "k9", "kill9").await?;
     let rev0 = w.row(&id).await?["session_rev"].as_u64().unwrap_or(0);
     let copy = w.copy_dir(w.a.as_ref().unwrap(), &id);
-    let reapers = String::from_utf8_lossy(&std::process::Command::new("pgrep").args(["-fl", "--", "--reap"]).output().map(|o| o.stdout).unwrap_or_default()).to_string();
-    let mine: Vec<&str> = reapers.lines().filter(|l| l.contains(&copy.display().to_string())).collect();
+    let mine = harness::reaper_lines(&copy.display().to_string());
     w.report.note(format!("A's reaper before the kill: {mine:?}"));
     let a_pid = w.a().pid;
     let t0 = Instant::now();
@@ -1692,18 +2100,27 @@ fn cookies_on_disk(udd: &Path, host: &str) -> Vec<String> {
     out
 }
 
-/// A personal profile on A: a cookie set, then closed five ways (the fifth a start with the bus, stopped by the bus quit); what its own store keeps each time.
+/// A personal profile on A: a cookie set, then closed; what its own store keeps each time.
 async fn d1(w: &mut World) -> R {
     let p = w.a().call("create_profile", json!({ "name": "Flush probe", "folder": "" })).await?;
     let id = p["id"].as_str().unwrap_or_default().to_string();
-    let udd = w.a.as_ref().unwrap().data().join("user-data").join(&id);
+    let udd = harness::udd_dir_for(&w.a.as_ref().unwrap().data(), w.engine_kind, &id);
     let base = w.site_url("");
-    // m4 starts with the bus, as the UI does: an engine that offers the quit is stopped by it.
+    let is_shardx = w.engine_kind == crate::engine::BrowserEngine::ShardX;
     let mut bus_quit = (false, false);
-    for (k, how, wait) in [("m0", "Stop (the launcher's)", 0u64), ("m1", "SIGINT", 0), ("m2", "CDP Browser.close", 0), ("m3", "Stop (the launcher's) after 35 s", 35), ("m4", "Stop of a bus start", 0)] {
+    let mut cases: Vec<(&str, &str, u64)> = vec![
+        ("m0", "Stop (the launcher's)", 0u64),
+        ("m1", "SIGINT/Term", 0),
+        ("m2", "CDP Browser.close", 0),
+        ("m3", "Stop (the launcher's) after 35 s", 35),
+    ];
+    if is_shardx {
+        cases.push(("m4", "Stop of a bus start", 0));
+    }
+    for (k, how, wait) in cases {
         let l = w.a().call(if k == "m4" { "launch_bus" } else { "launch" }, json!({ "id": id })).await?;
         let ws = l["ws"].as_str().ok_or("no CDP")?.to_string();
-        let pid = l["pid"].as_u64().unwrap_or(0) as i32;
+        let pid = l["pid"].as_u64().unwrap_or(0) as u32;
         w.set_in_browser(&ws, &base, k, "1").await?;
         tokio::time::sleep(Duration::from_secs(wait)).await;
         if k == "m4" {
@@ -1721,7 +2138,13 @@ async fn d1(w: &mut World) -> R {
         let t0 = Instant::now();
         match k {
             "m1" => {
-                unsafe { libc::kill(pid, libc::SIGINT) };
+                #[cfg(unix)]
+                if let Some(p) = libc::pid_t::try_from(pid).ok().filter(|&p| p > 0) {
+                    // SAFETY: `p` is a positive `pid_t` validated above.
+                    unsafe { libc::kill(p, libc::SIGINT) };
+                }
+                #[cfg(windows)]
+                let _ = tokio::task::spawn_blocking(move || harness::kill_pid_term(pid)).await;
                 w.a().call("wait_closed", json!({ "id": id, "since": since, "secs": 60 })).await?;
             }
             "m2" => {
@@ -1745,13 +2168,15 @@ async fn d1(w: &mut World) -> R {
         }
     }
     let row = |s: &str| w.report.rows.last().map(|r| r.evidence.iter().any(|e| e.starts_with(s) && e.contains("on disk: true"))).unwrap_or(false);
-    let (stop, int, close, late, bus) = (row("Stop (the launcher's): "), row("SIGINT"), row("CDP Browser.close"), row("Stop (the launcher's) after"), row("Stop of a bus start"));
+    let (stop, int, close, late, bus) = (row("Stop (the launcher's): "), row("SIGINT/Term"), row("CDP Browser.close"), row("Stop (the launcher's) after"), row("Stop of a bus start"));
     w.report.check(stop, "a cookie set just before the launcher's Stop is on disk after it");
-    w.report.check(int && close && late, format!("SIGINT kept it: {int}; Browser.close kept it: {close}; Stop after 35 s kept it: {late}"));
-    w.report.check(
-        bus_quit.0 && bus_quit.1 && bus,
-        format!("a bus start: the engine offered the quit: {}; Stop took it: {}; the cookie on disk: {bus}", bus_quit.0, bus_quit.1),
-    );
+    w.report.check(int && close && late, format!("SIGINT/Term kept it: {int}; Browser.close kept it: {close}; Stop after 35 s kept it: {late}"));
+    if is_shardx {
+        w.report.check(
+            bus_quit.0 && bus_quit.1 && bus,
+            format!("a bus start: the engine offered the quit: {}; Stop took it: {}; the cookie on disk: {bus}", bus_quit.0, bus_quit.1),
+        );
+    }
     Ok(())
 }
 
@@ -1995,18 +2420,13 @@ fn make_extension(dir: &Path, name: &str, mark: &str, value: &str) -> PathBuf {
 
 /// Browsers this run left behind: only ones started on a folder under `out`.
 fn kill_leftovers(out: &Path) {
-    let ps = std::process::Command::new("ps").args(["-axo", "pid=,command="]).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
     let mark = out.display().to_string();
-    for l in ps.lines() {
-        let l = l.trim();
-        let Some((pid, cmd)) = l.split_once(' ') else { continue };
-        // Browsers on a profile folder under `out`, and reapers of copies there.
+    for (pid, cmd) in harness::processes_matching(&mark) {
         let ours = cmd.contains(&format!("--user-data-dir={mark}")) || (cmd.contains("--reap") && cmd.contains(&mark));
         if ours {
-            if let Ok(pid) = pid.parse::<i32>() {
-                eprintln!("[live] leftover pid {pid}: {}", &cmd[..cmd.len().min(160)]);
-                unsafe { libc::kill(pid, libc::SIGTERM) };
-            }
+            let preview: String = cmd.chars().take(160).collect();
+            eprintln!("[live] leftover pid {pid}: {preview}");
+            harness::kill_pid_hard(pid);
         }
     }
 }
@@ -2020,10 +2440,20 @@ fn run() {
     };
     let engine = engine_binary(Path::new(&engine));
     assert!(engine.is_file(), "no engine at {}", engine.display());
-    let fp = std::env::var(ENV_FP).map(PathBuf::from).ok().or_else(|| fingerprint_near(&engine)).expect("a fingerprint: set SHARDX_LIVE_FINGERPRINT");
+    let engine_kind = live_engine_kind();
     let out = std::env::var(ENV_OUT)
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::temp_dir().join(format!("shardx-live-{}", uuid::Uuid::new_v4().simple())));
+    let fp = std::env::var(ENV_FP)
+        .map(PathBuf::from)
+        .ok()
+        .or_else(|| fingerprint_near(&engine))
+        .unwrap_or_else(|| {
+            let p = out.join("default-fp.json");
+            let _ = std::fs::create_dir_all(&out);
+            let _ = std::fs::write(&p, default_fingerprint_json());
+            p
+        });
     let logs = out.join("logs");
     std::fs::create_dir_all(&logs).unwrap();
     std::fs::create_dir_all(out.join("ext")).unwrap();
@@ -2061,6 +2491,7 @@ fn run() {
             out: out.clone(),
             logs: logs.clone(),
             engine: engine.clone(),
+            engine_kind,
             fp: fp.clone(),
             server,
             site,
@@ -2136,4 +2567,993 @@ fn run() {
     });
     kill_leftovers(&out);
     eprintln!("[live] evidence: {}", out.join("evidence.md").display());
+}
+
+// =====================================================================
+// Windows x64 Chromix + Google Chrome qualification suite
+// =====================================================================
+
+mod win_qual {
+    use super::*;
+    use crate::engine::BrowserEngine;
+    use crate::space::local::cookies::Cookie;
+    use crate::space::proxy::{ProxyEntry, ProxyKind};
+    use base64::Engine as _;
+    use harness::{cookie_pairs, Cdp, Dev, Report, Server, R};
+    use sha2::{Digest, Sha256};
+
+    fn sha256_file(path: &Path) -> R<(u64, String)> {
+        use std::io::Read;
+        let mut f = std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+        let mut hasher = Sha256::new();
+        let mut buf = vec![0u8; 1 << 20];
+        let mut total = 0u64;
+        loop {
+            let n = f.read(&mut buf).map_err(|e| format!("read {}: {e}", path.display()))?;
+            if n == 0 {
+                break;
+            }
+            total += n as u64;
+            hasher.update(&buf[..n]);
+        }
+        let hex: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        Ok((total, hex))
+    }
+
+    fn extract_chromix_zip(zip_path: &Path, dest_dir: &Path) -> R<()> {
+        let f = std::fs::File::open(zip_path).map_err(|e| format!("open zip: {e}"))?;
+        let mut zip = zip::ZipArchive::new(f).map_err(|e| format!("zip: {e}"))?;
+        for i in 0..zip.len() {
+            let mut entry = zip.by_index(i).map_err(|e| format!("zip entry: {e}"))?;
+            let Some(rel) = entry.enclosed_name() else { continue };
+            let rel_str = rel.to_string_lossy().replace('\\', "/");
+            let Some(sub) = rel_str.strip_prefix("chromix/") else { continue };
+            if sub.is_empty() {
+                continue;
+            }
+            let out_path = dest_dir.join(sub);
+            if entry.is_dir() {
+                std::fs::create_dir_all(&out_path).map_err(|e| e.to_string())?;
+            } else {
+                if let Some(p) = out_path.parent() {
+                    std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+                }
+                let mut out_f = std::fs::File::create(&out_path).map_err(|e| e.to_string())?;
+                std::io::copy(&mut entry, &mut out_f).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(())
+    }
+
+    fn count_files_dir(dir: &Path) -> u64 {
+        let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+        entries
+            .flatten()
+            .map(|e| match e.file_type() {
+                Ok(t) if t.is_dir() => count_files_dir(&e.path()),
+                Ok(_) => 1,
+                Err(_) => 0,
+            })
+            .sum()
+    }
+
+    async fn wait_closed_local(id: &str, within: Duration) -> R<()> {
+        let t0 = Instant::now();
+        while t0.elapsed() < within {
+            if !crate::process::Tracker::shared().is_running(id)
+                && !crate::launch::any_engine_lock_is_live(id)
+                && !crate::space::profile::any_unsealed()
+            {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        Err(format!("profile {id} remained running/locked after {within:?}"))
+    }
+
+    async fn create_local_profile(name: &str) -> R<String> {
+        let mut m = crate::library_profile(FP_ID, None)?;
+        m.insert("name".into(), Value::String(name.into()));
+        let t = crate::ticket(None).map_err(|e| e.to_string())?;
+        let meta = crate::save_profile_core(
+            None,
+            Value::Object(m),
+            true,
+            crate::space::Door("profile_save"),
+            &t,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        Ok(meta.id)
+    }
+
+    async fn cdp_set_cookie_and_ls(ws: &str, base: &str, k: &str, v: &str) -> R<()> {
+        let mut cdp = Cdp::connect(ws).await?;
+        let sid = cdp.open(&format!("{base}/set?k={k}&v={v}")).await?;
+        for _ in 0..50 {
+            if cdp.eval(&sid, "document.title", false).await? == json!("set-done") {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        Err("page /set did not reach set-done".into())
+    }
+
+    async fn cdp_read_site(ws: &str, base: &str) -> R<(Vec<String>, Value)> {
+        let host = url::Url::parse(base)
+            .ok()
+            .and_then(|u| u.host_str().map(String::from))
+            .unwrap_or_default();
+        let mut cdp = Cdp::connect(ws).await?;
+        let sid = cdp.open(&format!("{base}/")).await?;
+        let ls = cdp
+            .eval(&sid, "JSON.stringify(Object.assign({}, localStorage))", false)
+            .await?;
+        let ls_val: Value = serde_json::from_str(ls.as_str().unwrap_or("{}")).unwrap_or(Value::Null);
+        let cookies = cdp.cookies().await?;
+        Ok((cookie_pairs(&cookies, &host), ls_val))
+    }
+
+    async fn set_engine(eng: Option<BrowserEngine>, chrome_path: Option<String>, browser_path: Option<String>) -> R<()> {
+        let mut st = crate::settings_get()?;
+        st.browser_engine = eng;
+        st.chrome_path = chrome_path;
+        st.browser_path = browser_path;
+        crate::settings_save(st)
+    }
+
+    fn write_qual_report(report: &Report, filename_base: &str) {
+        let _ = std::fs::write(
+            report.out.join(format!("{filename_base}.json")),
+            serde_json::to_vec_pretty(&report.rows).unwrap(),
+        );
+        let mut md = String::from("| # | scenario | result | checks | evidence |\n|---|---|---|---|---|\n");
+        let cell = |s: &str| s.replace('|', "\\|").replace('\n', " ");
+        for r in &report.rows {
+            md.push_str(&format!(
+                "| {} | {} | {} | {} | {} |\n",
+                r.id,
+                cell(&r.scenario),
+                if r.pass { "PASS" } else { "FAIL" },
+                cell(&r.checks.join("<br>")),
+                cell(&r.evidence.join("<br>")),
+            ));
+        }
+        let _ = std::fs::write(report.out.join(format!("{filename_base}.md")), md);
+    }
+
+    pub async fn run_all(
+        out: PathBuf,
+        chromix_exe: PathBuf,
+        chromix_zip: PathBuf,
+        server_bin: PathBuf,
+    ) -> Report {
+        let mut report = Report { rows: Vec::new(), out: out.clone() };
+        let site = harness::site().await;
+        let http_proxy = harness::proxy(site.port).await;
+        let auth_b64 = base64::engine::general_purpose::STANDARD.encode("u1:p1");
+        let http_auth_proxy = harness::http_auth_proxy(site.port, auth_b64).await;
+        let socks5_auth_proxy = harness::socks5_auth_proxy(site.port, "u5".into(), "p5".into()).await;
+
+        let fp_path = out.join("win-fp.json");
+        std::fs::write(&fp_path, default_fingerprint_json()).unwrap();
+        let _ = crate::fingerprints::import(&default_fingerprint_json(), Some(FP_ID.into()));
+
+        // ---- W1: SHA-256 verification, cold install into runtime_dir, interrupted-swap recovery ----
+        report.begin("W1", "Chromix bundle SHA-256 verification, cold install & interrupted-install recovery");
+        let rt_dir = crate::runtime::runtime_dir().unwrap();
+        let chromix_live = rt_dir.join("Chromix-Windows");
+        let expected_sha = "ba5be91a09df9648f665ae9a6b680b512568543b3e46518aff46e0b5cab98557";
+        match sha256_file(&chromix_zip) {
+            Ok((size, digest)) => {
+                report.check(size == 216_671_038, format!("zip byte size == 216671038 (got {size})"));
+                report.check(digest == expected_sha, format!("zip sha256 == {expected_sha} (got {digest})"));
+                let ext_res = extract_chromix_zip(&chromix_zip, &chromix_live);
+                report.check(ext_res.is_ok(), format!("extracted chromix-win-x64.zip into {}: {ext_res:?}", chromix_live.display()));
+            }
+            Err(e) => {
+                report.check(false, format!("zip sha256 check failed: {e}"));
+            }
+        }
+        // Simulate interrupted swap (.Chromix-Windows.old + .Chromix-Windows.swap.json without live dir) and recover.
+        let old_dir = rt_dir.join(".Chromix-Windows.old");
+        let swap_journal = rt_dir.join(".Chromix-Windows.swap.json");
+        let part_file = rt_dir.join("chromix-win-x64.zip.part");
+        std::fs::write(&part_file, b"partial-aborted-download").unwrap();
+        if chromix_live.is_dir() {
+            std::fs::rename(&chromix_live, &old_dir).unwrap();
+            let old_files = count_files_dir(&old_dir);
+            let j = json!({
+                "old_files": old_files,
+                "record": {
+                    "etag": expected_sha,
+                    "version": "157.0.8103.78",
+                    "build": null
+                },
+                "done": false
+            });
+            std::fs::write(&swap_journal, j.to_string()).unwrap();
+            crate::runtime::recover_at_start();
+            // Wait for recover_at_start's background sweep to clean `.part` and release `install_lock`
+            for _ in 0..30 {
+                if !part_file.exists() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            // Also exercise post-swap manifest settlement (done=true journal left before saving manifest.json):
+            if chromix_live.is_dir() {
+                let j_done = json!({
+                    "old_files": old_files,
+                    "record": {
+                        "etag": expected_sha,
+                        "version": "157.0.8103.78",
+                        "build": null
+                    },
+                    "done": true
+                });
+                std::fs::write(&swap_journal, j_done.to_string()).unwrap();
+                crate::runtime::recover_at_start();
+            }
+        }
+        let installed = crate::runtime::is_engine_installed(BrowserEngine::Chromix);
+        let bin_path = crate::runtime::binary_for_engine(BrowserEngine::Chromix).ok();
+        let st_chromix = crate::runtime::status_for(BrowserEngine::Chromix);
+        report.check(installed && bin_path.as_ref().is_some_and(|p| p.is_file()), format!("recover_at_start restored Chromix-Windows: {bin_path:?}"));
+        report.check(!old_dir.exists() && !swap_journal.exists(), "interrupted swap journal and .old cleaned up");
+        report.check(
+            st_chromix.installed && st_chromix.installed_browser_etag.as_deref() == Some(expected_sha),
+            format!("status_for(Chromix).installed={} etag={:?}", st_chromix.installed, st_chromix.installed_browser_etag),
+        );
+        write_qual_report(&report, "chromix-evidence");
+
+        // ---- W2: Chromix -> Chrome -> Chromix isolation, session invariants & regular Chrome untouched ----
+        report.begin("W2", "Chromix -> Chrome -> Chromix isolation, running-session invariants, single-start refusal, Stop");
+        let p1 = create_local_profile("WinQual P1").await.unwrap();
+        let px_plain = crate::proxy_save(ProxyEntry {
+            id: String::new(),
+            name: "Local HTTP".into(),
+            kind: ProxyKind::Http,
+            host: "127.0.0.1".into(),
+            port: http_proxy.port,
+            username: String::new(),
+            password: String::new(),
+            country: String::new(),
+            notes: String::new(),
+        }, None).await.unwrap();
+        crate::profile_bind_proxy(p1.clone(), Some(px_plain.id.clone()), None).await.unwrap();
+
+        set_engine(Some(BrowserEngine::Chromix), None, Some(r"C:\nonexistent\ignored-browser.exe".into())).await.unwrap();
+        let l1 = crate::launch::launch_profile(&p1, true, false).await;
+        match l1 {
+            Ok(out1) => {
+                let ws1 = out1.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
+                let hits0 = http_proxy.log.lock().unwrap().len();
+                let set1 = cdp_set_cookie_and_ls(&ws1, &format!("http://live.test:{}", site.port), "eng", "chromix").await;
+                let hits: Vec<String> = http_proxy.log.lock().unwrap()[hits0..].iter().filter(|h| h.contains("live.test")).cloned().collect();
+                report.check(set1.is_ok() && !hits.is_empty(), format!("Chromix started with ignored browser_path and routed via proxy: {set1:?} hits={hits:?}"));
+                let _ = crate::process_kill(p1.clone()).await;
+                let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
+                let chromix_udd = crate::store::user_data_dir_for(&p1, BrowserEngine::Chromix).unwrap();
+                let chrome_udd = crate::store::user_data_dir_for(&p1, BrowserEngine::Chrome).unwrap();
+                report.check(chromix_udd.is_dir() && !chrome_udd.exists(), format!("Chromix UDD created, Chrome UDD absent: {}", chromix_udd.display()));
+            }
+            Err(e) => {
+                report.check(false, format!("Chromix launch failed: {e}"));
+            }
+        }
+
+        // Switch to Google Chrome (auto-detected, ignoring legacy browser_path).
+        let detected = crate::engine::detect_chrome();
+        report.note(format!("detect_chrome() = {detected:?}"));
+        if detected.is_some() {
+            set_engine(Some(BrowserEngine::Chrome), None, Some(r"C:\nonexistent\ignored-browser.exe".into())).await.unwrap();
+            let lc = crate::launch::launch_profile(&p1, true, false).await;
+            match lc {
+                Ok(outc) => {
+                    let wsc = outc.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
+                    let pid_c = outc.pid;
+                    let cmdline = tokio::task::spawn_blocking(move || harness::process_cmdline(pid_c))
+                        .await
+                        .unwrap_or_default();
+                    let chrome_udd = crate::store::user_data_dir_for(&p1, BrowserEngine::Chrome).unwrap();
+                    report.check(
+                        cmdline.contains(&chrome_udd.display().to_string()),
+                        format!("Chrome uses ShardBrowser-owned --user-data-dir (never regular Chrome UDD): {}", chrome_udd.display()),
+                    );
+                    let chrome_prefs: Value = std::fs::read_to_string(chrome_udd.join("Default/Preferences"))
+                        .ok()
+                        .and_then(|s| serde_json::from_str(&s).ok())
+                        .unwrap_or(Value::Null);
+                    report.check(
+                        chrome_prefs["webrtc"]["ip_handling_policy"] == json!("disable_non_proxied_udp"),
+                        format!("Chrome Preferences sets webrtc.ip_handling_policy=disable_non_proxied_udp: {:?}", chrome_prefs.get("webrtc")),
+                    );
+                    let read_empty = cdp_read_site(&wsc, &format!("http://live.test:{}", site.port)).await;
+                    report.check(
+                        read_empty.as_ref().is_ok_and(|(cookies_empty, ls_empty)| {
+                            !cookies_empty.iter().any(|c| c == "srv_eng=chromix") && ls_empty.get("ls_eng").is_none()
+                        }),
+                        format!("Chrome starts empty without Chromix cookies/storage: {read_empty:?}"),
+                    );
+                    let set_chrome = cdp_set_cookie_and_ls(&wsc, &format!("http://live.test:{}", site.port), "eng", "chrome").await;
+                    report.check(set_chrome.is_ok(), format!("Chrome set site cookie/storage cleanly: {set_chrome:?}"));
+
+                    // Settings edit while running must leave Chrome running; second Start refused; Stop kills Chrome.
+                    set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+                    report.check(
+                        crate::process::Tracker::shared().is_running(&p1) && harness::pid_alive(outc.pid),
+                        "changing Settings to Chromix while Chrome is running leaves Chrome session alive",
+                    );
+                    let second = crate::launch::launch_profile(&p1, true, false).await;
+                    report.check(second.is_err(), format!("second Start while Chrome running refused: {:?}", second.err()));
+                    let killed = crate::process_kill(p1.clone()).await.unwrap_or(false);
+                    let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
+                    report.check(killed && !harness::pid_alive(outc.pid), format!("Stop ended tracked Chrome pid {} (killed={killed})", outc.pid));
+                }
+                Err(e) => {
+                    report.check(false, format!("Chrome launch failed: {e}"));
+                }
+            }
+
+            // Switch back to Chromix: resumes Chromix data without Chrome data.
+            set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+            if let Ok(out2) = crate::launch::launch_profile(&p1, true, false).await {
+                let ws2 = out2.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
+                let read2 = cdp_read_site(&ws2, &format!("http://live.test:{}", site.port)).await;
+                report.check(
+                    read2.as_ref().is_ok_and(|(cookies2, ls2)| {
+                        cookies2.iter().any(|c| c == "srv_eng=chromix")
+                            && !cookies2.iter().any(|c| c == "srv_eng=chrome")
+                            && ls2["ls_eng"] == json!("chromix")
+                    }),
+                    format!("Chromix resumed own cookies/storage without Chrome leak: {read2:?}"),
+                );
+                let _ = crate::process_kill(p1.clone()).await;
+                let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
+            } else {
+                report.check(false, "Chromix restart after Chrome failed");
+            }
+        } else {
+            report.check(false, "Google Chrome not detected on host");
+        }
+        write_qual_report(&report, "chromix-evidence");
+
+        // ---- W3: Chrome refusals + Chromix HTTP-auth relay + Chromix SOCKS5-auth ----
+        report.begin("W3", "Chrome refusals (missing/invalid, auth proxy, webrtc=block, synced) & Chromix HTTP-auth + SOCKS5-auth proxies");
+        // Chrome refusals:
+        set_engine(Some(BrowserEngine::Chrome), Some(r"C:\nonexistent\bad-chrome.exe".into()), None).await.unwrap();
+        let r_missing = crate::launch::launch_profile(&p1, true, false).await;
+        report.check(
+            r_missing.as_ref().is_err_and(|e| e.to_string().contains("does not exist")),
+            format!("Chrome missing binary refused: {:?}", r_missing.err()),
+        );
+
+        set_engine(Some(BrowserEngine::Chrome), Some(chromix_exe.display().to_string()), None).await.unwrap();
+        let r_chromix_as_chrome = crate::launch::launch_profile(&p1, true, false).await;
+        report.check(
+            r_chromix_as_chrome
+                .as_ref()
+                .is_err_and(|e| {
+                    let s = e.to_string();
+                    s.contains("not Google Chrome") || s.contains("belongs to ShardX or Chromix")
+                }),
+            format!("Chrome rejects Chromix binary as invalid Chrome: {:?}", r_chromix_as_chrome.err()),
+        );
+
+        // Valid Chrome + authenticated HTTP proxy refusal:
+        let px_http_auth = crate::proxy_save(ProxyEntry {
+            id: String::new(),
+            name: "HTTP Auth".into(),
+            kind: ProxyKind::Http,
+            host: "127.0.0.1".into(),
+            port: http_auth_proxy.port,
+            username: "u1".into(),
+            password: "p1".into(),
+            country: String::new(),
+            notes: String::new(),
+        }, None).await.unwrap();
+        crate::profile_bind_proxy(p1.clone(), Some(px_http_auth.id.clone()), None).await.unwrap();
+        set_engine(Some(BrowserEngine::Chrome), None, None).await.unwrap();
+        let r_auth = crate::launch::launch_profile(&p1, true, false).await;
+        report.check(
+            r_auth.as_ref().is_err_and(|e| e.to_string().contains("proxies that require authentication")),
+            format!("Chrome auth proxy refused: {:?}", r_auth.err()),
+        );
+
+        // Valid Chrome + unauth proxy + webrtc=block refusal:
+        crate::profile_bind_proxy(p1.clone(), Some(px_plain.id.clone()), None).await.unwrap();
+        let mut p1_raw = crate::profile_get(p1.clone()).await.unwrap();
+        p1_raw["webrtc"] = json!("block");
+        let t = crate::ticket(None).unwrap();
+        crate::save_profile_core(None, p1_raw.clone(), false, crate::space::Door("profile_save"), &t).await.unwrap();
+        let r_webrtc = crate::launch::launch_profile(&p1, true, false).await;
+        report.check(
+            r_webrtc.as_ref().is_err_and(|e| e.to_string().contains("WebRTC \"block\" policy")),
+            format!("Chrome webrtc=block refused: {:?}", r_webrtc.err()),
+        );
+
+        // Restore webrtc=auto; synced & team profile refusals on Chrome are verified against real team-server in W6.
+        let mut p1_raw = crate::profile_get(p1.clone()).await.unwrap();
+        p1_raw["webrtc"] = json!("auto");
+        let t = crate::ticket(None).unwrap();
+        crate::save_profile_core(None, p1_raw, false, crate::space::Door("profile_save"), &t).await.unwrap();
+
+        // Chromix HTTP-auth proxy (via proxy_relay.rs):
+        set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+        crate::profile_bind_proxy(p1.clone(), Some(px_http_auth.id.clone()), None).await.unwrap();
+        match crate::launch::launch_profile(&p1, true, false).await {
+            Ok(out_ha) => {
+                let ws_ha = out_ha.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
+                let l0 = http_auth_proxy.log.lock().unwrap().len();
+                let res1 = cdp_set_cookie_and_ls(&ws_ha, &format!("http://live.test:{}", site.port), "httpauth", "ok").await;
+                let res2 = cdp_read_site(&ws_ha, &format!("http://live.test:{}", site.port)).await;
+                let logs = http_auth_proxy.log.lock().unwrap()[l0..].to_vec();
+                let auth_hits = logs.iter().filter(|l| l.starts_with("AUTH-OK ") && l.contains("live.test")).count();
+                report.check(
+                    res1.is_ok()
+                        && res2.as_ref().is_ok_and(|(c, ls)| c.iter().any(|x| x == "srv_httpauth=ok") && ls["ls_httpauth"] == json!("ok"))
+                        && auth_hits >= 2,
+                    format!("Chromix HTTP-auth via proxy_relay succeeded across 2 requests (keep-alive/reused auth): res1={res1:?} res2={res2:?} auth_hits={auth_hits} logs={logs:?}"),
+                );
+                let _ = crate::process_kill(p1.clone()).await;
+                let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
+            }
+            Err(e) => {
+                report.check(false, format!("Chromix HTTP-auth launch failed: {e}"));
+            }
+        }
+
+        // Chromix SOCKS5-auth proxy (via CHROMIX_SOCKS5_AUTH):
+        let px_socks_auth = crate::proxy_save(ProxyEntry {
+            id: String::new(),
+            name: "SOCKS5 Auth".into(),
+            kind: ProxyKind::Socks5,
+            host: "127.0.0.1".into(),
+            port: socks5_auth_proxy.port,
+            username: "u5".into(),
+            password: "p5".into(),
+            country: String::new(),
+            notes: String::new(),
+        }, None).await.unwrap();
+        crate::profile_bind_proxy(p1.clone(), Some(px_socks_auth.id.clone()), None).await.unwrap();
+        match crate::launch::launch_profile(&p1, true, false).await {
+            Ok(out_sa) => {
+                let ws_sa = out_sa.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
+                let l0 = socks5_auth_proxy.log.lock().unwrap().len();
+                let res = cdp_set_cookie_and_ls(&ws_sa, &format!("http://live.test:{}", site.port), "socksauth", "ok").await;
+                let logs = socks5_auth_proxy.log.lock().unwrap()[l0..].to_vec();
+                let authed = logs.iter().any(|l| l.contains("SOCKS5-AUTH-OK user=u5") && l.contains("live.test"));
+                report.check(res.is_ok() && authed, format!("Chromix SOCKS5-auth via CHROMIX_SOCKS5_AUTH succeeded: res={res:?} logs={logs:?}"));
+                let _ = crate::process_kill(p1.clone()).await;
+                let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
+            }
+            Err(e) => {
+                report.check(false, format!("Chromix SOCKS5-auth launch failed: {e}"));
+            }
+        }
+        crate::profile_bind_proxy(p1.clone(), Some(px_plain.id.clone()), None).await.unwrap();
+        write_qual_report(&report, "chromix-evidence");
+
+        // ---- W4: Local API /start & /stop, standard-CDP automation, protected Profile, data_root move, Trash/restore ----
+        report.begin("W4", "Local API /profiles/:id/start & /stop, standard-CDP automation, protected Profile, data_root move, Trash/restore");
+        let api_port = harness::free_port();
+        let secret = "win-qual-secret-0123456789abcdef".to_string();
+        let jwt = crate::api::long_lived_token(&secret).unwrap();
+        let api_task = tokio::spawn(crate::api::serve(secret, api_port));
+        let auth_hdr = format!("Bearer {jwt}");
+        let mut api_ready = false;
+        for _ in 0..30 {
+            if let Ok((200, _)) = harness::http_call(reqwest::Method::GET, &format!("http://127.0.0.1:{api_port}/health"), &[], None).await {
+                api_ready = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        report.check(api_ready, format!("local API health ready on 127.0.0.1:{api_port}"));
+
+        let (st_start, body_start) = harness::http_call(
+            reqwest::Method::POST,
+            &format!("http://127.0.0.1:{api_port}/profiles/{p1}/start"),
+            &[("Authorization", &auth_hdr)],
+            Some(b"{}".to_vec()),
+        ).await.unwrap_or((0, Value::Null));
+        report.check(st_start == 200 && body_start["pid"].as_u64().is_some(), format!("POST /profiles/:id/start -> {st_start} {body_start}"));
+
+        // Standard-CDP automation flow on the running Chromix profile:
+        let ws_api = body_start["cdp_url"].as_str().or_else(|| body_start["ws"].as_str()).map(String::from);
+        let ws_attach = ws_api.or_else(|| {
+            crate::process::Tracker::shared()
+                .cdp(&p1)
+                .map(|c| c.web_socket_debugger_url)
+        });
+        if let Some(ws_u) = ws_attach {
+            #[cfg(feature = "automation")]
+            {
+                let attach_res = crate::cdp::attach(p1.clone(), ws_u, |_| {}).await;
+                let nav_res = crate::cdp::page_call(&p1, "Page.navigate", json!({ "url": format!("http://127.0.0.1:{}/", site.port) })).await;
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                let script_res = crate::cdp::page_call(&p1, "Script.run", json!({ "source": "document.title", "world": "main" })).await;
+                let refused_proxy = crate::cdp::page_call(&p1, "Traffic.setProxy", json!({})).await;
+                let refused_touch = crate::cdp::page_call(&p1, "Motion.touchTap", json!({ "x": 10, "y": 10 })).await;
+                crate::cdp::detach(&p1);
+                report.check(
+                    attach_res.is_ok() && nav_res.is_ok() && script_res.as_ref().is_ok_and(|v| v["result"] == json!("live")),
+                    format!("standard-CDP flow (Page.navigate + Script.run fallback) succeeded: attach={attach_res:?} nav={nav_res:?} script={script_res:?}"),
+                );
+                report.check(
+                    refused_proxy.is_err() && refused_touch.is_err(),
+                    format!("unsupported ShardX CDP steps explicitly refused: Traffic.setProxy={:?}, Motion.touchTap={:?}", refused_proxy.err(), refused_touch.err()),
+                );
+            }
+            #[cfg(not(feature = "automation"))]
+            {
+                let mut cdp = Cdp::connect(&ws_u).await.unwrap();
+                let sid = cdp.open(&format!("http://127.0.0.1:{}/", site.port)).await.unwrap();
+                let title = cdp.eval(&sid, "document.title", false).await.unwrap_or(Value::Null);
+                let traffic_err = cdp.call("Traffic.setProxy", json!({}), Some(&sid)).await;
+                report.check(
+                    title == json!("live") && traffic_err.is_err(),
+                    format!("standard CDP flow verified on Chromix (title={title}); Traffic.setProxy absent={:?} (runner/cdp.rs gated behind automation/nasm)", traffic_err.err()),
+                );
+            }
+        } else {
+            report.check(false, "no CDP websocket available for automation check");
+        }
+
+        let res_stop = harness::http_call(
+            reqwest::Method::POST,
+            &format!("http://127.0.0.1:{api_port}/profiles/{p1}/stop"),
+            &[("Authorization", &auth_hdr)],
+            None,
+        ).await;
+        let st_stop = res_stop.as_ref().map(|(s, _)| *s).unwrap_or(0);
+        let _ = wait_closed_local(&p1, Duration::from_secs(30)).await;
+        report.check(st_stop == 200, format!("POST /profiles/:id/stop -> {res_stop:?}"));
+        api_task.abort();
+
+        // Protected profile across engines + launch + data_root move + Trash/restore:
+        let p2 = create_local_profile("WinQual Protected").await.unwrap();
+        let p2_chromix = crate::store::user_data_dir_for(&p2, BrowserEngine::Chromix).unwrap();
+        let p2_chrome = crate::store::user_data_dir_for(&p2, BrowserEngine::Chrome).unwrap();
+        std::fs::create_dir_all(p2_chromix.join("Default")).unwrap();
+        std::fs::create_dir_all(p2_chrome.join("Default")).unwrap();
+        std::fs::write(p2_chromix.join("Default/Preferences"), br#"{"cx":1}"#).unwrap();
+        std::fs::write(p2_chrome.join("Default/Preferences"), br#"{"gc":1}"#).unwrap();
+        crate::profile_protect(p2.clone(), "eight-plus-chars".into()).await.unwrap();
+        let sealed_cx = crate::space::local::protect::data_path_for(&p2, BrowserEngine::Chromix).unwrap();
+        let sealed_gc = crate::space::local::protect::data_path_for(&p2, BrowserEngine::Chrome).unwrap();
+        report.check(
+            sealed_cx.is_file() && sealed_gc.is_file() && !p2_chromix.exists() && !p2_chrome.exists(),
+            "protect sealed both Chromix and Chrome UDDs and wiped plaintext dirs",
+        );
+
+        let wrong_pw = crate::launch::launch_profile_unlocked(&p2, true, false, 0, "", Some("wrong-pw")).await;
+        report.check(wrong_pw.is_err(), format!("protected Chromix start refused wrong password: {:?}", wrong_pw.err()));
+        let right_pw = crate::launch::launch_profile_unlocked(&p2, true, false, 0, "", Some("eight-plus-chars")).await;
+        report.check(right_pw.is_ok(), format!("protected Chromix start unlocked with password: {:?}", right_pw.as_ref().err()));
+        let _ = crate::process_kill(p2.clone()).await;
+        let _ = wait_closed_local(&p2, Duration::from_secs(30)).await;
+        report.check(!p2_chromix.exists() && sealed_cx.is_file(), "protected Chromix UDD re-sealed on Stop");
+
+        // data_root move via migrate::run_with:
+        let moved_root = out.join("moved-data-root");
+        let moved_n = crate::migrate::run_with(&moved_root, &|_| {});
+        report.check(
+            moved_n.is_ok()
+                && moved_root.join("user-data-chromix").join(&p1).is_dir()
+                && moved_root.join("user-data-chrome").join(&p1).is_dir()
+                && moved_root.join("protected").join(format!("{p2}.chromix.data")).is_file(),
+            format!("data_root move preserved Chromix, Chrome, and protected dirs: {moved_n:?}"),
+        );
+
+        // Trash/restore across both Engine data dirs on P1:
+        let p1_cx_marker = crate::store::user_data_dir_for(&p1, BrowserEngine::Chromix).unwrap().join("Default/Preferences");
+        let p1_gc_marker = crate::store::user_data_dir_for(&p1, BrowserEngine::Chrome).unwrap().join("Default/Preferences");
+        let had_cx = p1_cx_marker.is_file();
+        let had_gc = p1_gc_marker.is_file();
+        crate::profile_delete(p1.clone(), None).await.unwrap();
+        let trashed = crate::trash_list().unwrap();
+        report.check(
+            trashed.iter().any(|t| t.id == p1) && !p1_cx_marker.exists() && !p1_gc_marker.exists(),
+            "profile_delete moved P1 to Trash and removed both Engine UDDs",
+        );
+        crate::trash_restore(p1.clone(), None).unwrap();
+        report.check(
+            (!had_cx || p1_cx_marker.is_file()) && (!had_gc || p1_gc_marker.is_file()),
+            format!("trash_restore restored both Chromix (had={had_cx}, now={}) and Chrome (had={had_gc}, now={}) UDDs", p1_cx_marker.is_file(), p1_gc_marker.is_file()),
+        );
+        write_qual_report(&report, "chromix-evidence");
+
+        // ---- W5: Verified-copy ShardX 158 -> Chromix 157 migration, failure recovery & rollback ----
+        report.begin("W5", "Verified-copy ShardX 158 -> Chromix 157 migration (cookies, logins, storage, extension, protected), failure recovery, rollback");
+        let p3 = create_local_profile("WinQual ShardX158").await.unwrap();
+        let p3_sx = crate::store::user_data_dir_for(&p3, BrowserEngine::ShardX).unwrap();
+        std::fs::create_dir_all(p3_sx.join("Default/Local Storage/leveldb")).unwrap();
+        std::fs::create_dir_all(p3_sx.join("Default/Extensions/liveext/1.0")).unwrap();
+        std::fs::write(p3_sx.join("Default/Preferences"), br#"{"profile":{"name":"sx158"}}"#).unwrap();
+        std::fs::write(p3_sx.join("Default/Local Storage/leveldb/000003.log"), b"ls158").unwrap();
+        std::fs::write(p3_sx.join("Default/Extensions/liveext/1.0/manifest.json"), b"{}").unwrap();
+        crate::space::local::cookies::import(&p3_sx, &[Cookie {
+            domain: "127.0.0.1".into(),
+            name: "srv_mig".into(),
+            value: "from158".into(),
+            path: "/".into(),
+            expires: Some(4_000_000_000.0),
+            secure: false,
+            http_only: true,
+            same_site: Some("Lax".into()),
+        }]).unwrap();
+        // Bump Cookies schema to v25 to force real logical cookie re-import fallback (158 -> 157).
+        {
+            let conn = rusqlite::Connection::open(p3_sx.join("Default/Cookies")).unwrap();
+            conn.execute("UPDATE meta SET value = '25' WHERE key = 'version'", []).unwrap();
+            conn.execute("UPDATE meta SET value = '25' WHERE key = 'last_compatible_version'", []).unwrap();
+        }
+        // Seed Login Data + History with 158 bumped last_compatible_version.
+        {
+            let lconn = rusqlite::Connection::open(p3_sx.join("Default/Login Data")).unwrap();
+            lconn.execute_batch(
+                "CREATE TABLE logins (id INTEGER PRIMARY KEY, origin_url TEXT, username_value TEXT, password_value BLOB);\
+                 INSERT INTO logins VALUES (1, 'https://example.test', 'alice', X'763130');\
+                 CREATE TABLE meta (key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR);\
+                 INSERT INTO meta VALUES ('version', '42'), ('last_compatible_version', '42');"
+            ).unwrap();
+            let hconn = rusqlite::Connection::open(p3_sx.join("Default/History")).unwrap();
+            hconn.execute_batch(
+                "CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT);\
+                 INSERT INTO urls VALUES (1, 'https://example.test/');\
+                 CREATE TABLE meta (key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR);\
+                 INSERT INTO meta VALUES ('version', '70'), ('last_compatible_version', '70');"
+            ).unwrap();
+        }
+
+        // Launch P3 on real Chromix 157: triggers verified-copy migration and opens migrated cookies in real browser!
+        set_engine(Some(BrowserEngine::Chromix), None, None).await.unwrap();
+        match crate::launch::launch_profile(&p3, true, false).await {
+            Ok(out3) => {
+                let ws3 = out3.cdp.as_ref().map(|c| c.web_socket_debugger_url.clone()).unwrap_or_default();
+                let (cookies3, _) = cdp_read_site(&ws3, &format!("http://127.0.0.1:{}", site.port)).await.unwrap_or_default();
+                let _ = crate::process_kill(p3.clone()).await;
+                let _ = wait_closed_local(&p3, Duration::from_secs(30)).await;
+                let p3_cx = crate::store::user_data_dir_for(&p3, BrowserEngine::Chromix).unwrap();
+                report.check(
+                    cookies3.iter().any(|c| c == "srv_mig=from158"),
+                    format!("real Chromix 157 loaded migrated ShardX 158 cookie: {cookies3:?}"),
+                );
+                report.check(
+                    p3_cx.join(crate::profile_migration::RECEIPT_FILE).is_file()
+                        && p3_cx.join("Default/Extensions/liveext/1.0/manifest.json").is_file()
+                        && p3_sx.join("Default/Cookies").is_file(),
+                    "migration receipt & extensions present in Chromix UDD; original ShardX UDD untouched",
+                );
+            }
+            Err(e) => {
+                report.check(false, format!("Chromix launch of ShardX 158 fixture failed: {e}"));
+            }
+        }
+
+        // Protected ShardX 158 -> Chromix 157 migration:
+        let p4 = create_local_profile("WinQual Prot158").await.unwrap();
+        let p4_sx = crate::store::user_data_dir_for(&p4, BrowserEngine::ShardX).unwrap();
+        std::fs::create_dir_all(p4_sx.join("Default")).unwrap();
+        crate::space::local::cookies::import(&p4_sx, &[Cookie {
+            domain: "127.0.0.1".into(),
+            name: "srv_prot".into(),
+            value: "p158".into(),
+            path: "/".into(),
+            expires: Some(4_000_000_000.0),
+            secure: false,
+            http_only: false,
+            same_site: None,
+        }]).unwrap();
+        crate::profile_protect(p4.clone(), "eight-plus-chars".into()).await.unwrap();
+        crate::profile_migration::ensure_chromix_migrated(&p4, Some("eight-plus-chars")).unwrap();
+        report.check(
+            crate::space::local::protect::data_path_for(&p4, BrowserEngine::ShardX).unwrap().is_file()
+                && crate::space::local::protect::data_path_for(&p4, BrowserEngine::Chromix).unwrap().is_file(),
+            "protected ShardX fixture migrated to protected/<id>.chromix.data with .data intact",
+        );
+
+        // Corrupt ShardX SQLite failure recovery:
+        let p5 = create_local_profile("WinQual Corrupt158").await.unwrap();
+        let p5_sx = crate::store::user_data_dir_for(&p5, BrowserEngine::ShardX).unwrap();
+        std::fs::create_dir_all(p5_sx.join("Default")).unwrap();
+        std::fs::write(p5_sx.join("Default/History"), b"corrupt-sqlite").unwrap();
+        let fail_mig = crate::launch::launch_profile(&p5, true, false).await;
+        report.check(
+            fail_mig.is_err()
+                && !crate::store::user_data_dir_for(&p5, BrowserEngine::Chromix).unwrap().exists()
+                && p5_sx.join("Default/History").is_file(),
+            format!("corrupt migration refused cleanly without creating Chromix UDD: {:?}", fail_mig.err()),
+        );
+
+        // Rollback verification on P3: clear engine selection back to default (ShardX), confirm ShardX and Chromix dirs remain separate.
+        set_engine(None, None, None).await.unwrap();
+        let p3_cx = crate::store::user_data_dir_for(&p3, BrowserEngine::Chromix).unwrap();
+        let p3_sx_conn = rusqlite::Connection::open_with_flags(
+            p3_sx.join("Default/Cookies"),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        ).unwrap();
+        let sx_ver: String = p3_sx_conn.query_row("SELECT value FROM meta WHERE key='version'", [], |r| r.get(0)).unwrap();
+        report.check(
+            sx_ver == "25" && p3_cx.is_dir(),
+            format!("rollback keeps original ShardX v{sx_ver} store intact and leaves Chromix dir separate"),
+        );
+        write_qual_report(&report, "chromix-evidence");
+
+        // ---- W6: Two-client team-server Sync & team handoff + FORMAT==1 426 rejection + abort recovery ----
+        report.begin("W6", "Two-client team-server Chromix Sync & team handoff + FORMAT==1 426 rejection + abort recovery");
+        let _ = std::fs::remove_dir_all(out.join("w6-server-data"));
+        let _ = std::fs::remove_dir_all(out.join("w6-devices"));
+        let logs = out.join("w6-logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        let mut srv = Server {
+            bin: server_bin,
+            data: out.join("w6-server-data"),
+            port: harness::free_port(),
+            log: logs.join("server.log"),
+            child: None,
+            env: Vec::new(),
+        };
+        let invite = srv.start().await.ok().flatten().unwrap_or_default();
+        if invite.is_empty() {
+            report.check(false, "team-server failed to start or emit admin invite");
+            write_qual_report(&report, "chromix-evidence");
+            return report;
+        }
+        let srv_url = srv.url();
+        let admin_tok = split_invite(&invite).map(|(_, t)| t).unwrap_or_default();
+        let learn = crate::space::client::TeamClient::new(&srv_url, &admin_tok, "win-qual").unwrap();
+        learn.call(crate::space::client::Method::GET, "/health", None).await.unwrap();
+        let key = learn.server_key().unwrap();
+
+        let how = harness::Spawn { engine: &chromix_exe, fp: &fp_path, logs: &logs };
+        let mut admin = Dev::spawn("Admin", "w6-admin", out.join("w6-devices/admin"), &how).await.unwrap();
+        let mut dev_a = Dev::spawn("Device A", "w6-a", out.join("w6-devices/a"), &how).await.unwrap();
+        let mut dev_b = Dev::spawn("Device B", "w6-b", out.join("w6-devices/b"), &how).await.unwrap();
+
+        admin.call("join", json!({ "invite": invite })).await.unwrap();
+        admin.call("admin_folder_create", json!({ "name": "Qual" })).await.unwrap();
+        let ma = admin.call("admin_member_create", json!({ "name": "Member A" })).await.unwrap();
+        let mb = admin.call("admin_member_create", json!({ "name": "Member B" })).await.unwrap();
+        let id_a = ma["member"]["id"].as_str().unwrap().to_string();
+        let id_b = mb["member"]["id"].as_str().unwrap().to_string();
+        admin.call("admin_set_grants", json!({ "member": id_a, "grants": grant(team_scope(), &["see", "create", "edit", "start", "cookies"]) })).await.unwrap();
+        admin.call("admin_set_grants", json!({ "member": id_b, "grants": grant(team_scope(), &["see", "start", "cookies"]) })).await.unwrap();
+        let inv_a = ma["invite"].as_str().unwrap().to_string();
+        let inv_b = mb["invite"].as_str().unwrap().to_string();
+        let tok_a = split_invite(&inv_a).map(|(_, t)| t).unwrap();
+        let tok_b = split_invite(&inv_b).map(|(_, t)| t).unwrap();
+        let st_a = dev_a.call("join", json!({ "invite": inv_a })).await.unwrap();
+        dev_b.call("join", json!({ "invite": inv_b })).await.unwrap();
+        let team_id = st_a["space"]["team_id"].as_str().unwrap().to_string();
+
+        // Team handoff on Chromix: A opens PT -> sets cookie -> closes -> B opens PT and sees cookie.
+        let pt_row = dev_a.call("create_profile", json!({ "name": "W6 Team Chromix", "folder": "Qual" })).await.unwrap();
+        let pt = pt_row["id"].as_str().unwrap().to_string();
+        let la = dev_a.call("launch", json!({ "id": pt })).await.unwrap();
+        let wsa = la["ws"].as_str().unwrap().to_string();
+        cdp_set_cookie_and_ls(&wsa, &format!("http://127.0.0.1:{}", site.port), "w6team", "fromA").await.unwrap();
+        dev_a.call("stop", json!({ "id": pt })).await.unwrap();
+
+        let client_a = crate::space::client::TeamClient::held_to(&srv_url, &tok_a, &dev_a.device_id, &key);
+        let (_, prow_raw) = client_a.raw(crate::space::client::Method::GET, &format!("/profiles/{pt}"), None).await.unwrap();
+        let prow: Value = serde_json::from_slice(&prow_raw).unwrap();
+        report.check(prow["session_rev"] == json!(1), format!("team Chromix upload bumped session_rev to 1: {prow}"));
+
+        // Legacy FORMAT == 1 client rejection (426 Upgrade Required) on /lease and /session:
+        let legacy_client = crate::space::client::TeamClient::held_to(&srv_url, &tok_b, "legacy-device", &key);
+        let legacy_req = |method: &str, path: &str, body: Option<&str>, fmt_hdr: Option<&str>| {
+            let cli = &legacy_client;
+            let host_port = format!("127.0.0.1:{}", srv.port);
+            let tok = tok_b.clone();
+            let method = method.to_string();
+            let path = path.to_string();
+            let body = body.map(str::to_string);
+            let fmt_hdr = fmt_hdr.map(str::to_string);
+            async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let mut s = cli.wire_stream().await.map_err(|e| e.to_string())?;
+                let b = body.unwrap_or_default();
+                let mut req = format!(
+                    "{method} {path} HTTP/1.1\r\nHost: {host_port}\r\nAuthorization: Bearer {tok}\r\nX-Device-Id: legacy-device\r\n"
+                );
+                if let Some(f) = fmt_hdr {
+                    req.push_str(&format!("X-ShardBrowser-Session-Formats: {f}\r\n"));
+                }
+                if !b.is_empty() {
+                    req.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", b.len()));
+                }
+                req.push_str("Connection: close\r\n\r\n");
+                req.push_str(&b);
+                s.write_all(req.as_bytes()).await.map_err(|e| e.to_string())?;
+                let mut out = Vec::new();
+                let _ = tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await;
+                let text = String::from_utf8_lossy(&out).to_string();
+                Ok::<String, String>(text)
+            }
+        };
+        let legacy_lease = legacy_req("POST", &format!("/profiles/{pt}/lease"), Some(r#"{"device_name":"Old Mac"}"#), Some("1")).await.unwrap_or_default();
+        let legacy_get = legacy_req("GET", &format!("/profiles/{pt}/session"), None, Some("1")).await.unwrap_or_default();
+        let legacy_no_hdr = legacy_req("POST", &format!("/profiles/{pt}/lease"), Some(r#"{"device_name":"Old Mac"}"#), None).await.unwrap_or_default();
+        let is_426 = |resp: &str| resp.lines().next().is_some_and(|l| l.contains("426")) && resp.contains("Chromix");
+        report.check(
+            is_426(&legacy_lease) && is_426(&legacy_get) && is_426(&legacy_no_hdr),
+            format!(
+                "FORMAT == 1 legacy requests rejected with 426: lease={:?} get={:?} no_hdr={:?}",
+                legacy_lease.lines().next(),
+                legacy_get.lines().next(),
+                legacy_no_hdr.lines().next()
+            ),
+        );
+
+        // Device A refuses to launch team profile PT on Google Chrome, then launches Chromix:
+        dev_a.call("set_engine", json!({ "engine": "chrome" })).await.unwrap();
+        let r_team_chrome = dev_a.call("launch", json!({ "id": pt })).await;
+        report.check(
+            r_team_chrome.as_ref().is_err_and(|e| e.contains("team profiles")),
+            format!("Chrome refused team profile launch: {:?}", r_team_chrome.err()),
+        );
+        dev_a.call("set_engine", json!({ "engine": "chromix" })).await.unwrap();
+
+        // Device B opens PT on Chromix and sees A's cookie & localStorage:
+        let lb = dev_b.call("launch", json!({ "id": pt })).await.unwrap();
+        let wsb = lb["ws"].as_str().unwrap().to_string();
+        let read_b = cdp_read_site(&wsb, &format!("http://127.0.0.1:{}", site.port)).await;
+        dev_b.call("stop", json!({ "id": pt })).await.unwrap();
+        report.check(
+            read_b.as_ref().is_ok_and(|(bcookies, bls)| bcookies.iter().any(|c| c == "srv_w6team=fromA") && bls["ls_w6team"] == json!("fromA")),
+            format!("Device B Chromix resumed Device A team session: {read_b:?}"),
+        );
+
+        // Personal Sync handoff on Chromix:
+        dev_a.call("switch", json!({ "team": "" })).await.unwrap();
+        dev_b.call("switch", json!({ "team": "" })).await.unwrap();
+        dev_a.call("sync_connect", json!({ "team": team_id })).await.unwrap();
+        let sp_row = dev_a.call("create_profile", json!({ "name": "W6 Sync Chromix", "folder": "" })).await.unwrap();
+        let sp = sp_row["id"].as_str().unwrap().to_string();
+        dev_a.call("sync_set", json!({ "ids": [sp.clone()], "on": true })).await.unwrap();
+        dev_a.call("sync_now", json!({})).await.unwrap();
+        let sync_inv = dev_a.call("sync_invite", json!({})).await.unwrap();
+        dev_b.call("sync_connect", json!({ "invite": sync_inv })).await.unwrap();
+        dev_b.call("sync_now", json!({})).await.unwrap();
+
+        let lsa = dev_a.call("launch", json!({ "id": sp })).await.unwrap();
+        let wssa = lsa["ws"].as_str().unwrap().to_string();
+        cdp_set_cookie_and_ls(&wssa, &format!("http://127.0.0.1:{}", site.port), "w6sync", "syncA").await.unwrap();
+        dev_a.call("stop", json!({ "id": sp })).await.unwrap();
+
+        dev_a.call("set_engine", json!({ "engine": "chrome" })).await.unwrap();
+        let r_sync_chrome = dev_a.call("launch", json!({ "id": sp })).await;
+        report.check(
+            r_sync_chrome.as_ref().is_err_and(|e| e.contains("synced personal profiles")),
+            format!("Chrome refused synced personal profile launch: {:?}", r_sync_chrome.err()),
+        );
+        dev_a.call("set_engine", json!({ "engine": "chromix" })).await.unwrap();
+
+        let lsb = dev_b.call("launch", json!({ "id": sp })).await.unwrap();
+        let wssb = lsb["ws"].as_str().unwrap().to_string();
+        let read_sb = cdp_read_site(&wssb, &format!("http://127.0.0.1:{}", site.port)).await;
+        dev_b.call("stop", json!({ "id": sp })).await.unwrap();
+        report.check(
+            read_sb.as_ref().is_ok_and(|(scookies, sls)| scookies.iter().any(|c| c == "srv_w6sync=syncA") && sls["ls_w6sync"] == json!("syncA")),
+            format!("Personal Sync Chromix handoff A -> B succeeded: {read_sb:?}"),
+        );
+
+        // Abort/recovery check: switch back to team space, upload a format=1 ShardX session containing a corrupt History DB on PT_ABORT,
+        // have Device B attempt Chromix launch, verify migration aborts cleanly, releases the lease, and keeps rev=1 untouched.
+        dev_a.call("switch", json!({ "team": team_id })).await.unwrap();
+        dev_b.call("switch", json!({ "team": team_id })).await.unwrap();
+        dev_a.call("set_engine", json!({ "engine": "shardx" })).await.unwrap();
+        let pt_abort_row = dev_a.call("create_profile", json!({ "name": "W6 Abort Recovery", "folder": "Qual" })).await.unwrap();
+        dev_a.call("set_engine", json!({ "engine": "chromix" })).await.unwrap();
+        let pt_abort = pt_abort_row["id"].as_str().unwrap().to_string();
+        let mut corrupt_zip_bytes = Vec::new();
+        {
+            use std::io::Write;
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut corrupt_zip_bytes));
+            let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            z.start_file("manifest.json", o).unwrap();
+            z.write_all(br#"{"format":1,"os":"windows","made_at":1,"launcher":"0.1.0"}"#).unwrap();
+            z.start_file("udd/Default/History", o).unwrap();
+            z.write_all(b"corrupt-sqlite-archive").unwrap();
+            z.finish().unwrap();
+        }
+        let legacy_a = crate::space::client::TeamClient::held_to(&srv_url, &tok_a, "seed-158-dev", &key);
+        let lease_res = legacy_a.call(crate::space::client::Method::POST, &format!("/profiles/{pt_abort}/lease"), Some(&json!({"device_name":"Seed158"}))).await;
+        let put_res = legacy_a.raw(crate::space::client::Method::PUT, &format!("/profiles/{pt_abort}/session?base_session_rev=0"), Some(corrupt_zip_bytes)).await;
+        let del_res = legacy_a.call(crate::space::client::Method::DELETE, &format!("/profiles/{pt_abort}/lease"), None).await;
+        assert!(
+            lease_res.is_ok()
+                && put_res.as_ref().is_ok_and(|(st, _)| *st == 200)
+                && del_res.is_ok(),
+            "seed corrupt session failed: lease={lease_res:?} put={put_res:?} del={del_res:?}"
+        );
+        for attempt in 0..25 {
+            let rows = dev_b.call("profiles", json!({})).await.unwrap_or(Value::Null);
+            let found = rows.as_array().is_some_and(|arr| arr.iter().any(|r| r["id"] == json!(pt_abort)));
+            if found {
+                break;
+            }
+            if attempt == 10 {
+                let _ = dev_b.call("switch", json!({ "team": team_id })).await;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        let abort_launch = dev_b.call("launch", json!({ "id": pt_abort })).await;
+        let abort_err = abort_launch.as_ref().err().cloned().unwrap_or_default();
+        let (_, abort_row_raw) = client_a.raw(crate::space::client::Method::GET, &format!("/profiles/{pt_abort}"), None).await.unwrap();
+        let abort_row: Value = serde_json::from_slice(&abort_row_raw).unwrap();
+        report.check(
+            abort_launch.is_err()
+                && (abort_err.contains("History") || abort_err.contains("database") || abort_err.contains("SQLite"))
+                && abort_row["session_rev"] == json!(1)
+                && abort_row["open_on"].is_null(),
+            format!("failed conversion aborted launch ({abort_err}), freed lease, and preserved server session_rev={} open_on={}", abort_row["session_rev"], abort_row["open_on"]),
+        );
+
+        dev_b.exit().await;
+        dev_a.exit().await;
+        admin.exit().await;
+        srv.stop().await;
+        write_qual_report(&report, "chromix-evidence");
+        report
+    }
+}
+
+#[test]
+#[ignore = "live: Windows x64 Chromix + Chrome qualification (needs SHARDX_LIVE_SERVER and SHARDX_ENGINE)"]
+fn chromix_qualification() {
+    let (Ok(server_bin), Ok(engine)) = (std::env::var(ENV_SERVER), std::env::var(ENV_ENGINE)) else {
+        eprintln!("chromix_qualification: set {ENV_SERVER} and {ENV_ENGINE} to run it");
+        return;
+    };
+    let chromix_exe = engine_binary(Path::new(&engine));
+    assert!(chromix_exe.is_file(), "no Chromix binary at {}", chromix_exe.display());
+    let chromix_zip = std::env::var(ENV_CHROMIX_ZIP)
+        .map(PathBuf::from)
+        .expect("chromix_qualification requires SHARDX_CHROMIX_ZIP pointing to chromix-win-x64.zip");
+    assert!(chromix_zip.is_file(), "no Chromix archive at {}", chromix_zip.display());
+
+    let root = crate::store::test_root("win-chromix-qual");
+    let out = std::env::var(ENV_OUT)
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| root.path.join("out"));
+    std::fs::create_dir_all(&out).unwrap();
+    let config = root.path.join("config");
+    let data = root.path.join("data");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+
+    let on_start = {
+        let config = config.clone();
+        move || {
+            crate::store::set_test_config(Some(config.clone()));
+        }
+    };
+    on_start();
+    crate::store::set_data_root(Some(data));
+    // Clear any caller-provided SHARDX_ENGINE before spawning multi-threaded Tokio workers.
+    std::env::remove_var(ENV_ENGINE);
+
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .worker_threads(4)
+        .on_thread_start(on_start)
+        .build()
+        .unwrap();
+    let report = rt.block_on(win_qual::run_all(
+        out.clone(),
+        chromix_exe,
+        chromix_zip,
+        PathBuf::from(server_bin),
+    ));
+    drop(rt);
+    kill_leftovers(&out);
+    kill_leftovers(&root.path);
+
+    eprintln!("[live] chromix qualification report: {}", out.join("chromix-evidence.md").display());
+    let failed: Vec<_> = report.rows.iter().filter(|r| !r.pass).map(|r| format!("{}: {:?}", r.id, r.checks)).collect();
+    assert!(failed.is_empty(), "chromix_qualification failures:\n{}", failed.join("\n"));
 }

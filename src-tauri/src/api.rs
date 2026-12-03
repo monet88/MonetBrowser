@@ -712,7 +712,9 @@ async fn stop_profile(Path(id): Path<String>) -> ApiResult {
 
 async fn export_cookies(Path(id): Path<String>) -> ApiResult {
     let pass = crate::space::perm::cookies(&id).map_err(fail(StatusCode::FORBIDDEN))?;
-    let cookies = crate::space::cookies::export(&pass)
+    let cookies = tokio::task::spawn_blocking(move || crate::space::cookies::export(&pass))
+        .await
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .map_err(fail(StatusCode::INTERNAL_SERVER_ERROR))?;
     Ok(Json(json!({ "cookies": cookies })))
 }
@@ -731,7 +733,10 @@ async fn import_cookies(Path(id): Path<String>, Json(body): Json<ImportCookiesRe
         ));
     }
     let pass = crate::space::perm::cookies(&id).map_err(fail(StatusCode::FORBIDDEN))?;
-    let n = crate::space::cookies::import(&pass, &body.cookies)
+    let cookies = body.cookies;
+    let n = tokio::task::spawn_blocking(move || crate::space::cookies::import(&pass, &cookies))
+        .await
+        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .map_err(fail(StatusCode::INTERNAL_SERVER_ERROR))?;
     Ok(Json(json!({ "imported": n })))
 }

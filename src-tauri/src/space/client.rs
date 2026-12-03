@@ -164,6 +164,9 @@ impl TeamClient {
         if let Ok(name) = HeaderValue::from_bytes(self.device_name.as_bytes()) {
             h.insert("x-device-name", name);
         }
+        if wants_session_formats(path) {
+            h.insert("x-shardbrowser-session-formats", HeaderValue::from_static("1,2"));
+        }
         h.extend(headers);
         let body = match body {
             Payload::None => empty(),
@@ -406,18 +409,37 @@ impl TeamClient {
     }
 
     /// A session upload from the file at `from`, sent as it is read.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub async fn upload(&self, path: &str, from: &std::path::Path) -> Result<SessionInfo, TeamError> {
         self.send_file(path, from).await
     }
 
+    /// A session upload declaring the archive format (`1` for ShardX, `2` for Chromix).
+    pub async fn upload_session(&self, path: &str, from: &std::path::Path, format: u32) -> Result<SessionInfo, TeamError> {
+        let mut h = HeaderMap::new();
+        if let Ok(v) = HeaderValue::from_str(&format.to_string()) {
+            h.insert("x-shardbrowser-session-format", v);
+        }
+        self.send_file_with_headers(path, from, h).await
+    }
+
     /// A PUT of the file at `from`, sent as it is read; the answer is JSON.
     pub async fn send_file<T: DeserializeOwned>(&self, path: &str, from: &std::path::Path) -> Result<T, TeamError> {
+        self.send_file_with_headers(path, from, HeaderMap::new()).await
+    }
+
+    async fn send_file_with_headers<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        from: &std::path::Path,
+        headers: HeaderMap,
+    ) -> Result<T, TeamError> {
         let local = |e: std::io::Error| TeamError::Garbled(format!("the file could not be read here: {e}"));
         let file = tokio::fs::File::open(from).await.map_err(local)?;
         let len = file.metadata().await.map_err(local)?.len();
         // Room for a slow link: a minute, and a minute more for every 8 MB.
         let allow = Duration::from_secs(60 + len / (128 * 1024));
-        let send = self.exchange(Method::PUT, path, HeaderMap::new(), Payload::File(file_body(file, len), len));
+        let send = self.exchange(Method::PUT, path, headers, Payload::File(file_body(file, len), len));
         let resp = tokio::time::timeout(allow, send)
             .await
             .map_err(|_| TeamError::Offline("the upload took too long".into()))??;
@@ -476,6 +498,11 @@ impl TeamClient {
             super::live::access_lost(team);
         }
     }
+}
+
+fn wants_session_formats(path: &str) -> bool {
+    let clean = path.split('?').next().unwrap_or(path);
+    clean.ends_with("/lease") || clean.ends_with("/session")
 }
 
 fn no_answer() -> TeamError {
@@ -861,6 +888,7 @@ pub enum Code {
     BadProxy,
     InTrash,
     TooLarge,
+    UpgradeRequired,
     /// The server never issued the token, or the member is gone; said before the server is trusted.
     UnknownToken,
     Other(String),
@@ -882,6 +910,7 @@ impl Code {
             "bad_proxy" => Code::BadProxy,
             "in_trash" => Code::InTrash,
             "too_large" => Code::TooLarge,
+            "upgrade_required" => Code::UpgradeRequired,
             team_wire::UNKNOWN_TOKEN => Code::UnknownToken,
             other => Code::Other(other.to_string()),
         }
@@ -903,6 +932,7 @@ impl Code {
             Code::BadProxy => "bad_proxy",
             Code::InTrash => "in_trash",
             Code::TooLarge => "too_large",
+            Code::UpgradeRequired => "upgrade_required",
             Code::UnknownToken => team_wire::UNKNOWN_TOKEN,
             Code::Other(s) if s.is_empty() => "refused",
             Code::Other(s) => s,
@@ -1486,7 +1516,7 @@ mod tests {
     }
 
     /// Files that talk HTTP or open sockets for something other than a team.
-    const OTHER_TRAFFIC: [(&str, &str); 11] = [
+    const OTHER_TRAFFIC: [(&str, &str); 12] = [
         ("process/close.rs", "Stop's Browser.close on a launched browser's own devtools"),
         ("live_e2e.rs", "the live end-to-end harness, run by hand: a test site, a proxy, CDP, the server raw"),
         ("runtime.rs", "engine and launcher downloads"),
@@ -1495,6 +1525,7 @@ mod tests {
         ("gpu_caps.rs", "the engine's own devtools on localhost"),
         ("cdp.rs", "CDP to the launched browsers"),
         ("requests.rs", "the automation runner's own requests"),
+        ("proxy_relay.rs", "session-scoped local HTTP/HTTPS proxy auth relay for Chromix"),
         ("space/local/proxy.rs", "proxy checks"),
         ("space/local/extensions.rs", "extension downloads"),
         ("space/local/extensions/widevine.rs", "the Widevine CDM from Google's component updater"),
@@ -1544,7 +1575,7 @@ mod tests {
                 }
                 // The team token, and sync's, are handed out only to the client.
                 let hands_out = line.contains("team::reach(") || line.contains("sync_reach(");
-                if (hands_out && rel != "team.rs") || (rel != "team.rs" && line.contains("fn reach(")) {
+                if rel != "team.rs" && (hands_out || line.contains("fn reach(")) {
                     bad.push(format!("{rel}:{}: {}", n + 1, line.trim()));
                 }
             }

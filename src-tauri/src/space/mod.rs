@@ -11,7 +11,7 @@ pub mod doors;
 pub mod error;
 mod items;
 pub mod live;
-mod local;
+pub(crate) mod local;
 pub mod open;
 mod pack;
 pub mod perm;
@@ -299,6 +299,7 @@ pub mod profile {
     /// A protected profile's browser data, open for one start: sealed again when this goes.
     pub struct Unsealed {
         id: String,
+        engine: crate::engine::BrowserEngine,
         key: Option<super::local::seal::DataKey>,
     }
 
@@ -340,7 +341,7 @@ pub mod profile {
         /// Seal now, and say whether it worked; dropping does the same and only logs.
         pub fn seal(mut self) -> Result<()> {
             let key = self.key.take().expect("sealed once");
-            let out = super::local::protect::seal_data(&self.id, &key);
+            let out = super::local::protect::seal_data_for(&self.id, &key, self.engine);
             UNSEALED.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
             out
         }
@@ -349,7 +350,7 @@ pub mod profile {
     impl Drop for Unsealed {
         fn drop(&mut self) {
             if let Some(key) = self.key.take() {
-                if let Err(e) = super::local::protect::seal_data(&self.id, &key) {
+                if let Err(e) = super::local::protect::seal_data_for(&self.id, &key, self.engine) {
                     eprintln!("[launcher] {}: browser data left unsealed: {e:#}", self.id);
                 }
                 UNSEALED.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
@@ -536,14 +537,38 @@ pub mod profile {
         Ok(super::local::protect::unlock(id, password)?.0)
     }
 
-    /// Protected profile `id` opened for one start: the whole profile, its browser data
-    /// folder, and the guard that seals that folder again.
-    pub fn open_protected(id: &str, password: &str) -> Result<(StoredProfile, PathBuf, Unsealed)> {
+
+    /// Protected profile `id` opened for `engine` for one start.
+    pub fn open_protected_for(
+        id: &str,
+        password: &str,
+        engine: crate::engine::BrowserEngine,
+    ) -> Result<(StoredProfile, PathBuf, Unsealed)> {
         personal_only()?;
         let (full, key) = super::local::protect::unlock(id, password)?;
-        let udd = super::local::protect::open_data(id, &key)?;
+        open_protected_with_key_for(id, full, key, engine)
+    }
+
+    /// Unlock `id` with `password` without yet opening its browser data directory.
+    pub(crate) fn unlock_with_key(
+        id: &str,
+        password: &str,
+    ) -> Result<(StoredProfile, super::local::seal::DataKey)> {
+        personal_only()?;
+        super::local::protect::unlock(id, password)
+    }
+
+    /// Open protected profile `id` for `engine` using an already-derived `DataKey`.
+    pub(crate) fn open_protected_with_key_for(
+        id: &str,
+        full: StoredProfile,
+        key: super::local::seal::DataKey,
+        engine: crate::engine::BrowserEngine,
+    ) -> Result<(StoredProfile, PathBuf, Unsealed)> {
+        personal_only()?;
+        let udd = super::local::protect::open_data_for(id, &key, engine)?;
         UNSEALED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Ok((full, udd, Unsealed { id: id.to_string(), key: Some(key) }))
+        Ok((full, udd, Unsealed { id: id.to_string(), engine, key: Some(key) }))
     }
 
     pub fn save_raw(stored: &mut StoredProfile) -> Result<()> {
@@ -663,8 +688,9 @@ pub mod profile {
         local::add_runtime(id, ms)
     }
 
-    pub fn user_data_dir(id: &str) -> Result<PathBuf> {
-        local::user_data_dir(id)
+
+    pub fn user_data_dir_for(id: &str, engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
+        local::user_data_dir_for(id, engine)
     }
 
     pub fn purge_temporary() -> Result<usize> {
@@ -1324,14 +1350,46 @@ pub mod cookies {
 
     pub use local::Cookie;
 
+    fn is_missing_or_empty(dir: &std::path::Path) -> Result<bool> {
+        match std::fs::read_dir(dir) {
+            Ok(mut rd) => Ok(rd.next().is_none()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(true),
+            Err(e) => Err(anyhow::anyhow!("read {}: {e}", dir.display())),
+        }
+    }
+
     pub fn export(pass: &Granted<Cookies>) -> Result<Vec<Cookie>> {
-        let udd = super::profile::user_data_dir(pass.profile_id())?;
+        let id = pass.profile_id();
+        if super::profile::is_protected(id) {
+            anyhow::bail!(super::profile::NOT_FOR_PROTECTED);
+        }
+        let engine = crate::engine::active_engine();
+        let udd = crate::store::user_data_dir_path_for(id, engine)?;
+        if engine == crate::engine::BrowserEngine::Chromix && is_missing_or_empty(&udd)? {
+            let shardx_udd =
+                crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)?;
+            if !is_missing_or_empty(&shardx_udd)? {
+                return local::export(&shardx_udd);
+            }
+            return Ok(Vec::new());
+        }
+        if is_missing_or_empty(&udd)? {
+            return Ok(Vec::new());
+        }
         local::export(&udd)
     }
 
     /// The profile must be stopped: a running browser writes over the import.
     pub fn import(pass: &Granted<Cookies>, cookies: &[Cookie]) -> Result<usize> {
-        let udd = super::profile::user_data_dir(pass.profile_id())?;
+        let id = pass.profile_id();
+        if super::profile::is_protected(id) {
+            anyhow::bail!(super::profile::NOT_FOR_PROTECTED);
+        }
+        let engine = crate::engine::active_engine();
+        if engine == crate::engine::BrowserEngine::Chromix {
+            crate::profile_migration::ensure_chromix_migrated(id, None)?;
+        }
+        let udd = super::profile::user_data_dir_for(id, engine)?;
         local::import(&udd, cookies)
     }
 }

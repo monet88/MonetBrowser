@@ -1,5 +1,8 @@
 // ShardBrowser Launcher — Tauri backend.
 
+pub mod engine;
+pub mod proxy_relay;
+pub mod profile_migration;
 mod profile_icon;
 mod platform_version;
 mod api;
@@ -25,8 +28,8 @@ mod team;
 mod space;
 mod ext_updates;
 mod launcher_update;
-// A live end-to-end check against a real team server and engine, run by hand (macOS, Linux).
-#[cfg(all(test, unix))]
+// A live end-to-end check against a real team server and engine, run by hand (Windows, macOS, Linux).
+#[cfg(test)]
 mod live_e2e;
 
 use serde_json::Value;
@@ -1831,11 +1834,54 @@ fn open_sync_panel(app: &tauri::AppHandle, group: &str) {
 }
 
 #[tauri::command]
+async fn engine_status() -> Result<engine::EngineStatus, String> {
+    tokio::task::spawn_blocking(engine::engine_status)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn chrome_detect() -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(engine::detect_chrome)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn chrome_validate(path: String) -> Result<engine::ChromeValidation, String> {
+    tokio::task::spawn_blocking(move || engine::validate_chrome(&path))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn runtime_install_engine(
+    app: tauri::AppHandle,
+    engine: engine::BrowserEngine,
+) -> Result<(), String> {
+    runtime::install_engine(&app, engine)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn sync_launch(
     app: tauri::AppHandle,
     profile_ids: Vec<String>,
     group: Option<String>,
 ) -> Result<String, String> {
+    let active = engine::active_engine();
+    if active != engine::BrowserEngine::ShardX {
+        return Err(match active {
+            engine::BrowserEngine::Chrome => {
+                "Synchronised launch is not supported in Google Chrome mode — switch Browser engine to ShardX in Settings.".into()
+            }
+            engine::BrowserEngine::Chromix => {
+                "Synchronised launch is not supported in Chromix mode — switch Browser engine to ShardX in Settings.".into()
+            }
+            engine::BrowserEngine::ShardX => unreachable!(),
+        });
+    }
     if profile_ids.len() < 2 {
         return Err("a group needs at least two profiles".into());
     }
@@ -2963,6 +3009,10 @@ pub fn run() {
             mcp_download,
             runtime::runtime_status,
             runtime::runtime_install,
+            runtime_install_engine,
+            engine_status,
+            chrome_detect,
+            chrome_validate,
             runtime::launcher_update_check,
             launcher_update::launcher_update_offer,
             launcher_update::launcher_update_download,

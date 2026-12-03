@@ -14,7 +14,7 @@ import type { RtFailed, RtInstallError, RtProgress } from "../../shared/types";
 import { fmtBytes, fmtBytesProgress } from "../../shared/lib/format";
 import { explainError } from "../../shared/lib/errors";
 import { engineAnswer } from "./engineEarly";
-import { installEngine, noteFailed, noteSeen, noteStatus, reason, retryEngineUpdate, useEngineUpdate, waitsForHand } from "./engineUpdate";
+import { installEngine, isOnDemandInstall, noteFailed, noteSeen, noteStatus, reason, retryEngineUpdate, useEngineUpdate, waitsForHand } from "./engineUpdate";
 
 const MB = 1024 * 1024;
 
@@ -79,19 +79,21 @@ export function FirstRunGate({ children }: { children: ReactNode }) {
       const asked = engineAnswer();
       const [onProgress, onDone, onFailed, answer] = await Promise.all([
         listen<RtProgress>("runtime:progress", (e) => {
-          if (cancelled) return;
+          if (cancelled || isOnDemandInstall()) return;
           // Try again from the banner shows its progress there.
           if (useEngineUpdate.getState().retrying) useEngineUpdate.setState({ progress: e.payload });
           else setProg(e.payload);
         }),
         listen("runtime:done", () => {
           if (cancelled) return;
-          setProg(null);
-          setInstalled(true);
+          if (!isOnDemandInstall()) {
+            setProg(null);
+            setInstalled(true);
+          }
           storeBus.emit("fingerprints");
         }),
         listen<RtFailed>("runtime:failed", (e) => {
-          if (cancelled) return;
+          if (cancelled || isOnDemandInstall()) return;
           noteFailed(e.payload);
           if (!e.payload.engine_kept) setStopped(e.payload);
         }),

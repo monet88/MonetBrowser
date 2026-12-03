@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from "react";
+import { Alert } from "@proxyshard/shardx-ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useProfile, type ProfileForm } from "../../../entities/profile";
+import { useEngineStatus } from "../../../entities/settings";
 import {
   useFingerprintPick, OsField, TemplateField,
   HardwareFields, ScreenField, WindowFields, LocaleFields, NoiseFields, PrivacyFields, MediaFields,
@@ -36,8 +38,16 @@ export function FingerprintTab({ draft }: { draft: ProfileFormDraft }) {
   const pick = useFingerprintPick(f, patchFor, fingerprints);
   const template = useProfileForm((s) => s.mode === "template");
   const lib = fingerprints.find((x) => x.id === f.gpu_preset_id) ?? null;
+  const chromeActive = useEngineStatus()?.active_engine === "chrome";
   return (
     <div className="flex flex-col gap-6">
+      {chromeActive && (
+        <div data-chrome-inactive="fingerprint">
+          <Alert status="information" variant="lighter" title={t("profileForm.chromeInactiveTitle")}>
+            {t("profileForm.chromeInactiveBody")}
+          </Alert>
+        </div>
+      )}
       <Group title={t("profileForm.groupHardware")}>
         {pick.missing && <p data-template-missing className="m-0 text-secondary text-text-sub-600">{t("peek.templateMissing")}</p>}
         {/* What the walk through the form points at: the computer this profile looks like. */}

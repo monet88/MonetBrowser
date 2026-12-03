@@ -30,8 +30,8 @@ const MAX_PAUSE: Duration = Duration::from_secs(2);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(dead_code)]
 pub enum Marker {
-    /// `ShardX.app/.../ShardX Framework.framework/Versions/<version>/`.
-    MacFramework,
+    /// `<app>.app/.../<app> Framework.framework/Versions/<version>/`.
+    MacFramework(&'static str),
     /// `<version>.manifest` beside chrome.exe.
     WinManifest,
     None,
@@ -40,9 +40,13 @@ pub enum Marker {
 #[derive(Clone, Debug)]
 pub struct Layout {
     pub base: PathBuf,
-    /// The engine folder's name, also the archive's top folder.
+    /// The engine this layout manages.
+    pub engine: crate::engine::BrowserEngine,
+    /// The engine folder's name under `base`.
     pub root: String,
-    /// Archive key on the CDN.
+    /// The archive's top-level folder inside the zip.
+    pub zip_top: String,
+    /// Archive key on the CDN / release asset name.
     pub key: String,
     /// The engine binary, inside `root`.
     pub binary: PathBuf,
@@ -52,15 +56,50 @@ pub struct Layout {
 impl Layout {
     pub fn host(base: PathBuf, key: &str) -> Layout {
         #[cfg(target_os = "macos")]
-        let (root, binary, marker) =
-            ("ShardX-Mac-arm64", "ShardX.app/Contents/MacOS/ShardX", Marker::MacFramework);
+        let (root, binary, marker) = (
+            "ShardX-Mac-arm64",
+            "ShardX.app/Contents/MacOS/ShardX",
+            Marker::MacFramework("ShardX"),
+        );
         #[cfg(target_os = "windows")]
         let (root, binary, marker) = ("ShardX-Windows", "chrome.exe", Marker::WinManifest);
         #[cfg(target_os = "linux")]
         let (root, binary, marker) = ("ShardX-Linux", "chrome", Marker::None);
         #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         let (root, binary, marker) = ("ShardX-Engine", "shardx", Marker::None);
-        Layout { base, root: root.into(), key: key.into(), binary: binary.into(), marker }
+        Layout {
+            base,
+            engine: crate::engine::BrowserEngine::ShardX,
+            root: root.into(),
+            zip_top: root.into(),
+            key: key.into(),
+            binary: binary.into(),
+            marker,
+        }
+    }
+
+    pub fn chromix(base: PathBuf, key: &str) -> Layout {
+        #[cfg(target_os = "macos")]
+        let (root, binary, marker) = (
+            "Chromix-Mac-arm64",
+            "Chromium.app/Contents/MacOS/Chromium",
+            Marker::MacFramework("Chromium"),
+        );
+        #[cfg(target_os = "windows")]
+        let (root, binary, marker) = ("Chromix-Windows", "chrome.exe", Marker::WinManifest);
+        #[cfg(target_os = "linux")]
+        let (root, binary, marker) = ("Chromix-Linux", "chrome", Marker::None);
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        let (root, binary, marker) = ("Chromix-Engine", "chrome", Marker::None);
+        Layout {
+            base,
+            engine: crate::engine::BrowserEngine::Chromix,
+            root: root.into(),
+            zip_top: "chromix".into(),
+            key: key.into(),
+            binary: binary.into(),
+            marker,
+        }
     }
 
     pub fn live(&self) -> PathBuf {
@@ -256,14 +295,23 @@ impl Ops {
     /// The real file system, unzip, process table and disk.
     pub fn real(layout: &Layout) -> Ops {
         let binary = layout.live().join(&layout.binary);
+        let engine = layout.engine;
         Ops {
             extract: Box::new(unzip),
             free_bytes: Box::new(os::free_bytes),
             holders: Box::new(move |live| {
                 let mut h = os::holders(live, &binary);
                 // Profiles started on this engine count even where the scan cannot see them.
-                let tracked = if super::bundled_engine_in_use() {
-                    crate::process::Tracker::shared().running().len()
+                let use_bundled = if engine == crate::engine::BrowserEngine::ShardX {
+                    crate::settings::load()
+                        .ok()
+                        .and_then(|s| s.browser_path)
+                        .is_none_or(|p| !std::path::Path::new(&p).exists())
+                } else {
+                    true
+                };
+                let tracked = if use_bundled {
+                    crate::process::Tracker::shared().running_count_for(engine)
                 } else {
                     0
                 };
@@ -338,9 +386,9 @@ fn mb(n: u64) -> String {
 /// The version a tree's marker names.
 pub fn version_in(tree: &Path, marker: Marker) -> Option<String> {
     match marker {
-        Marker::MacFramework => {
+        Marker::MacFramework(app) => {
             let versions = tree
-                .join("ShardX.app/Contents/Frameworks/ShardX Framework.framework/Versions");
+                .join(format!("{app}.app/Contents/Frameworks/{app} Framework.framework/Versions"));
             fs::read_dir(versions).ok()?.flatten().find_map(|e| {
                 let name = e.file_name().to_string_lossy().to_string();
                 (name != "Current" && name.starts_with(|c: char| c.is_ascii_digit())).then_some(name)
@@ -394,14 +442,20 @@ struct Index {
 
 fn index(archive: &Path, layout: &Layout) -> Result<Index> {
     let mut zip = zip::ZipArchive::new(fs::File::open(archive)?)?;
-    let top = format!("{}/", layout.root);
+    let top = format!("{}/", layout.zip_top);
     let mut files = Vec::new();
     let mut unpacked = 0u64;
     for i in 0..zip.len() {
         let f = zip.by_index_raw(i)?;
+        if f.enclosed_name().is_none() {
+            anyhow::bail!("unsafe path in archive: {}", f.name());
+        }
         unpacked = unpacked.saturating_add(f.size());
         // Zips made on Windows write backslashes.
         let name = f.name().replace('\\', "/");
+        if name.starts_with('/') || name.split('/').any(|seg| seg == "..") {
+            anyhow::bail!("unsafe path in archive: {}", f.name());
+        }
         if name.starts_with(&top) && !name.ends_with('/') && !f.is_dir() {
             files.push(name);
         }
@@ -473,7 +527,7 @@ pub fn stage(layout: &Layout, dl: &Downloaded, ops: &Ops) -> Result<Staged, Fail
             ));
         }
     };
-    let entry = format!("{}/{}", layout.root, layout.binary.to_string_lossy().replace('\\', "/"));
+    let entry = format!("{}/{}", layout.zip_top, layout.binary.to_string_lossy().replace('\\', "/"));
     if !index.files.contains(&entry) {
         drop_download(layout);
         return Err(Failure::new(
@@ -500,7 +554,7 @@ pub fn stage(layout: &Layout, dl: &Downloaded, ops: &Ops) -> Result<Staged, Fail
             format!("Unpacking the engine update failed ({e:#}). The engine you have was not touched."),
         );
     }
-    let unpacked = unpack.join(&layout.root);
+    let unpacked = unpack.join(&layout.zip_top);
     #[cfg(unix)]
     super::fix_unix_exec_bits(&unpacked);
     if let Some(gone) = index.files.iter().find(|f| fs::symlink_metadata(unpack.join(f)).is_err()) {

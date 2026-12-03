@@ -266,8 +266,13 @@ fn flight() -> &'static Flight {
 /// Ask the engine what this machine supports. Cached; a failure is remembered
 /// for the run (an Err at once, so the UI stops waiting); `force` re-asks.
 pub async fn probe(force: bool) -> Result<HostGlCaps> {
-    let engine = runtime::engine_version().unwrap_or_default();
-    let Some(binary) = runtime::binary_path().ok().filter(|b| b.exists()) else {
+    let managed = crate::engine::active_managed_engine();
+    let engine = match managed {
+        crate::engine::BrowserEngine::Chromix => runtime::engine_version_for(managed)
+            .unwrap_or_else(|| runtime::CHROMIX_VERSION.to_string()),
+        _ => runtime::engine_version().unwrap_or_default(),
+    };
+    let Some(binary) = runtime::binary_for_engine(managed).ok().filter(|b| b.exists()) else {
         // Not remembered: the engine may finish installing later in this run.
         return cached_for(&engine)
             .filter(|_| !force)
@@ -356,7 +361,7 @@ async fn run_engine(binary: &Path, scratch: &Path, deadline: Duration) -> Result
     let probe_page = scratch.join("probe.html");
     std::fs::write(&probe_page, "<!doctype html><title>gl</title>")?;
 
-    let mut cmd = tokio::process::Command::new(&binary);
+    let mut cmd = tokio::process::Command::new(binary);
     cmd.arg(format!("--remote-debugging-port={port}"))
         .arg(format!("--user-data-dir={}", scratch.display()))
         .arg("--no-first-run")
@@ -371,10 +376,7 @@ async fn run_engine(binary: &Path, scratch: &Path, deadline: Duration) -> Result
     #[cfg(unix)]
     cmd.process_group(0); // its own group, so the kill below takes its helpers too
     #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     let mut child = cmd.spawn().context("start the engine for a GPU probe")?;
     let pid = child.id();
 

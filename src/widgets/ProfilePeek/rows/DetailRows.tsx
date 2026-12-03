@@ -11,6 +11,7 @@ import { ProtocolPill } from "../../../shared/ui/ProtocolPill";
 import { TagChip } from "../../../shared/ui/TagChip";
 import { useT } from "../../../shared/i18n";
 import { isProtected, openElsewhere, proxyHidden, proxyMissing, useFolderLook, useProfile, type ProfileForm, type ProfileMeta, type ProfileRight } from "../../../entities/profile";
+import { useEngineStatus } from "../../../entities/settings";
 import { rightName } from "../../../entities/space";
 import { useExtensions } from "../../../entities/extension";
 import { useProfileTags } from "../../../entities/tag";
@@ -265,6 +266,7 @@ function OpenOnDetail({ profile }: { profile: ProfileMeta }) {
 export function FingerprintDetails({ form }: { form: ProfileForm }) {
   const t = useT();
   const fingerprints = useProfile((s) => s.fingerprints);
+  const chromeActive = useEngineStatus()?.active_engine === "chrome";
   const current = fingerprints.find((g) => g.id === form.gpu_preset_id);
   // Its OS is the template's; a profile whose template left the library says
   // so under the rows and shows this computer's.
@@ -282,6 +284,11 @@ export function FingerprintDetails({ form }: { form: ProfileForm }) {
   );
   return (
     <>
+      {chromeActive && (
+        <p data-chrome-inactive="peek" className="m-0 rounded-control bg-information-tint px-2.5 py-1.5 text-help text-text-strong-950">
+          {t("peek.chromeFingerprintInactive")}
+        </p>
+      )}
       {fingerprints.length > 0 && !current && (
         <p data-template-missing className="m-0 text-help text-text-sub-600">{t("peek.templateMissing")}</p>
       )}

@@ -153,6 +153,8 @@ pub struct ProfileFields<'a> {
     pub card: Option<&'a Card>,
     /// When the writer says it was made, unix seconds; kept only by a row that has no date yet.
     pub created_at: Option<i64>,
+    /// Minimum session format requested on explicit cutover (`Some(2)` for Chromix).
+    pub min_session_format: Option<u32>,
 }
 
 /// How far ahead of the server's clock a writer's creation date may be.
@@ -209,6 +211,15 @@ pub enum Refusal {
     BadProxy,
     /// The id waits in the team's trash: restore or purge it first.
     InTrash(Box<TrashItem>),
+    /// Profile was moved to a newer session format (e.g. Chromix format 2) that this client lacks.
+    UpgradeRequired { min_format: u32 },
+}
+
+/// Highest session archive format this server release understands.
+pub const MAX_SUPPORTED_SESSION_FORMAT: u32 = 2;
+
+pub fn supports_session_format(client_formats: &[u32], min_format: Option<u32>) -> bool {
+    min_format.is_none_or(|min| min <= 1 || client_formats.iter().any(|&f| f >= min))
 }
 
 /// What kind of item a trash row holds.
@@ -389,7 +400,7 @@ fn live_lease(db: &Connection, id: &str) -> Result<Option<Lease>> {
 }
 
 /// What [`profile_row`] reads, in its order.
-const PROFILE_COLUMNS: &str = "id, name, folder, revision, updated_at, updated_by, created_at";
+const PROFILE_COLUMNS: &str = "id, name, folder, revision, updated_at, updated_by, created_at, min_session_format";
 
 fn profile_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TeamProfile> {
     Ok(TeamProfile {
@@ -400,6 +411,7 @@ fn profile_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<TeamProfile> {
         updated_at: r.get::<_, i64>(4)? as u64,
         updated_by: r.get(5)?,
         created_at: r.get::<_, Option<i64>>(6)?.map(|t| t as u64),
+        min_session_format: r.get::<_, Option<u32>>(7)?,
     })
 }
 
@@ -426,7 +438,7 @@ fn profile_with_space(db: &Connection, id: &str) -> Result<Option<(TeamProfile, 
         .query_row(
             &format!("SELECT {PROFILE_COLUMNS}, space FROM profiles WHERE id = ?1"),
             params![id],
-            |r| Ok((profile_row(r)?, r.get::<_, String>(7)?)),
+            |r| Ok((profile_row(r)?, r.get::<_, String>(8)?)),
         )
         .optional()?)
 }
@@ -971,14 +983,14 @@ pub struct Listed {
 }
 
 const LISTED_COLUMNS: &str = "p.id, p.name, p.folder, p.revision, p.updated_at, p.updated_by,
-     p.created_at, p.card, b.rev, b.size, b.updated_at, b.updated_by, p.space";
+     p.created_at, p.min_session_format, p.card, b.rev, b.size, b.updated_at, b.updated_by, p.space";
 const LISTED_FROM: &str =
     "profiles p LEFT JOIN blobs b ON b.kind = 'session' AND b.space = '' AND b.id = p.id";
 
 type ListedRow = (TeamProfile, Option<Vec<u8>>, Option<BlobMeta>, String);
 
 fn listed_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ListedRow> {
-    Ok((profile_row(r)?, r.get(7)?, blob_meta_at(r, 8)?, r.get(12)?))
+    Ok((profile_row(r)?, r.get(8)?, blob_meta_at(r, 9)?, r.get(13)?))
 }
 
 /// What a session read finds beside the bytes.
@@ -1136,7 +1148,7 @@ impl Store {
     }
 
     fn lock(&self) -> Locked<'_> {
-        let conn = self.db.lock().unwrap();
+        let conn = self.db.lock().unwrap_or_else(|e| e.into_inner());
         Locked { conn, since: Instant::now(), store: self }
     }
 
@@ -1324,6 +1336,9 @@ impl Store {
         // When a profile was made; null for one an older server kept, never guessed.
         add_column(&tx, "profiles", "created_at", "INTEGER")?;
         add_column(&tx, "trash", "created_at", "INTEGER")?;
+        // Minimum session archive format required (e.g. 2 for Chromix cutover).
+        add_column(&tx, "profiles", "min_session_format", "INTEGER")?;
+        add_column(&tx, "trash", "min_session_format", "INTEGER")?;
         // Null until the member first uses their invite.
         add_column(&tx, "members", "last_seen_at", "INTEGER")?;
         // Hashes of re-issued tokens, so their holder hears "replaced", not "removed".
@@ -1489,7 +1504,7 @@ impl Store {
     /// re-issue does not mark the new invite used.
     fn seen_at(&self, member_id: &str, token_hash: &str, at: u64) -> Result<()> {
         {
-            let mut seen = self.seen.lock().unwrap();
+            let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
             let recent = |(hash, last): &(String, u64)| hash == token_hash && last.abs_diff(at) < SEEN_EVERY_SECS;
             if seen.get(member_id).is_some_and(recent) {
                 return Ok(());
@@ -1522,7 +1537,7 @@ impl Store {
         )?;
         let member = member_in(&tx, id)?;
         tx.commit()?;
-        self.seen.lock().unwrap().remove(id);
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         Ok(member)
     }
 
@@ -1567,7 +1582,7 @@ impl Store {
         tx.execute("DELETE FROM leases WHERE member_id = ?1", params![id])?;
         let gone = tx.execute("DELETE FROM members WHERE id = ?1", params![id])? > 0;
         tx.commit()?;
-        self.seen.lock().unwrap().remove(id);
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         Ok(gone.then_some(freed))
     }
 
@@ -1598,14 +1613,14 @@ impl Store {
 
     /// Members whose permission moved since the last call, with their new epoch.
     pub fn take_regranted(&self) -> Vec<(String, u64)> {
-        std::mem::take(&mut *self.regranted.lock().unwrap())
+        std::mem::take(&mut *self.regranted.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     /// Commit, then note who is to be told: in commit order, under the store's lock.
     fn commit_regranted(&self, tx: rusqlite::Transaction<'_>, moved: Vec<(String, u64)>) -> Result<()> {
         tx.commit()?;
         if !moved.is_empty() {
-            self.regranted.lock().unwrap().extend(moved);
+            self.regranted.lock().unwrap_or_else(|e| e.into_inner()).extend(moved);
         }
         Ok(())
     }
@@ -2014,6 +2029,7 @@ impl Store {
 
     /// Open a profile on a device, or renew that device's lease; busy answers
     /// who has it and where. Space and `authorize` are checked in the same transaction.
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub fn lease_take(
         &self,
@@ -2023,6 +2039,21 @@ impl Store {
         device_id: &str,
         device_name: &str,
         ttl_secs: u64,
+        authorize: impl FnOnce(&Standing, &TeamProfile) -> std::result::Result<(), Refusal>,
+    ) -> Result<std::result::Result<Taken, Refusal>> {
+        self.lease_take_with_formats(space, id, member_id, device_id, device_name, ttl_secs, &[1], authorize)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn lease_take_with_formats(
+        &self,
+        space: &str,
+        id: &str,
+        member_id: &str,
+        device_id: &str,
+        device_name: &str,
+        ttl_secs: u64,
+        client_formats: &[u32],
         authorize: impl FnOnce(&Standing, &TeamProfile) -> std::result::Result<(), Refusal>,
     ) -> Result<std::result::Result<Taken, Refusal>> {
         let mut db = self.lock();
@@ -2035,6 +2066,9 @@ impl Store {
         if let Err(r) = authorize(&standing_in(&tx, member_id)?, &p) {
             return Ok(Err(r));
         }
+        if !supports_session_format(client_formats, p.min_session_format) {
+            return Ok(Err(Refusal::UpgradeRequired { min_format: p.min_session_format.unwrap_or(2) }));
+        }
         let r = acquire_in(&tx, id, member_id, device_id, device_name, ttl_secs)?;
         tx.commit()?;
         Ok(r.map_err(Refusal::Leased))
@@ -2042,7 +2076,8 @@ impl Store {
 
     /// As [`Store::lease_take`], but a live lease of the same member on another
     /// device is ended first: one of their own devices takes the profile over.
-    #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments, dead_code)]
     pub fn lease_take_over(
         &self,
         space: &str,
@@ -2051,6 +2086,21 @@ impl Store {
         device_id: &str,
         device_name: &str,
         ttl_secs: u64,
+        authorize: impl FnOnce(&Standing, &TeamProfile) -> std::result::Result<(), Refusal>,
+    ) -> Result<std::result::Result<Taken, Refusal>> {
+        self.lease_take_over_with_formats(space, id, member_id, device_id, device_name, ttl_secs, &[1], authorize)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn lease_take_over_with_formats(
+        &self,
+        space: &str,
+        id: &str,
+        member_id: &str,
+        device_id: &str,
+        device_name: &str,
+        ttl_secs: u64,
+        client_formats: &[u32],
         authorize: impl FnOnce(&Standing, &TeamProfile) -> std::result::Result<(), Refusal>,
     ) -> Result<std::result::Result<Taken, Refusal>> {
         let mut db = self.lock();
@@ -2062,6 +2112,9 @@ impl Store {
         };
         if let Err(r) = authorize(&standing_in(&tx, member_id)?, &p) {
             return Ok(Err(r));
+        }
+        if !supports_session_format(client_formats, p.min_session_format) {
+            return Ok(Err(Refusal::UpgradeRequired { min_format: p.min_session_format.unwrap_or(2) }));
         }
         tx.execute(
             "DELETE FROM leases WHERE item_id = ?1 AND member_id = ?2 AND device_id <> ?3",
@@ -2147,7 +2200,7 @@ impl Store {
         base_revision: Option<u64>,
         authorize: impl FnOnce(&Standing, Option<&TeamProfile>) -> std::result::Result<(), Refusal>,
     ) -> Result<std::result::Result<TeamProfile, Refusal>> {
-        let fields = ProfileFields { name, folder, data, card: None, created_at: None };
+        let fields = ProfileFields { name, folder, data, card: None, created_at: None, min_session_format: None };
         self.put_profile_with(space, id, &fields, writer, base_revision, |s, e, _| authorize(s, e))
     }
 
@@ -2169,7 +2222,7 @@ impl Store {
         base_revision: Option<u64>,
         authorize: impl FnOnce(&Standing, Option<&TeamProfile>, Found<'_>) -> std::result::Result<(), Refusal>,
     ) -> Result<std::result::Result<TeamProfile, Refusal>> {
-        let ProfileFields { name, folder, data, card, created_at } = *fields;
+        let ProfileFields { name, folder, data, card, created_at, min_session_format } = *fields;
         let sealed = self.vault.seal(&format!("profile:{id}"), data)?;
         let sealed_card = card
             .map(|c| self.vault.seal(&card_aad(id), &serde_json::to_vec(c)?))
@@ -2232,16 +2285,27 @@ impl Store {
         // A new one is dated now unless the writer knows better; an old one keeps its date,
         // and one with none takes only the writer's.
         let made = made_at(created_at, ts).or(existing.is_none().then_some(ts));
+        if min_session_format.is_some_and(|v| v == 0 || v > MAX_SUPPORTED_SESSION_FORMAT) {
+            bail!("invalid min_session_format");
+        }
+        let min_fmt = min_session_format
+            .filter(|&v| v >= 2)
+            .map(|v| v as i64);
         tx.execute(
-            "INSERT INTO profiles(id, space, name, folder, revision, updated_at, updated_by, sealed, card, created_at)
-             VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8, ?9)
+            "INSERT INTO profiles(id, space, name, folder, revision, updated_at, updated_by, sealed, card, created_at, min_session_format)
+             VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name, folder = excluded.folder,
                 revision = profiles.revision + 1, updated_at = excluded.updated_at,
                 updated_by = excluded.updated_by, sealed = excluded.sealed,
                 card = COALESCE(excluded.card, profiles.card),
-                created_at = COALESCE(profiles.created_at, excluded.created_at)",
-            params![id, space, name, folder, ts as i64, writer.member_id, &sealed, sealed_card, made.map(|t| t as i64)],
+                created_at = COALESCE(profiles.created_at, excluded.created_at),
+                min_session_format = CASE
+                    WHEN excluded.min_session_format IS NULL THEN profiles.min_session_format
+                    WHEN profiles.min_session_format IS NULL THEN excluded.min_session_format
+                    ELSE MAX(profiles.min_session_format, excluded.min_session_format)
+                END",
+            params![id, space, name, folder, ts as i64, writer.member_id, &sealed, sealed_card, made.map(|t| t as i64), min_fmt],
         )?;
         let row = profile_by_id(&tx, id)?;
         let moved = watch.finish(&tx)?;
@@ -2466,9 +2530,9 @@ impl Store {
             // The session stays under the id the trash keeps, for a restore.
             tx.execute(
                 "INSERT INTO trash(id, kind, name, folder, revision, updated_at, updated_by,
-                                   deleted_at, deleted_by, sealed, card, created_at)
+                                   deleted_at, deleted_by, sealed, card, created_at, min_session_format)
                  SELECT id, 'profile', name, folder, revision, updated_at, updated_by, ?2, ?3, sealed, card,
-                        created_at
+                        created_at, min_session_format
                  FROM profiles WHERE id = ?1",
                 params![id, now() as i64, writer.member_id],
             )?;
@@ -2563,8 +2627,8 @@ impl Store {
                 }
                 tx.execute(
                     "INSERT INTO profiles(id, space, name, folder, revision, updated_at, updated_by, sealed, card,
-                                          created_at)
-                     SELECT id, ?2, name, folder, revision + 1, ?3, ?4, sealed, card, created_at
+                                          created_at, min_session_format)
+                     SELECT id, ?2, name, folder, revision + 1, ?3, ?4, sealed, card, created_at, min_session_format
                      FROM trash WHERE id = ?1",
                     params![id, TEAM, ts as i64, writer.member_id],
                 )?;
@@ -2736,11 +2800,23 @@ impl Store {
 
     /// A profile's session, for the device that has it open: what was found
     /// beside it, and its body, held until the caller lets go.
+    #[cfg(test)]
     pub fn session_open(
         &self,
         space: &str,
         id: &str,
         reader: Writer<'_>,
+        authorize: impl FnOnce(&Standing, &TeamProfile) -> std::result::Result<(), Refusal>,
+    ) -> Result<std::result::Result<(SessionHead, Option<BodyRef>), Refusal>> {
+        self.session_open_with_formats(space, id, reader, &[1], authorize)
+    }
+
+    pub fn session_open_with_formats(
+        &self,
+        space: &str,
+        id: &str,
+        reader: Writer<'_>,
+        client_formats: &[u32],
         authorize: impl FnOnce(&Standing, &TeamProfile) -> std::result::Result<(), Refusal>,
     ) -> Result<std::result::Result<(SessionHead, Option<BodyRef>), Refusal>> {
         let mut db = self.lock();
@@ -2752,6 +2828,9 @@ impl Store {
         };
         if let Err(r) = authorize(&standing_in(&tx, reader.member_id)?, &p) {
             return Ok(Err(r));
+        }
+        if !supports_session_format(client_formats, p.min_session_format) {
+            return Ok(Err(Refusal::UpgradeRequired { min_format: p.min_session_format.unwrap_or(2) }));
         }
         match live_lease(&tx, id)? {
             Some(held) if reader.holds(&held) => {}
@@ -2791,6 +2870,7 @@ impl Store {
 
     /// Make a finished upload the session, for the device holding the lease and
     /// based on `base` (0 before the first). `authorize` is told if it holds it.
+    #[cfg(test)]
     pub fn session_commit(
         &self,
         space: &str,
@@ -2800,12 +2880,27 @@ impl Store {
         up: &Upload,
         authorize: impl FnOnce(&Standing, &TeamProfile, bool) -> std::result::Result<(), Refusal>,
     ) -> Result<std::result::Result<(TeamProfile, BlobMeta), Refusal>> {
+        self.session_commit_with_formats(space, id, writer, base, up, &[1], None, authorize)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn session_commit_with_formats(
+        &self,
+        space: &str,
+        id: &str,
+        writer: Writer<'_>,
+        base: u64,
+        up: &Upload,
+        client_formats: &[u32],
+        uploaded_format: Option<u32>,
+        authorize: impl FnOnce(&Standing, &TeamProfile, bool) -> std::result::Result<(), Refusal>,
+    ) -> Result<std::result::Result<(TeamProfile, BlobMeta), Refusal>> {
         if !up.done || up.aad != session_aad(id) {
             bail!("{id}: not a finished upload of this session");
         }
         let mut db = self.lock();
         let tx = db.transaction()?;
-        let p = match profile_with_space(&tx, id)? {
+        let mut p = match profile_with_space(&tx, id)? {
             None => return Ok(Err(Refusal::Missing)),
             Some((_, sp)) if sp != space => return Ok(Err(Refusal::OtherSpace)),
             Some((p, _)) => p,
@@ -2815,6 +2910,14 @@ impl Store {
         if let Err(r) = authorize(&standing_in(&tx, writer.member_id)?, &p, holds) {
             return Ok(Err(r));
         }
+        if !supports_session_format(client_formats, p.min_session_format) {
+            return Ok(Err(Refusal::UpgradeRequired { min_format: p.min_session_format.unwrap_or(2) }));
+        }
+        if let Some(min) = p.min_session_format.filter(|&m| m >= 2) {
+            if uploaded_format.unwrap_or(1) < min {
+                return Ok(Err(Refusal::UpgradeRequired { min_format: min }));
+            }
+        }
         if !holds {
             return Ok(Err(lease.map_or(Refusal::NoLease, Refusal::Leased)));
         }
@@ -2822,7 +2925,20 @@ impl Store {
         if base != current {
             return Ok(Err(Refusal::SessionStale { current }));
         }
+        if uploaded_format.is_some_and(|f| f == 0 || f > MAX_SUPPORTED_SESSION_FORMAT) {
+            bail!("unsupported session format");
+        }
         let meta = head_put(&tx, SESSION, "", id, current + 1, writer.member_id, up)?;
+        if let Some(fmt) = uploaded_format.filter(|&f| f >= 2) {
+            let next = p.min_session_format.map_or(fmt, |cur| cur.max(fmt));
+            if p.min_session_format != Some(next) {
+                tx.execute(
+                    "UPDATE profiles SET min_session_format = ?2 WHERE id = ?1",
+                    params![id, next as i64],
+                )?;
+                p.min_session_format = Some(next);
+            }
+        }
         tx.commit()?;
         Ok(Ok((p, meta)))
     }
@@ -2951,13 +3067,18 @@ impl Store {
     /// One more holder of a body. Called with the database held, so the
     /// collector, which reads this under the same hold, never sees it free.
     fn hold(&self, body: i64) {
-        *self.held.lock().unwrap().entry(body).or_insert(0) += 1;
+        *self
+            .held
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(body)
+            .or_insert(0) += 1;
     }
 
     /// Done writing or reading a body. One that no blob points at and nobody
     /// holds is then the collector's.
     pub fn let_go(&self, body: i64) {
-        let mut held = self.held.lock().unwrap();
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(n) = held.get_mut(&body) {
             *n -= 1;
             if *n == 0 {
@@ -2973,7 +3094,7 @@ impl Store {
         loop {
             let db = self.lock();
             let pick = {
-                let held = self.held.lock().unwrap();
+                let held = self.held.lock().unwrap_or_else(|e| e.into_inner());
                 let mut q = db.prepare_cached(
                     "SELECT id FROM bodies b WHERE NOT EXISTS (SELECT 1 FROM blobs h WHERE h.body = b.id)
                      ORDER BY id",
@@ -4526,7 +4647,7 @@ mod tests {
         s.put_proxy_checked(TEAM, "x1", "DC", "socks5", "JP", b"login", me, None, anyone).unwrap().unwrap();
         s.put_proxy_checked(&mine, "x-own", "Home", "http", "", b"own", me, None, anyone).unwrap().unwrap();
         let put = |space: &str, id: &str, c: Option<&Card>, seen: &mut Vec<Option<String>>| {
-            let fields = ProfileFields { name: "Shop", folder: "", data: b"x", card: c, created_at: None };
+            let fields = ProfileFields { name: "Shop", folder: "", data: b"x", card: c, created_at: None, min_session_format: None };
             s.put_profile_with(space, id, &fields, me, None, |_, _, found| {
                 seen.push(found.bound.map(str::to_owned));
                 Ok(())
@@ -4568,7 +4689,7 @@ mod tests {
         let s = Store::open_memory().unwrap();
         let me = w("m1", "a");
         s.put_proxy_checked(TEAM, "x1", "DC", "socks5", "JP", b"user:pass@host", me, None, anyone).unwrap().unwrap();
-        let fields = ProfileFields { name: "Shop", folder: "", data: b"x", card: Some(&card(Some("x1"), "")), created_at: None };
+        let fields = ProfileFields { name: "Shop", folder: "", data: b"x", card: Some(&card(Some("x1"), "")), created_at: None, min_session_format: None };
         s.put_profile_with(TEAM, "p1", &fields, me, None, |_, _, _| Ok(())).unwrap().unwrap();
         s.lease_acquire("p1", "m1", "a", "Mac", 90).unwrap().unwrap();
 
@@ -5013,7 +5134,7 @@ mod tests {
     // ---- when a profile was made ----
 
     fn dated(created_at: Option<i64>) -> ProfileFields<'static> {
-        ProfileFields { name: "Shop", folder: "", data: b"x", card: None, created_at }
+        ProfileFields { name: "Shop", folder: "", data: b"x", card: None, created_at, min_session_format: None }
     }
 
     fn put_dated(s: &Store, space: &str, id: &str, at: Option<i64>) -> TeamProfile {

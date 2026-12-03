@@ -11,14 +11,29 @@ const TICK: Duration = Duration::from_secs(60);
 /// A check nobody answered is tried again after this, doubling up to `EVERY`.
 const RETRY: Duration = Duration::from_secs(30 * 60);
 
-/// The installed engine's version; None for a browser of the person's own,
+/// The active managed engine's version; None for a custom ShardX browser path
 /// whose version the launcher does not know (the bundle's stands in then).
+/// Never resolves to Google Chrome.
 pub fn engine() -> Option<String> {
-    let own = crate::settings::load().ok().and_then(|s| s.browser_path).is_some_and(|p| !p.trim().is_empty());
-    if own {
-        return None;
+    let managed = crate::engine::active_managed_engine();
+    match managed {
+        crate::engine::BrowserEngine::Chromix => {
+            crate::runtime::is_engine_installed(crate::engine::BrowserEngine::Chromix).then(|| {
+                crate::runtime::engine_version_for(crate::engine::BrowserEngine::Chromix)
+                    .unwrap_or_else(|| crate::runtime::CHROMIX_VERSION.to_string())
+            })
+        }
+        crate::engine::BrowserEngine::ShardX | crate::engine::BrowserEngine::Chrome => {
+            let own = crate::settings::load()
+                .ok()
+                .and_then(|s| s.browser_path)
+                .is_some_and(|p| !p.trim().is_empty());
+            if own {
+                return None;
+            }
+            crate::runtime::engine_version()
+        }
     }
-    crate::runtime::engine_version()
 }
 
 /// On, and a proxy chosen for the Web Store: without one the timer stays quiet (#154).

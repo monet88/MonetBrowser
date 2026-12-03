@@ -12,7 +12,7 @@ use anyhow::{anyhow, Context, Result};
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{broadcast, mpsc, oneshot};
@@ -46,6 +46,10 @@ struct Session {
     events: broadcast::Sender<String>,
     /// A run drives this browser: the studio does not attach to it as well.
     by_run: AtomicBool,
+    /// Runtime-observed absent ShardX CDP domains (populated lazily on -32601).
+    absent_domains: Mutex<HashSet<String>>,
+    /// Last pointer position for standard-CDP `Input.dispatchMouseEvent` fallback.
+    pointer: Mutex<(f64, f64)>,
 }
 
 fn sessions() -> &'static Mutex<HashMap<String, Arc<Session>>> {
@@ -76,7 +80,7 @@ pub fn run_drives(profile_id: &str) -> bool {
 impl Session {
     /// Sends a command and waits for its reply. `session` routes it to a page
     /// target; None talks to the browser itself.
-    async fn call(&self, method: &str, params: Value, session: Option<&str>) -> Result<Value> {
+    async fn call(&self, method: &str, params: &Value, session: Option<&str>) -> Result<Value> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending
@@ -102,6 +106,28 @@ impl Session {
 
     fn page(&self) -> Option<String> {
         self.page_session.lock().ok()?.clone()
+    }
+
+    fn is_domain_absent(&self, domain: &str) -> bool {
+        self.absent_domains
+            .lock()
+            .is_ok_and(|g| g.contains(domain))
+    }
+
+    fn mark_domain_absent(&self, domain: &str) {
+        if let Ok(mut g) = self.absent_domains.lock() {
+            g.insert(domain.to_string());
+        }
+    }
+
+    fn pointer(&self) -> (f64, f64) {
+        self.pointer.lock().map(|g| *g).unwrap_or((0.0, 0.0))
+    }
+
+    fn set_pointer(&self, x: f64, y: f64) {
+        if let Ok(mut g) = self.pointer.lock() {
+            *g = (x, y);
+        }
     }
 }
 
@@ -150,6 +176,8 @@ where
         page_session: Mutex::new(None),
         events,
         by_run: AtomicBool::new(false),
+        absent_domains: Mutex::new(HashSet::new()),
+        pointer: Mutex::new((0.0, 0.0)),
     });
 
     tokio::spawn(async move {
@@ -180,11 +208,16 @@ where
                     let slot = pending.lock().ok().and_then(|mut p| p.remove(&id));
                     if let Some(tx) = slot {
                         let reply = match v.get("error") {
-                            Some(e) => Err(e
-                                .get("message")
-                                .and_then(|m| m.as_str())
-                                .unwrap_or("cdp error")
-                                .to_string()),
+                            Some(e) => {
+                                let msg = e
+                                    .get("message")
+                                    .and_then(|m| m.as_str())
+                                    .unwrap_or("cdp error");
+                                match e.get("code").and_then(|c| c.as_i64()) {
+                                    Some(code) => Err(format!("cdp error {code}: {msg}")),
+                                    None => Err(msg.to_string()),
+                                }
+                            }
                             None => Ok(v.get("result").cloned().unwrap_or(Value::Null)),
                         };
                         let _ = tx.send(reply);
@@ -272,7 +305,7 @@ where
 
     // Attach to the first page target. flatten:true makes the page reachable
     // over this same socket with a sessionId, so one connection serves both.
-    let targets = session.call("Target.getTargets", json!({}), None).await?;
+    let targets = session.call("Target.getTargets", &json!({}), None).await?;
     let page_target = targets
         .get("targetInfos")
         .and_then(|t| t.as_array())
@@ -287,7 +320,7 @@ where
     let attached = session
         .call(
             "Target.attachToTarget",
-            json!({ "targetId": page_target, "flatten": true }),
+            &json!({ "targetId": page_target, "flatten": true }),
             None,
         )
         .await?;
@@ -299,10 +332,10 @@ where
 
     *session.page_session.lock().unwrap() = Some(page_session.clone());
     session
-        .call("Page.enable", json!({}), Some(&page_session))
+        .call("Page.enable", &json!({}), Some(&page_session))
         .await?;
     session
-        .call("DOM.enable", json!({}), Some(&page_session))
+        .call("DOM.enable", &json!({}), Some(&page_session))
         .await?;
 
     sessions()
@@ -318,11 +351,430 @@ pub fn detach(profile_id: &str) {
     }
 }
 
-/// Sends a page-scoped command. Every automation action goes through here.
+fn shardx_domain_of(method: &str) -> Option<&'static str> {
+    if method.starts_with("Motion.") {
+        Some("Motion")
+    } else if method.starts_with("Traffic.") {
+        Some("Traffic")
+    } else if method.starts_with("Script.") {
+        Some("Script")
+    } else {
+        None
+    }
+}
+
+fn is_explicitly_refused_method(method: &str) -> bool {
+    matches!(
+        method,
+        "Traffic.setProxy"
+            | "Traffic.observe"
+            | "Traffic.mount"
+            | "Motion.setOrientation"
+            | "Motion.pinch"
+    ) || method.starts_with("Motion.touch")
+}
+
+fn unsupported_method_error(method: &str) -> anyhow::Error {
+    let hint = if method.starts_with("Traffic.") {
+        "switch Browser engine to ShardX in Settings or remove this traffic/proxy step"
+    } else {
+        "switch Browser engine to ShardX in Settings or use desktop Pointer steps"
+    };
+    anyhow!("{method} is not supported by the active browser engine (Chromix/Chrome) — {hint}")
+}
+
+fn is_domain_missing_error(err: &anyhow::Error) -> bool {
+    let msg = err.to_string().to_ascii_lowercase();
+    msg.contains("-32601")
+        || msg.contains("wasn't found")
+        || msg.contains("method not found")
+        || msg.contains("unknown method")
+}
+
+/// Sends a page-scoped command. Translates supported `Motion.*` / `Script.run`
+/// actions to standard CDP (`Page.*`, `Input.*`, `Runtime.evaluate`) when those
+/// ShardX-only domains are unavailable, and explicitly refuses unsupported ones.
 pub async fn page_call(profile_id: &str, method: &str, params: Value) -> Result<Value> {
     let s = get(profile_id).ok_or_else(|| anyhow!("not attached"))?;
     let page = s.page().ok_or_else(|| anyhow!("no page attached"))?;
-    s.call(method, params, Some(&page)).await
+
+    if let Some(domain) = shardx_domain_of(method) {
+        if s.is_domain_absent(domain) {
+            return dispatch_fallback(&s, &page, method, params).await;
+        }
+        match s.call(method, &params, Some(&page)).await {
+            Ok(v) => return Ok(v),
+            Err(e) if is_domain_missing_error(&e) => {
+                s.mark_domain_absent(domain);
+                return dispatch_fallback(&s, &page, method, params).await;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+
+    s.call(method, &params, Some(&page)).await
+}
+
+async fn dispatch_fallback(
+    s: &Session,
+    page: &str,
+    method: &str,
+    params: Value,
+) -> Result<Value> {
+    if is_explicitly_refused_method(method) {
+        return Err(unsupported_method_error(method));
+    }
+    match method {
+        "Motion.createPointer" => {
+            let x = params.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let y = params.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            s.set_pointer(x, y);
+            Ok(Value::Null)
+        }
+        "Motion.glideTo" => {
+            let x = params.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let y = params.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            s.set_pointer(x, y);
+            s.call(
+                "Input.dispatchMouseEvent",
+                &json!({ "type": "mouseMoved", "x": x, "y": y }),
+                Some(page),
+            )
+            .await?;
+            Ok(Value::Null)
+        }
+        "Motion.tap" => {
+            let (x, y) = s.pointer();
+            let btn = params
+                .get("button")
+                .and_then(|v| v.as_str())
+                .unwrap_or("left");
+            let button = match btn {
+                "right" => "right",
+                "middle" => "middle",
+                _ => "left",
+            };
+            let mask = mouse_button_mask(button);
+            let clicks = params
+                .get("clickCount")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(1)
+                .clamp(1, 3);
+            for count in 1..=clicks {
+                s.call(
+                    "Input.dispatchMouseEvent",
+                    &json!({
+                        "type": "mousePressed",
+                        "x": x,
+                        "y": y,
+                        "button": button,
+                        "clickCount": count,
+                        "buttons": mask,
+                    }),
+                    Some(page),
+                )
+                .await?;
+                s.call(
+                    "Input.dispatchMouseEvent",
+                    &json!({
+                        "type": "mouseReleased",
+                        "x": x,
+                        "y": y,
+                        "button": button,
+                        "clickCount": count,
+                        "buttons": 0,
+                    }),
+                    Some(page),
+                )
+                .await?;
+            }
+            Ok(Value::Null)
+        }
+        "Motion.dragTo" => {
+            let (x0, y0) = s.pointer();
+            let x1 = params.get("x").and_then(|v| v.as_f64()).unwrap_or(x0);
+            let y1 = params.get("y").and_then(|v| v.as_f64()).unwrap_or(y0);
+            let btn = params
+                .get("button")
+                .and_then(|v| v.as_str())
+                .unwrap_or("left");
+            let button = match btn {
+                "right" => "right",
+                "middle" => "middle",
+                _ => "left",
+            };
+            let mask = mouse_button_mask(button);
+            s.call(
+                "Input.dispatchMouseEvent",
+                &json!({
+                    "type": "mousePressed",
+                    "x": x0,
+                    "y": y0,
+                    "button": button,
+                    "clickCount": 1,
+                    "buttons": mask,
+                }),
+                Some(page),
+            )
+            .await?;
+            for (sx, sy) in interpolate_drag((x0, y0), (x1, y1), 5) {
+                s.call(
+                    "Input.dispatchMouseEvent",
+                    &json!({
+                        "type": "mouseMoved",
+                        "x": sx,
+                        "y": sy,
+                        "button": button,
+                        "buttons": mask,
+                    }),
+                    Some(page),
+                )
+                .await?;
+            }
+            s.call(
+                "Input.dispatchMouseEvent",
+                &json!({
+                    "type": "mouseReleased",
+                    "x": x1,
+                    "y": y1,
+                    "button": button,
+                    "clickCount": 1,
+                    "buttons": 0,
+                }),
+                Some(page),
+            )
+            .await?;
+            s.set_pointer(x1, y1);
+            Ok(Value::Null)
+        }
+        "Motion.wheel" => {
+            let (x, y) = s.pointer();
+            let dx = params.get("deltaX").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let dy = params.get("deltaY").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            s.call(
+                "Input.dispatchMouseEvent",
+                &json!({
+                    "type": "mouseWheel",
+                    "x": x,
+                    "y": y,
+                    "deltaX": dx,
+                    "deltaY": dy,
+                }),
+                Some(page),
+            )
+            .await?;
+            Ok(Value::Null)
+        }
+        "Motion.enterText" => {
+            let text = params.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            s.call("Input.insertText", &json!({ "text": text }), Some(page))
+                .await?;
+            Ok(Value::Null)
+        }
+        "Motion.pressKey" => {
+            let key = params.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            let mods: Vec<&str> = params
+                .get("modifiers")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|x| x.as_str()).collect())
+                .unwrap_or_default();
+            let spec = key_event_params(key, &mods, cfg!(target_os = "macos"));
+            let mut down = json!({
+                "type": if spec.text.is_some() { "keyDown" } else { "rawKeyDown" },
+                "key": spec.key,
+                "windowsVirtualKeyCode": spec.vk,
+                "nativeVirtualKeyCode": spec.vk,
+                "modifiers": spec.modifiers,
+            });
+            if !spec.code.is_empty() {
+                down["code"] = json!(spec.code);
+            }
+            if let Some(ref t) = spec.text {
+                down["text"] = json!(t);
+                down["unmodifiedText"] = json!(t);
+            }
+            s.call("Input.dispatchKeyEvent", &down, Some(page)).await?;
+            let mut up = json!({
+                "type": "keyUp",
+                "key": spec.key,
+                "windowsVirtualKeyCode": spec.vk,
+                "nativeVirtualKeyCode": spec.vk,
+                "modifiers": spec.modifiers,
+            });
+            if !spec.code.is_empty() {
+                up["code"] = json!(spec.code);
+            }
+            s.call("Input.dispatchKeyEvent", &up, Some(page)).await?;
+            Ok(Value::Null)
+        }
+        "Script.run" => fallback_script_run(s, page, &params).await,
+        _ => Err(unsupported_method_error(method)),
+    }
+}
+
+async fn fallback_script_run(s: &Session, page: &str, params: &Value) -> Result<Value> {
+    let source = params
+        .get("source")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let main_world = params.get("world").and_then(|v| v.as_str()) == Some("main");
+    let context_id = if main_world {
+        None
+    } else {
+        let tree = s.call("Page.getFrameTree", &json!({}), Some(page)).await?;
+        let frame_id = tree
+            .get("frameTree")
+            .and_then(|t| t.get("frame"))
+            .and_then(|f| f.get("id"))
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| anyhow!("Page.getFrameTree returned no main frame id"))?;
+        let iso = s
+            .call(
+                "Page.createIsolatedWorld",
+                &json!({ "frameId": frame_id, "worldName": "shardbrowser" }),
+                Some(page),
+            )
+            .await?;
+        let cid = iso
+            .get("executionContextId")
+            .and_then(|v| v.as_i64())
+            .ok_or_else(|| anyhow!("Page.createIsolatedWorld returned no executionContextId"))?;
+        Some(cid)
+    };
+
+    let run_eval = |expr: String| {
+        let mut p = json!({
+            "expression": expr,
+            "returnByValue": true,
+            "awaitPromise": true,
+        });
+        if let Some(cid) = context_id {
+            p["contextId"] = json!(cid);
+        }
+        p
+    };
+
+    let mut res = s
+        .call("Runtime.evaluate", &run_eval(source.clone()), Some(page))
+        .await?;
+    if let Some(exc) = res.get("exceptionDetails") {
+        let msg = extract_exception_message(exc);
+        if msg.contains("Illegal return statement") {
+            let wrapped = format!("(async () => {{\n{source}\n}})()");
+            res = s
+                .call("Runtime.evaluate", &run_eval(wrapped), Some(page))
+                .await?;
+        }
+    }
+    if let Some(exc) = res.get("exceptionDetails") {
+        return Err(anyhow!("{}", extract_exception_message(exc)));
+    }
+    Ok(json!({ "result": eval_value_to_string(&res) }))
+}
+
+fn extract_exception_message(exc: &Value) -> String {
+    exc.get("exception")
+        .and_then(|e| e.get("description"))
+        .and_then(|v| v.as_str())
+        .or_else(|| exc.get("text").and_then(|v| v.as_str()))
+        .unwrap_or("script evaluation failed")
+        .to_string()
+}
+
+fn eval_value_to_string(res: &Value) -> String {
+    let r = res.get("result").unwrap_or(&Value::Null);
+    match r.get("value") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) | None => "null".to_string(),
+        Some(other) => other.to_string(),
+    }
+}
+
+fn mouse_button_mask(button: &str) -> i64 {
+    match button {
+        "right" => 2,
+        "middle" => 4,
+        _ => 1,
+    }
+}
+
+fn interpolate_drag(from: (f64, f64), to: (f64, f64), steps: usize) -> Vec<(f64, f64)> {
+    let steps = steps.max(1);
+    (1..=steps)
+        .map(|i| {
+            let t = i as f64 / steps as f64;
+            (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
+        })
+        .collect()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct KeyEventSpec {
+    key: String,
+    code: String,
+    vk: i64,
+    modifiers: i64,
+    text: Option<String>,
+}
+
+fn key_event_params(key: &str, mods: &[&str], is_macos: bool) -> KeyEventSpec {
+    let mut modifiers = 0i64;
+    for m in mods {
+        match m.trim().to_ascii_lowercase().as_str() {
+            "alt" => modifiers |= 1,
+            "control" | "ctrl" => modifiers |= 2,
+            "meta" | "command" | "cmd" => modifiers |= 4,
+            "shift" => modifiers |= 8,
+            "accel" => modifiers |= if is_macos { 4 } else { 2 },
+            _ => {}
+        }
+    }
+    let has_shortcut_mod = (modifiers & (1 | 2 | 4)) != 0;
+    let (k, code, vk, printable) = match key {
+        "Enter" => ("Enter".into(), "Enter".into(), 13, Some("\r".into())),
+        "Backspace" => ("Backspace".into(), "Backspace".into(), 8, None),
+        "Tab" => ("Tab".into(), "Tab".into(), 9, None),
+        "Escape" | "Esc" => ("Escape".into(), "Escape".into(), 27, None),
+        "Delete" => ("Delete".into(), "Delete".into(), 46, None),
+        "Insert" => ("Insert".into(), "Insert".into(), 45, None),
+        "Home" => ("Home".into(), "Home".into(), 36, None),
+        "End" => ("End".into(), "End".into(), 35, None),
+        "PageUp" => ("PageUp".into(), "PageUp".into(), 33, None),
+        "PageDown" => ("PageDown".into(), "PageDown".into(), 34, None),
+        "ArrowUp" => ("ArrowUp".into(), "ArrowUp".into(), 38, None),
+        "ArrowDown" => ("ArrowDown".into(), "ArrowDown".into(), 40, None),
+        "ArrowLeft" => ("ArrowLeft".into(), "ArrowLeft".into(), 37, None),
+        "ArrowRight" => ("ArrowRight".into(), "ArrowRight".into(), 39, None),
+        "Space" | " " => (" ".into(), "Space".into(), 32, Some(" ".into())),
+        other => {
+            let mut chars = other.chars();
+            if let (Some(ch), None) = (chars.next(), chars.next()) {
+                let code = if ch.is_ascii_alphabetic() {
+                    format!("Key{}", ch.to_ascii_uppercase())
+                } else if ch.is_ascii_digit() {
+                    format!("Digit{ch}")
+                } else {
+                    String::new()
+                };
+                let vk = if ch.is_ascii_alphanumeric() {
+                    ch.to_ascii_uppercase() as i64
+                } else {
+                    0
+                };
+                (other.to_string(), code, vk, Some(other.to_string()))
+            } else {
+                (other.to_string(), other.to_string(), 0, None)
+            }
+        }
+    };
+    KeyEventSpec {
+        key: k,
+        code,
+        vk,
+        modifiers,
+        text: if has_shortcut_mod { None } else { printable },
+    }
 }
 
 pub async fn start_screencast(profile_id: &str, max_width: u32, max_height: u32) -> Result<()> {
@@ -789,5 +1241,74 @@ impl EventWait {
                 Err(_) => return false,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsupported_shardx_methods_are_explicitly_refused() {
+        for m in [
+            "Traffic.setProxy",
+            "Traffic.observe",
+            "Traffic.mount",
+            "Motion.touchTap",
+            "Motion.touchLongPress",
+            "Motion.touchSwipe",
+            "Motion.touchDrag",
+            "Motion.pinch",
+            "Motion.setOrientation",
+        ] {
+            assert!(is_explicitly_refused_method(m), "{m}");
+            let msg = unsupported_method_error(m).to_string();
+            assert!(msg.contains(m), "{msg}");
+            assert!(msg.contains("ShardX"), "{msg}");
+        }
+        assert!(!is_explicitly_refused_method("Motion.tap"));
+        assert!(!is_explicitly_refused_method("Motion.enterText"));
+        assert!(!is_explicitly_refused_method("Script.run"));
+    }
+
+    #[test]
+    fn key_event_mapping_handles_accel_and_special_keys() {
+        let win = key_event_params("a", &["Accel"], false);
+        assert_eq!(win.modifiers, 2);
+        assert_eq!(win.code, "KeyA");
+        assert_eq!(win.vk, b'A' as i64);
+        assert_eq!(win.text, None);
+
+        let mac = key_event_params("a", &["Accel"], true);
+        assert_eq!(mac.modifiers, 4);
+
+        let enter = key_event_params("Enter", &[], false);
+        assert_eq!(enter.vk, 13);
+        assert_eq!(enter.text.as_deref(), Some("\r"));
+
+        let back = key_event_params("Backspace", &[], false);
+        assert_eq!(back.vk, 8);
+        assert_eq!(back.text, None);
+    }
+
+    #[test]
+    fn domain_missing_error_ignores_runtime_not_found() {
+        assert!(!is_domain_missing_error(&anyhow!("Element not found")));
+        assert!(is_domain_missing_error(&anyhow!("'Motion.tap' wasn't found")));
+        assert!(is_domain_missing_error(&anyhow!("cdp error -32601: Method not found")));
+    }
+
+    #[test]
+    fn eval_value_normalizes_to_script_run_string() {
+        assert_eq!(eval_value_to_string(&json!({ "result": { "value": "hi" } })), "hi");
+        assert_eq!(eval_value_to_string(&json!({ "result": { "value": 42 } })), "42");
+        assert_eq!(eval_value_to_string(&json!({ "result": { "type": "undefined" } })), "null");
+    }
+
+    #[test]
+    fn drag_interpolation_reaches_target() {
+        let pts = interpolate_drag((10.0, 20.0), (110.0, 220.0), 5);
+        assert_eq!(pts.len(), 5);
+        assert_eq!(pts.last().copied(), Some((110.0, 220.0)));
     }
 }

@@ -1,4 +1,5 @@
-import { Input, Switch, Textarea } from "@proxyshard/shardx-ui-kit";
+import { Alert, Input, Switch, Textarea } from "@proxyshard/shardx-ui-kit";
+import { useEngineStatus } from "../../../entities/settings";
 import { useT } from "../../../shared/i18n";
 import { riskyLaunchArgs, type LaunchArgRisk } from "../../../shared/lib/launchArgs";
 import { SelectField } from "../../../shared/ui/SelectField";
@@ -6,8 +7,17 @@ import { SettingRow, SettingsGroup, type SettingsProps } from "../SettingRow";
 
 export function ProfileDefaultsSection({ s, setS, p, setP }: SettingsProps) {
   const t = useT();
+  const chromeActive = useEngineStatus()?.active_engine === "chrome";
   return (
-    <SettingsGroup>
+    <div className="flex flex-col gap-3.5">
+      {chromeActive && (
+        <div data-chrome-inactive="profile-defaults">
+          <Alert status="information" variant="lighter" title={t("settings.chromeProfileDefaultsTitle")}>
+            {t("settings.chromeProfileDefaultsBody")}
+          </Alert>
+        </div>
+      )}
+      <SettingsGroup>
       <SettingRow
         id="geo"
         title={t("settings.geoCheckerTitle")}
@@ -108,7 +118,8 @@ export function ProfileDefaultsSection({ s, setS, p, setP }: SettingsProps) {
           </>
         }
       />
-    </SettingsGroup>
+      </SettingsGroup>
+    </div>
   );
 }
 

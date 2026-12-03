@@ -82,8 +82,34 @@ pub fn profiles_dir() -> Result<PathBuf> {
     data_sub("profiles")
 }
 
+pub fn validate_profile_id(id: &str) -> Result<()> {
+    if id.is_empty() || id.contains(['/', '\\', '.']) {
+        anyhow::bail!("invalid profile id");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
 pub fn user_data_root() -> Result<PathBuf> {
     data_sub("user-data")
+}
+
+pub fn user_data_root_path_for(engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
+    Ok(data_root()?.join(engine.user_data_dir_name()))
+}
+
+pub fn user_data_dir_path_for(id: &str, engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
+    validate_profile_id(id)?;
+    Ok(user_data_root_path_for(engine)?.join(id))
+}
+
+pub fn user_data_root_for(engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
+    data_sub(engine.user_data_dir_name())
+}
+
+pub fn user_data_dir_for(id: &str, engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
+    validate_profile_id(id)?;
+    Ok(user_data_root_for(engine)?.join(id))
 }
 
 /// Where Chromium keeps the disk cache of the browser profile at `udd`. On macOS and Linux a
@@ -106,13 +132,15 @@ pub fn remove_browser_cache(udd: &Path) {
 
 /// Caches of profiles deleted before their cache went with them (#125). Returns how many.
 pub fn sweep_orphan_caches() -> usize {
-    let Ok(root) = user_data_root() else { return 0 };
-    let Some(twin) = browser_cache_twin(&root) else { return 0 };
-    let Ok(entries) = std::fs::read_dir(&twin) else { return 0 };
     let mut n = 0;
-    for e in entries.flatten() {
-        if e.path().is_dir() && !root.join(e.file_name()).exists() && std::fs::remove_dir_all(e.path()).is_ok() {
-            n += 1;
+    for engine in crate::engine::BrowserEngine::ALL {
+        let Ok(root) = user_data_root_path_for(engine) else { continue };
+        let Some(twin) = browser_cache_twin(&root) else { continue };
+        let Ok(entries) = std::fs::read_dir(&twin) else { continue };
+        for e in entries.flatten() {
+            if e.path().is_dir() && !root.join(e.file_name()).exists() && std::fs::remove_dir_all(e.path()).is_ok() {
+                n += 1;
+            }
         }
     }
     n

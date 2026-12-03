@@ -87,9 +87,12 @@ impl Env {
         })
     }
 
-    /// The engine's version, else the bundle's: without one the store answers "noupdate".
+    /// The engine's version, else the active managed engine's: without one the store answers "noupdate".
     fn prod(&self) -> Option<ProdVersion> {
-        self.engine.as_deref().and_then(ProdVersion::new).or_else(|| ProdVersion::new(crate::runtime::CHROMIUM_VERSION))
+        self.engine
+            .as_deref()
+            .and_then(ProdVersion::new)
+            .or_else(|| ProdVersion::new(crate::runtime::active_chromium_version()))
     }
 
     /// A codebase as this env fetches it.

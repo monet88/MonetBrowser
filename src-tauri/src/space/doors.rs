@@ -367,6 +367,10 @@ const RULES: &[(&str, Need)] = &[
     ("mcp_download", Machine),
     ("runtime::runtime_status", Machine),
     ("runtime::runtime_install", Machine),
+    ("runtime_install_engine", Machine),
+    ("engine_status", Machine),
+    ("chrome_detect", Machine),
+    ("chrome_validate", Machine),
     ("runtime::launcher_update_check", Machine),
     // The launcher's own update: closes the team's profiles as Quit does.
     ("launcher_update::launcher_update_offer", Machine),

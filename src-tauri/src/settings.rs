@@ -6,8 +6,16 @@ use std::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Settings {
-    /// Absolute path to the ShardX executable.
+    /// Absolute path to the ShardX executable (legacy ShardX mode only).
     pub browser_path: Option<String>,
+    /// Computer-local browser engine selection ("chromix" | "chrome" | "shardx").
+    /// Stored in `local_root()/engine.json`; never written to `settings.json`.
+    #[serde(default)]
+    pub browser_engine: Option<crate::engine::BrowserEngine>,
+    /// Computer-local path to Google Chrome executable when Chrome mode is selected.
+    /// Stored in `local_root()/engine.json`; never written to `settings.json`.
+    #[serde(default)]
+    pub chrome_path: Option<String>,
     /// Theme: "dark" (default) or "light".
     #[serde(default = "default_theme")]
     pub theme: String,
@@ -108,6 +116,8 @@ static LOAD_ERROR: Mutex<Option<String>> = Mutex::new(None);
 fn defaults() -> Settings {
     Settings {
         browser_path: None,
+        browser_engine: None,
+        chrome_path: None,
         theme: default_theme(),
         geo_checker: Some("ip-api.com".into()),
         geo_custom_url: None,
@@ -159,31 +169,141 @@ pub fn load_error() -> Option<String> {
     LOAD_ERROR.lock().ok().and_then(|g| g.clone())
 }
 
-pub fn load() -> Result<Settings> {
-    let path = store::settings_path()?;
+/// Path to computer-local engine preferences (`local_root()/engine.json`).
+/// Kept outside `config_root()` so Windows `%APPDATA%` roaming never carries
+/// engine or executable selections across computers.
+pub fn engine_local_path() -> Result<std::path::PathBuf> {
+    Ok(store::local_root()?.join("engine.json"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct EngineLocalPrefs {
+    #[serde(default)]
+    browser_engine: Option<crate::engine::BrowserEngine>,
+    #[serde(default)]
+    chrome_path: Option<String>,
+}
+
+static ENGINE_LOAD_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
+fn normalize_chrome_path(raw: Option<&str>) -> Option<String> {
+    raw.map(crate::engine::strip_matching_quotes)
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+}
+
+fn load_engine_local_prefs() -> Option<EngineLocalPrefs> {
+    let path = engine_local_path().ok()?;
     if !path.exists() {
-        return Ok(defaults());
-    }
-    let bytes = fs::read(&path)?;
-    let body = decode_text(&bytes);
-    match serde_json::from_str::<Settings>(&body) {
-        Ok(s) => {
-            if let Ok(mut g) = LOAD_ERROR.lock() {
-                *g = None;
-            }
-            Ok(s)
+        if let Ok(mut g) = ENGINE_LOAD_ERROR.lock() {
+            *g = None;
         }
+        return None;
+    }
+    let bytes = match fs::read(&path) {
+        Ok(b) => b,
         Err(e) => {
-            // Defaults for this run only: the file stays as it is, and `save`
-            // keeps a copy of it before writing over it.
-            let msg = format!("{} could not be read ({e}); running on defaults", path.display());
-            eprintln!("[launcher] settings: {msg}");
-            if let Ok(mut g) = LOAD_ERROR.lock() {
+            let msg = format!("{} could not be read ({e})", path.display());
+            eprintln!("[launcher] engine prefs: {msg}");
+            if let Ok(mut g) = ENGINE_LOAD_ERROR.lock() {
                 *g = Some(msg);
             }
-            Ok(defaults())
+            return None;
+        }
+    };
+    let body = decode_text(&bytes);
+    match serde_json::from_str::<EngineLocalPrefs>(&body) {
+        Ok(mut prefs) => {
+            if let Ok(mut g) = ENGINE_LOAD_ERROR.lock() {
+                *g = None;
+            }
+            prefs.chrome_path = normalize_chrome_path(prefs.chrome_path.as_deref());
+            Some(prefs)
+        }
+        Err(e) => {
+            let msg = format!("{} could not be read ({e})", path.display());
+            eprintln!("[launcher] engine prefs: {msg}");
+            if let Ok(mut g) = ENGINE_LOAD_ERROR.lock() {
+                *g = Some(msg);
+            }
+            None
         }
     }
+}
+
+fn write_atomic_local(path: &std::path::Path, body: &[u8]) -> Result<()> {
+    use std::io::Write;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("tmp");
+    let tmp = path.with_file_name(format!(
+        "{stem}.{}.{}.tmp",
+        std::process::id(),
+        uuid::Uuid::new_v4().simple()
+    ));
+    {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(body)?;
+        f.sync_all()?;
+    }
+    let mut last = None;
+    for attempt in 0..4 {
+        match fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last = Some(e);
+                if attempt < 3 {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+            }
+        }
+    }
+    let _ = fs::remove_file(&tmp);
+    Err(anyhow::anyhow!(
+        "rename {} -> {}: {}",
+        tmp.display(),
+        path.display(),
+        last.map(|e| e.to_string()).unwrap_or_default()
+    ))
+}
+
+pub fn load() -> Result<Settings> {
+    let path = store::settings_path()?;
+    let mut settings = if !path.exists() {
+        defaults()
+    } else {
+        let bytes = fs::read(&path)?;
+        let body = decode_text(&bytes);
+        match serde_json::from_str::<Settings>(&body) {
+            Ok(s) => {
+                if let Ok(mut g) = LOAD_ERROR.lock() {
+                    *g = None;
+                }
+                s
+            }
+            Err(e) => {
+                // Defaults for this run only: the file stays as it is, and `save`
+                // keeps a copy of it before writing over it.
+                let msg = format!("{} could not be read ({e}); running on defaults", path.display());
+                eprintln!("[launcher] settings: {msg}");
+                if let Ok(mut g) = LOAD_ERROR.lock() {
+                    *g = Some(msg);
+                }
+                defaults()
+            }
+        }
+    };
+    if let Some(local) = load_engine_local_prefs() {
+        settings.browser_engine = local.browser_engine;
+        settings.chrome_path = local.chrome_path;
+    } else {
+        settings.chrome_path = normalize_chrome_path(settings.chrome_path.as_deref());
+    }
+    Ok(settings)
 }
 
 /// Load settings, generating + persisting the API JWT secret if it's
@@ -261,10 +381,60 @@ pub fn save(s: &Settings) -> Result<()> {
             eprintln!("[launcher] settings: kept the unreadable file as {}", backup.display());
         }
     }
-    let body = serde_json::to_string_pretty(s)?;
-    fs::write(&path, body)?;
+    let local = EngineLocalPrefs {
+        browser_engine: s.browser_engine,
+        chrome_path: normalize_chrome_path(s.chrome_path.as_deref()),
+    };
+    let local_path = engine_local_path()?;
+    if ENGINE_LOAD_ERROR.lock().ok().is_some_and(|g| g.is_some()) && local_path.exists() {
+        let backup = local_path.with_extension("json.bad");
+        let _ = fs::rename(&local_path, &backup);
+    }
+    let local_body = serde_json::to_string_pretty(&local)?;
+    write_atomic_local(&local_path, local_body.as_bytes())?;
+    if let Ok(mut g) = ENGINE_LOAD_ERROR.lock() {
+        *g = None;
+    }
+
+    let mut val = serde_json::to_value(s)?;
+    if let Some(obj) = val.as_object_mut() {
+        obj.remove("browser_engine");
+        obj.remove("chrome_path");
+    }
+    let body = serde_json::to_string_pretty(&val)?;
+    write_atomic_local(&path, body.as_bytes())?;
+
     if let Ok(mut g) = LOAD_ERROR.lock() {
         *g = None;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::BrowserEngine;
+
+    #[test]
+    fn engine_prefs_are_persisted_in_local_engine_json_and_omitted_from_settings_json() {
+        let _root = store::test_root("settings-engine-local");
+        let mut s = load().unwrap();
+        s.browser_engine = Some(BrowserEngine::Chrome);
+        s.chrome_path = Some("  C:\\Chrome\\chrome.exe  ".into());
+        save(&s).unwrap();
+
+        let settings_text = fs::read_to_string(store::settings_path().unwrap()).unwrap();
+        assert!(!settings_text.contains("browser_engine"), "{settings_text}");
+        assert!(!settings_text.contains("chrome_path"), "{settings_text}");
+
+        let engine_path = engine_local_path().unwrap();
+        assert!(engine_path.starts_with(store::local_root().unwrap()));
+        let engine_text = fs::read_to_string(&engine_path).unwrap();
+        assert!(engine_text.contains("\"chrome\""), "{engine_text}");
+        assert!(engine_text.contains("chrome.exe"), "{engine_text}");
+
+        let reloaded = load().unwrap();
+        assert_eq!(reloaded.browser_engine, Some(BrowserEngine::Chrome));
+        assert_eq!(reloaded.chrome_path.as_deref(), Some("C:\\Chrome\\chrome.exe"));
+    }
 }

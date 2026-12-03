@@ -45,12 +45,22 @@ export const useEngineUpdate = create<EngineUpdate>(() => ({ error: null, staged
 /** The stop with the engine kept that a status names, else null. */
 const stopIn = (s: RtStatus) => (s.installed && s.install_error?.engine_kept ? s.install_error : null);
 
-// The engine last seen installed (its archive etag): a try that moved it put a new one in.
+// The engine last seen installed (its SHA-256 digest or archive etag): a try that moved it put a new one in.
 let seen: string | null | undefined;
+let onDemandInstall = false;
+
+export function setOnDemandInstall(active: boolean): void {
+  onDemandInstall = active;
+}
+
+export const isOnDemandInstall = (): boolean => onDemandInstall;
+
+const installedDigest = (s: RtStatus) => s.installed_browser_sha256 ?? s.installed_browser_etag;
+const remoteDigest = (s: RtStatus) => s.remote_browser_sha256 ?? s.remote_browser_etag;
 
 /** A status read: the engine it names. */
 export function noteSeen(s: RtStatus): void {
-  seen = s.installed_browser_etag;
+  seen = installedDigest(s);
 }
 
 /** The banner as a status leaves it: shown only while the engine it kept is there. */
@@ -82,7 +92,7 @@ export async function installEngine(): Promise<{ status: RtStatus; stop: RtInsta
   const stop = stopIn(status) ?? (heard?.engine_kept ? heard : null);
   if (stop === stopIn(status)) noteStatus(status);
   else noteSeen(status);
-  return { status, stop, moved: before !== undefined && status.installed_browser_etag !== before };
+  return { status, stop, moved: before !== undefined && installedDigest(status) !== before };
 }
 
 /** Stops a new try at start would meet again: tried again by hand only. */
@@ -91,7 +101,7 @@ const BY_HAND = new Set<RtInstallError["stage"]>(["space", "verify"]);
 /** The update stopped on one of those, and it is still the one offered. */
 export const waitsForHand = (s: RtStatus): boolean =>
   s.installed && s.update_available && !!s.install_error?.engine_kept
-  && BY_HAND.has(s.install_error.stage) && s.install_error.target === s.remote_browser_etag;
+  && BY_HAND.has(s.install_error.stage) && s.install_error.target === remoteDigest(s);
 
 /** Stops the running profiles, asked with their names; the banner then tries
  *  the update again by itself once the last one closes. */
@@ -121,7 +131,7 @@ export async function retryEngineUpdate(quiet = false): Promise<void> {
     } else if (r.moved) {
       // The gate's runtime:done has the profile store read the library again.
       toast.ok(t("engineUpdate.done"));
-    } else if (r.status.update_available || r.status.remote_browser_etag === null) {
+    } else if (r.status.update_available || remoteDigest(r.status) === null) {
       // No new engine and no stop: the update server was out of reach.
       useEngineUpdate.setState({ error: was.error, staged: was.staged });
       if (!quiet) toast.fail({ title: t("engineUpdate.failed"), detail: t("engineUpdate.download") });

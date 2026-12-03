@@ -1,7 +1,7 @@
 //! Opening and closing team profiles against a real server in-process, with
 //! fake browsers: the guarantees table of the plan, row by row.
 
-use super::super::client::{Code, Method, TeamClient};
+use super::super::client::{Method, TeamClient};
 use super::super::local::cookies;
 use super::*;
 use crate::team;
@@ -391,7 +391,7 @@ fn left_behind(t: &Team, id: &str, base: Option<u64>) -> u32 {
     let store = dir.join("udd/Default/Local Storage/leveldb");
     fs::create_dir_all(&store).unwrap();
     fs::write(store.join("000003.log"), id.as_bytes()).unwrap();
-    let m = Marker { home: Home::team(&t.team_id), id: id.to_string(), name: id.to_string(), base, nonce: format!("n-{id}"), own: None, browser: None };
+    let m = Marker { home: Home::team(&t.team_id), id: id.to_string(), name: id.to_string(), base, nonce: format!("n-{id}"), own: None, browser: None, engine: None };
     fs::write(dir.join(MARKER), serde_json::to_vec(&m).unwrap()).unwrap();
     let pid = stray_sleep();
     let host = crate::reset::this_host().unwrap();
@@ -741,7 +741,7 @@ async fn delete_all_data_and_a_data_move_wait_for_an_open_team_profile_and_the_r
     // for a new invite too; none of it is in the backup.
     let kept = t.copy("p-kept");
     fs::create_dir_all(kept.join("udd")).unwrap();
-    let m = Marker { home: Home::team(&t.team_id), id: "p-kept".into(), name: String::new(), base: Some(0), nonce: String::new(), own: None, browser: None };
+    let m = Marker { home: Home::team(&t.team_id), id: "p-kept".into(), name: String::new(), base: Some(0), nonce: String::new(), own: None, browser: None, engine: None };
     fs::write(kept.join(MARKER), serde_json::to_vec(&m).unwrap()).unwrap();
     super::super::forget_teams().unwrap();
     assert!(!crate::store::local_root().unwrap().join("teams.json").exists(), "the token went");
@@ -1125,6 +1125,7 @@ async fn a_run_starts_a_team_profile_only_with_start_and_cookies() {
     let t = Team::new(&team_wide(&[Action::See, Action::Start])).await;
     let id = t.profile().await;
     let mut s = crate::settings::load().unwrap();
+    s.browser_engine = Some(crate::engine::BrowserEngine::ShardX);
     s.browser_path = Some(t.engine.display().to_string());
     crate::settings::save(&s).unwrap();
     let project = json!({
@@ -1232,4 +1233,84 @@ async fn a_copy_saved_just_before_the_launcher_died_is_not_taken_for_stale() {
     drop(s);
     until("the watcher let go", Duration::from_secs(10), || watched.strong_count() == 0).await;
     t.assert_nothing_here(&id);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn chromix_team_session_uploads_format_2_and_blocks_legacy_unpack() {
+    let t = Team::new(&everything()).await;
+    let id = t.profile().await;
+    t.read().await;
+    let mut s = crate::settings::load().unwrap();
+    s.browser_engine = Some(crate::engine::BrowserEngine::Chromix);
+    crate::settings::save(&s).unwrap();
+
+    t.launch(&id).await.unwrap();
+    let store = t.udd(&id).join("Default/Local Storage/leveldb");
+    fs::create_dir_all(&store).unwrap();
+    fs::write(store.join("000003.log"), b"chromix session").unwrap();
+    t.stop(&id).await;
+    assert_eq!(outcomes(&id), [Outcome::Saved(1)]);
+    assert_eq!(t.row(&id).await["min_session_format"], 2);
+
+    // A ShardX client rejects the format-2 archive and releases the lease cleanly.
+    let mut s = crate::settings::load().unwrap();
+    s.browser_engine = Some(crate::engine::BrowserEngine::ShardX);
+    crate::settings::save(&s).unwrap();
+    let (start, _) = passes(&t.team_id, &id, false).await.unwrap();
+    let err = open_team(&t.team_id, &start, false).await.err().unwrap().to_string();
+    assert!(err.contains("newer launcher"), "{err}");
+    assert!(t.row(&id).await["open_on"].is_null(), "lease released on refusal");
+    assert_eq!(t.session_rev(&id).await, 1, "server archive untouched");
+    t.assert_nothing_here(&id);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn chromix_failed_format_1_migration_releases_lease_without_overwriting_archive() {
+    let t = Team::new(&everything()).await;
+    let id = t.profile().await;
+    t.read().await;
+
+    // Upload a format-1 (ShardX) archive containing corrupt SQLite files so migration fails.
+    let src = t.root.path.join("corrupt-v1");
+    fs::create_dir_all(src.join("Default/Network")).unwrap();
+    fs::write(src.join("Local State"), b"{}").unwrap();
+    fs::write(src.join("Default/Preferences"), b"{}").unwrap();
+    for db in ["Default/Cookies", "Default/Network/Cookies", "Default/Login Data", "Default/Web Data", "Default/History"] {
+        fs::write(src.join(db), b"not a sqlite database").unwrap();
+    }
+    let zip = t.root.path.join("v1.zip");
+    pack::pack_for_engine(&src, &zip, BUDGET, crate::engine::BrowserEngine::ShardX).unwrap();
+    let me = TeamClient::for_team(&t.team_id).unwrap();
+    me.call(Method::POST, &Team::lease_path(&id), None).await.unwrap();
+    assert_eq!(me.upload_session(&format!("/profiles/{id}/session?base_session_rev=0"), &zip, 1).await.unwrap().session_rev, 1);
+    me.call(Method::DELETE, &Team::lease_path(&id), None).await.unwrap();
+
+    // Chromix client attempts to open the corrupt format-1 session: migration fails,
+    // lease is released, staging is wiped, and the server archive stays at rev 1.
+    let mut s = crate::settings::load().unwrap();
+    s.browser_engine = Some(crate::engine::BrowserEngine::Chromix);
+    crate::settings::save(&s).unwrap();
+    let (start, _) = passes(&t.team_id, &id, false).await.unwrap();
+    let err = open_team(&t.team_id, &start, false).await.err().unwrap();
+    assert!(!err.to_string().is_empty());
+    assert!(t.row(&id).await["open_on"].is_null(), "lease must be released on failed migration");
+    assert_eq!(t.session_rev(&id).await, 1, "server archive must not be overwritten");
+    t.assert_nothing_here(&id);
+}
+
+#[test]
+fn unpack_into_target_preserves_existing_udd_on_failure() {
+    let _root = crate::store::test_root("unpack-rollback");
+    let target = _root.path.join("target-udd");
+    let marker = target.join("Default/Preferences");
+    std::fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    std::fs::write(&marker, br#"{"keep":true}"#).unwrap();
+
+    let bad_zip = _root.path.join("corrupt.zip");
+    std::fs::write(&bad_zip, b"not-a-zip").unwrap();
+    let err = super::unpack_into_target(&bad_zip, &_root.path, &target, crate::engine::BrowserEngine::Chromix);
+    assert!(err.is_err());
+    assert_eq!(std::fs::read(&marker).unwrap(), br#"{"keep":true}"#);
 }

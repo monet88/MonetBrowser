@@ -1,5 +1,7 @@
+import { useEffect } from "react";
+import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import type { Settings, ApiInfo, DataRootInfo } from "./types";
+import type { Settings, ApiInfo, DataRootInfo, BrowserEngine, ChromeValidation, EngineStatus } from "./types";
 import { useProfilePasswords } from "./profilePasswords";
 
 /** The settings file, minus the API signing key. The form must never hold
@@ -18,7 +20,12 @@ let saving = 0;
 export const settingsSave = (value: Settings) => {
   saving += 1;
   return invoke("settings_save", { value })
-    .then((r) => { sentSave = true; useProfilePasswords.setState({ on: value.profile_passwords === true }); return r; })
+    .then((r) => {
+      sentSave = true;
+      useProfilePasswords.setState({ on: value.profile_passwords === true });
+      void refreshEngineStatus();
+      return r;
+    })
     .finally(() => { saving -= 1; });
 };
 /** Why settings.json could not be read, or null when it reads fine. */
@@ -88,3 +95,36 @@ export const appResetSetAside = () => invoke<void>("app_reset_set_aside");
 export const appResetBackup = () => invoke<string | null>("app_reset_backup");
 /** Starts the app again (after Delete all data). The browser preview's mock answers instead. */
 export const appRestart = () => invoke<void>("app_restart");
+
+export const engineStatus = () => invoke<EngineStatus>("engine_status");
+export const chromeDetect = () => invoke<string | null>("chrome_detect");
+export const chromeValidate = (path: string) => invoke<ChromeValidation>("chrome_validate", { path });
+export const runtimeInstallEngine = (engine: BrowserEngine) => invoke<void>("runtime_install_engine", { engine });
+
+export const useEngineStore = create<{ status: EngineStatus | null; loaded: boolean }>(() => ({ status: null, loaded: false }));
+
+let engineAsked = false;
+export function loadEngineStatus(): void {
+  if (engineAsked) return;
+  engineAsked = true;
+  void engineStatus().then(
+    (status) => useEngineStore.setState({ status, loaded: true }),
+    () => { engineAsked = false; },
+  );
+}
+
+export async function refreshEngineStatus(): Promise<EngineStatus | null> {
+  engineAsked = true;
+  try {
+    const status = await engineStatus();
+    useEngineStore.setState({ status, loaded: true });
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+export function useEngineStatus(): EngineStatus | null {
+  useEffect(() => { loadEngineStatus(); }, []);
+  return useEngineStore((st) => st.status);
+}

@@ -89,6 +89,12 @@ export type RtStatus = {
   install_error: RtInstallError | null;
   /** The update is downloaded and checked; only the swap is left. */
   update_staged: boolean;
+  /** Optional engine & SHA-256 identity fields for multi-engine builds. */
+  active_engine?: "chromix" | "chrome" | "shardx";
+  default_engine?: "chromix" | "shardx";
+  chromix_default_build?: boolean;
+  installed_browser_sha256?: string | null;
+  remote_browser_sha256?: string | null;
 };
 /** runtime.rs InstallError, also the `runtime:failed` payload (#122). */
 export type RtInstallError = {

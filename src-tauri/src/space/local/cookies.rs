@@ -65,42 +65,65 @@ fn now_chromium() -> i64 {
 
 // ---- OSCrypt key + cipher (per OS) ----
 
+/// Error returned when cookies are protected by Chrome App-Bound Encryption (v20).
+pub(crate) const V20_ABE_ERROR: &str =
+    "cannot decrypt Chrome App-Bound Encrypted (v20) cookies: Chrome v20 cookies are bound to Chrome’s elevation service";
+
 /// Resolved OSCrypt key; cipher chosen per-OS at compile time.
 struct Crypt {
-    key: Vec<u8>,
+    key: Option<zeroize::Zeroizing<Vec<u8>>>,
     /// macOS: the key core 158 b1 wrote "v11" values with; never used to write.
-    v11: Option<Vec<u8>>,
+    v11: Option<zeroize::Zeroizing<Vec<u8>>>,
 }
 
 impl Crypt {
     /// POSIX: fixed derivation; Windows: read/mint os_crypt.encrypted_key.
     fn open(udd: &Path) -> Result<Self> {
         Ok(Self {
-            key: os_crypt_key(udd)?,
-            v11: v11_key(),
+            key: Some(zeroize::Zeroizing::new(os_crypt_key(udd)?)),
+            v11: v11_key().map(zeroize::Zeroizing::new),
+        })
+    }
+
+    /// Read-only open for export: does not mint a new Local State key on Windows if absent.
+    fn open_readonly(udd: &Path) -> Result<Self> {
+        Ok(Self {
+            key: read_os_crypt_key_readonly(udd)?.map(zeroize::Zeroizing::new),
+            v11: v11_key().map(zeroize::Zeroizing::new),
         })
     }
 
     /// The key and cipher body for a v10 (or, on macOS, v11) value.
     fn key_for<'a>(&'a self, encrypted: &'a [u8]) -> Option<(&'a [u8], &'a [u8])> {
         if let Some(body) = encrypted.strip_prefix(b"v10") {
-            return Some((&self.key, body));
+            return Some((self.key.as_deref().map(|v| v.as_slice())?, body));
         }
-        Some((self.v11.as_deref()?, encrypted.strip_prefix(b"v11")?))
+        Some((
+            self.v11.as_deref().map(|v| v.as_slice())?,
+            encrypted.strip_prefix(b"v11")?,
+        ))
     }
 
-    fn decrypt(&self, encrypted: &[u8], plain: &str) -> String {
-        // Legacy rows: value in `value` column, no v10 blob.
+    fn decrypt(&self, encrypted: &[u8], plain: &str) -> Result<String> {
+        if encrypted.starts_with(b"v20") {
+            anyhow::bail!(V20_ABE_ERROR);
+        }
+        if encrypted.is_empty() {
+            return Ok(plain.to_string());
+        }
         let Some((key, body)) = self.key_for(encrypted) else {
-            return plain.to_string();
+            if encrypted.starts_with(b"v10") {
+                anyhow::bail!("cannot decrypt cookies: Local State has no readable os_crypt.encrypted_key");
+            }
+            return Ok(plain.to_string());
         };
         match cipher_decrypt(key, body) {
-            Some(pt) => String::from_utf8_lossy(&strip_host_prefix(pt)).into_owned(),
-            None => String::new(),
+            Some(pt) => Ok(String::from_utf8_lossy(&strip_host_prefix(pt)).into_owned()),
+            None => Ok(String::new()),
         }
     }
 
-    fn encrypt(&self, host: &str, value: &str) -> Vec<u8> {
+    fn encrypt(&self, host: &str, value: &str) -> Result<Vec<u8>> {
         // 32-byte SHA256(host) prefix per Chromium ≥130.
         let mut plaintext = Sha256::digest(host.as_bytes()).to_vec();
         plaintext.extend_from_slice(value.as_bytes());
@@ -108,17 +131,27 @@ impl Crypt {
     }
 
     /// A v10 value with no host prefix, as saved passwords are kept.
-    fn seal(&self, plaintext: &[u8]) -> Vec<u8> {
-        let body = cipher_encrypt(&self.key, plaintext);
+    fn seal(&self, plaintext: &[u8]) -> Result<Vec<u8>> {
+        let key = self
+            .key
+            .as_deref()
+            .map(|v| v.as_slice())
+            .context("read-only Crypt cannot encrypt or seal")?;
+        let body = cipher_encrypt(key, plaintext);
         let mut out = Vec::with_capacity(3 + body.len());
         out.extend_from_slice(b"v10");
         out.extend_from_slice(&body);
-        out
+        Ok(out)
     }
 
-    fn unseal(&self, encrypted: &[u8]) -> Option<Vec<u8>> {
-        let (key, body) = self.key_for(encrypted)?;
-        cipher_decrypt(key, body)
+    fn unseal(&self, encrypted: &[u8]) -> Result<Option<Vec<u8>>> {
+        if encrypted.starts_with(b"v20") {
+            anyhow::bail!(V20_ABE_ERROR);
+        }
+        let Some((key, body)) = self.key_for(encrypted) else {
+            return Ok(None);
+        };
+        Ok(cipher_decrypt(key, body))
     }
 }
 
@@ -136,6 +169,11 @@ fn os_crypt_key(_udd: &Path) -> Result<Vec<u8>> {
     let mut key = [0u8; 16];
     pbkdf2::pbkdf2_hmac::<sha1::Sha1>(b"mock_password", b"saltysalt", 1003, &mut key);
     Ok(key.to_vec())
+}
+
+#[cfg(target_os = "macos")]
+fn read_os_crypt_key_readonly(udd: &Path) -> Result<Option<Vec<u8>>> {
+    Ok(Some(os_crypt_key(udd)?))
 }
 
 #[cfg(target_os = "macos")]
@@ -157,6 +195,11 @@ fn os_crypt_key(_udd: &Path) -> Result<Vec<u8>> {
     Ok(key.to_vec())
 }
 
+#[cfg(target_os = "linux")]
+fn read_os_crypt_key_readonly(udd: &Path) -> Result<Option<Vec<u8>>> {
+    Ok(Some(os_crypt_key(udd)?))
+}
+
 // ---- POSIX CBC ----
 #[cfg(not(target_os = "windows"))]
 fn cipher_decrypt(key: &[u8], body: &[u8]) -> Option<Vec<u8>> {
@@ -173,6 +216,10 @@ fn cipher_encrypt(key: &[u8], plaintext: &[u8]) -> Vec<u8> {
 #[cfg(target_os = "windows")]
 fn os_crypt_key(udd: &Path) -> Result<Vec<u8>> {
     win::os_crypt_key(udd)
+}
+#[cfg(target_os = "windows")]
+fn read_os_crypt_key_readonly(udd: &Path) -> Result<Option<Vec<u8>>> {
+    win::read_key(&udd.join("Local State"))
 }
 #[cfg(target_os = "windows")]
 fn cipher_decrypt(key: &[u8], body: &[u8]) -> Option<Vec<u8>> {
@@ -228,35 +275,40 @@ mod win {
     }
 
     // ---- DPAPI wrap/unwrap ----
-    unsafe fn dpapi(input: &[u8], protect: bool) -> Result<Vec<u8>> {
+    fn dpapi(input: &[u8], protect: bool) -> Result<Vec<u8>> {
+        use zeroize::Zeroize as _;
+        let cb_data = u32::try_from(input.len()).context("DPAPI input exceeds u32::MAX")?;
         let in_blob = CRYPT_INTEGER_BLOB {
-            cbData: input.len() as u32,
+            cbData: cb_data,
             pbData: input.as_ptr() as *mut u8,
         };
         let mut out_blob = CRYPT_INTEGER_BLOB {
             cbData: 0,
             pbData: std::ptr::null_mut(),
         };
-        let ok = if protect {
-            CryptProtectData(
-                &in_blob,
-                std::ptr::null(),
-                std::ptr::null(),
-                std::ptr::null(),
-                std::ptr::null(),
-                0,
-                &mut out_blob,
-            )
-        } else {
-            CryptUnprotectData(
-                &in_blob,
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null(),
-                std::ptr::null(),
-                0,
-                &mut out_blob,
-            )
+        // SAFETY: `in_blob` points to `input` for `cb_data` bytes; `out_blob` receives a LocalAlloc buffer on success.
+        let ok = unsafe {
+            if protect {
+                CryptProtectData(
+                    &in_blob,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    &mut out_blob,
+                )
+            } else {
+                CryptUnprotectData(
+                    &in_blob,
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    0,
+                    &mut out_blob,
+                )
+            }
         };
         if ok == 0 {
             return Err(anyhow!(
@@ -264,9 +316,24 @@ mod win {
                 if protect { "protect" } else { "unprotect" }
             ));
         }
-        let out =
-            std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize).to_vec();
-        LocalFree(out_blob.pbData as _);
+        if out_blob.cbData == 0 {
+            if !out_blob.pbData.is_null() {
+                // SAFETY: `pbData` was allocated by `CryptProtectData`/`CryptUnprotectData` above.
+                unsafe { LocalFree(out_blob.pbData as _) };
+            }
+            return Ok(Vec::new());
+        }
+        if out_blob.pbData.is_null() {
+            return Err(anyhow!("DPAPI returned null buffer with non-zero length"));
+        }
+        // SAFETY: `pbData` is non-null and valid for `out_blob.cbData` bytes until `LocalFree`.
+        let out = unsafe {
+            let slice = std::slice::from_raw_parts_mut(out_blob.pbData, out_blob.cbData as usize);
+            let copy = slice.to_vec();
+            slice.zeroize();
+            LocalFree(out_blob.pbData as _);
+            copy
+        };
         Ok(out)
     }
 
@@ -281,7 +348,7 @@ mod win {
         Ok(key)
     }
 
-    fn read_key(ls_path: &Path) -> Result<Option<Vec<u8>>> {
+    pub fn read_key(ls_path: &Path) -> Result<Option<Vec<u8>>> {
         if !ls_path.exists() {
             return Ok(None);
         }
@@ -300,11 +367,15 @@ mod win {
         if blob.len() <= DPAPI_TAG.len() || &blob[..DPAPI_TAG.len()] != DPAPI_TAG {
             return Err(anyhow!("encrypted_key missing DPAPI tag"));
         }
-        Ok(Some(unsafe { dpapi(&blob[DPAPI_TAG.len()..], false)? }))
+        let key = dpapi(&blob[DPAPI_TAG.len()..], false)?;
+        if key.len() != 32 {
+            return Err(anyhow!("os_crypt.encrypted_key has invalid length {} (expected 32)", key.len()));
+        }
+        Ok(Some(key))
     }
 
     fn write_key(ls_path: &Path, key: &[u8]) -> Result<()> {
-        let wrapped = unsafe { dpapi(key, true)? };
+        let wrapped = dpapi(key, true)?;
         let mut tagged = DPAPI_TAG.to_vec();
         tagged.extend_from_slice(&wrapped);
         let b64 = STANDARD.encode(&tagged);
@@ -358,19 +429,38 @@ fn cookies_db_path(udd: &Path) -> PathBuf {
     primary
 }
 
+/// Ensure Windows `Local State` carries a persisted DPAPI-wrapped `os_crypt.encrypted_key`
+/// before browser spawn so fast exits never leave v10 cookies without a readable key.
+pub(crate) fn ensure_os_crypt_key(udd: &Path) -> Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = win::os_crypt_key(udd)?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = udd;
+    }
+    Ok(())
+}
+
 /// Export decrypted cookies from the browser data at `udd`.
-pub(in crate::space) fn export(udd: &Path) -> Result<Vec<Cookie>> {
-    let path = cookies_db_path(udd);
-    if !path.exists() {
+pub(crate) fn export(udd: &Path) -> Result<Vec<Cookie>> {
+    export_db(&cookies_db_path(udd), udd)
+}
+
+/// Export decrypted cookies from a specific Cookies SQLite file `db_path`,
+/// using `udd` for `Local State` key lookup.
+pub(crate) fn export_db(db_path: &Path, udd: &Path) -> Result<Vec<Cookie>> {
+    if !db_path.exists() {
         return Ok(Vec::new());
     }
-    let crypt = Crypt::open(udd)?;
+    let crypt = Crypt::open_readonly(udd)?;
     // Read-only to avoid WAL write-lock fights with a running browser.
     let conn = rusqlite::Connection::open_with_flags(
-        &path,
+        db_path,
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     )
-    .with_context(|| format!("open {}", path.display()))?;
+    .with_context(|| format!("open {}", db_path.display()))?;
 
     let mut stmt = conn.prepare(
         "SELECT host_key, name, value, encrypted_value, path, expires_utc, \
@@ -387,8 +477,14 @@ pub(in crate::space) fn export(udd: &Path) -> Result<Vec<Cookie>> {
         let is_httponly: i64 = r.get(7)?;
         let has_expires: i64 = r.get(8)?;
         let samesite: i64 = r.get(9)?;
-        Ok(Cookie {
-            value: crypt.decrypt(&enc, &plain),
+        Ok((host, name, plain, enc, path, expires_utc, is_secure, is_httponly, has_expires, samesite))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (host, name, plain, enc, path, expires_utc, is_secure, is_httponly, has_expires, samesite) = row?;
+        let value = crypt.decrypt(&enc, &plain)?;
+        out.push(Cookie {
+            value,
             domain: host,
             name,
             path,
@@ -400,25 +496,26 @@ pub(in crate::space) fn export(udd: &Path) -> Result<Vec<Cookie>> {
             secure: is_secure != 0,
             http_only: is_httponly != 0,
             same_site: Some(samesite_to_str(samesite).to_string()),
-        })
-    })?;
-    let mut out = Vec::new();
-    for c in rows {
-        out.push(c?);
+        });
     }
     Ok(out)
 }
 
 /// Import cookies (v10-encrypted) into the browser data at `udd`. Caller MUST
 /// stop the profile first.
-pub(in crate::space) fn import(udd: &Path, cookies: &[Cookie]) -> Result<usize> {
-    let path = cookies_db_path(udd);
-    if let Some(parent) = path.parent() {
+pub(crate) fn import(udd: &Path, cookies: &[Cookie]) -> Result<usize> {
+    import_db(&cookies_db_path(udd), udd, cookies)
+}
+
+/// Import cookies (v10-encrypted) into a specific Cookies SQLite file `db_path`,
+/// using `udd` for `Local State` key lookup/minting.
+pub(crate) fn import_db(db_path: &Path, udd: &Path, cookies: &[Cookie]) -> Result<usize> {
+    if let Some(parent) = db_path.parent() {
         std::fs::create_dir_all(parent).ok();
     }
     let crypt = Crypt::open(udd)?;
-    let conn = rusqlite::Connection::open(&path)
-        .with_context(|| format!("open {}", path.display()))?;
+    let conn = rusqlite::Connection::open(db_path)
+        .with_context(|| format!("open {}", db_path.display()))?;
     ensure_schema(&conn)?;
 
     let now = now_chromium();
@@ -433,7 +530,7 @@ pub(in crate::space) fn import(udd: &Path, cookies: &[Cookie]) -> Result<usize> 
              VALUES (?1, ?2, '', ?3, '', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12, ?13, ?14, ?15, 0, 1)",
         )?;
         for c in cookies {
-            let enc = crypt.encrypt(&c.domain, &c.value);
+            let enc = crypt.encrypt(&c.domain, &c.value)?;
             let has_expires = c.expires.is_some();
             let expires_utc = c.expires.map(unix_to_chromium).unwrap_or(0);
             let source_scheme = if c.secure { 2 } else { 1 };
@@ -497,9 +594,9 @@ pub struct SavedLogin {
 }
 
 /// The saved passwords at `udd`, decrypted; one that does not decrypt is left out.
-pub(in crate::space) fn export_logins(udd: &Path) -> Result<Vec<SavedLogin>> {
+pub(crate) fn export_logins(udd: &Path) -> Result<Vec<SavedLogin>> {
     use base64::Engine;
-    let crypt = Crypt::open(udd)?;
+    let crypt = Crypt::open_readonly(udd)?;
     let mut out = Vec::new();
     for db in LOGIN_DBS {
         let path = udd.join("Default").join(db);
@@ -512,7 +609,7 @@ pub(in crate::space) fn export_logins(udd: &Path) -> Result<Vec<SavedLogin>> {
         let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?)))?;
         for row in rows {
             let (id, enc) = row?;
-            if let Some(plain) = crypt.unseal(&enc) {
+            if let Some(plain) = crypt.unseal(&enc)? {
                 let value = base64::engine::general_purpose::STANDARD.encode(plain);
                 out.push(SavedLogin { db: db.to_string(), id, value });
             }
@@ -522,7 +619,7 @@ pub(in crate::space) fn export_logins(udd: &Path) -> Result<Vec<SavedLogin>> {
 }
 
 /// Seal the saved passwords at `udd` again with this machine's key, row by row.
-pub(in crate::space) fn reseal_logins(udd: &Path, logins: &[SavedLogin]) -> Result<usize> {
+pub(crate) fn reseal_logins(udd: &Path, logins: &[SavedLogin]) -> Result<usize> {
     use base64::Engine;
     let crypt = Crypt::open(udd)?;
     let mut n = 0;
@@ -536,7 +633,7 @@ pub(in crate::space) fn reseal_logins(udd: &Path, logins: &[SavedLogin]) -> Resu
         let tx = conn.unchecked_transaction()?;
         for l in mine {
             let Ok(plain) = base64::engine::general_purpose::STANDARD.decode(&l.value) else { continue };
-            n += tx.execute("UPDATE logins SET password_value = ?1 WHERE id = ?2", rusqlite::params![crypt.seal(&plain), l.id])?;
+            n += tx.execute("UPDATE logins SET password_value = ?1 WHERE id = ?2", rusqlite::params![crypt.seal(&plain)?, l.id])?;
         }
         tx.commit()?;
     }
@@ -572,7 +669,7 @@ mod tests {
         plain.extend_from_slice(b"persist");
         let mut v11 = b"v11".to_vec();
         v11.extend(cipher_encrypt(crypt.v11.as_deref().unwrap(), &plain));
-        assert_eq!(crypt.decrypt(&v11, ""), "persist");
-        assert!(crypt.encrypt(".example.com", "x").starts_with(b"v10"));
+        assert_eq!(crypt.decrypt(&v11, "").unwrap(), "persist");
+        assert!(crypt.encrypt(".example.com", "x").unwrap().starts_with(b"v10"));
     }
 }

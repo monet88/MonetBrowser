@@ -482,6 +482,14 @@ async fn pull_profile(c: &TeamClient, id: &str, kinds: &Kinds) -> Result<Option<
 /// Both versions kept: this computer's goes to a new profile beside it, with
 /// its browser data when `with_data`, and the person is told.
 pub(super) fn conflict_copy(id: &str, with_data: bool) -> anyhow::Result<String> {
+    conflict_copy_for(id, with_data, crate::engine::active_engine())
+}
+
+pub(super) fn conflict_copy_for(
+    id: &str,
+    with_data: bool,
+    engine: crate::engine::BrowserEngine,
+) -> anyhow::Result<String> {
     let mut s = local::profile::load_raw(id)?;
     let name = remote::name_of(&s);
     s.meta.id = String::new();
@@ -489,12 +497,23 @@ pub(super) fn conflict_copy(id: &str, with_data: bool) -> anyhow::Result<String>
     s.config.insert("name".into(), Value::String(format!("{name} (conflict copy)")));
     local::profile::save_raw(&mut s)?;
     let copy = s.meta.id.clone();
-    if with_data {
-        let root = crate::store::user_data_root()?;
-        let (from, to) = (root.join(id), root.join(&copy));
-        if from.exists() {
-            let _ = std::fs::remove_dir_all(&to);
-            std::fs::rename(&from, &to)?;
+    if with_data && engine != crate::engine::BrowserEngine::Chrome {
+        let from = crate::store::user_data_dir_path_for(id, engine)?;
+        let src_and_dst = if from.join("Default").exists() {
+            Some((from, crate::store::user_data_dir_for(&copy, engine)?))
+        } else if engine == crate::engine::BrowserEngine::Chromix {
+            let sx = crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)?;
+            if sx.join("Default").exists() {
+                Some((sx, crate::store::user_data_dir_for(&copy, crate::engine::BrowserEngine::ShardX)?))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some((src, dst)) = src_and_dst {
+            let _ = std::fs::remove_dir_all(&dst);
+            std::fs::rename(&src, &dst)?;
         }
     }
     if let Some(tags) = local::tags::list()?.by_profile.get(id).cloned() {
@@ -518,7 +537,16 @@ pub(super) fn conflict_copy(id: &str, with_data: bool) -> anyhow::Result<String>
 
 /// Whether the browser data here holds anything worth sending.
 fn has_data(id: &str) -> bool {
-    crate::store::user_data_root().is_ok_and(|r| r.join(id).join("Default").exists())
+    let engine = crate::engine::active_engine();
+    if engine == crate::engine::BrowserEngine::Chrome {
+        return false;
+    }
+    if crate::store::user_data_dir_path_for(id, engine).is_ok_and(|d| d.join("Default").exists()) {
+        return true;
+    }
+    engine == crate::engine::BrowserEngine::Chromix
+        && crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)
+            .is_ok_and(|d| d.join("Default").exists())
 }
 
 async fn profiles(c: &TeamClient, rows: &[ProfileRow], p: &mut Patch, told: &mut Told) -> Result<(), Stop> {
@@ -745,14 +773,88 @@ pub(super) async fn push_one(id: &str) -> Net<()> {
 async fn sessions() -> Result<(), Stop> {
     let b = book::read();
     let Some(place) = crate::team::sync_place() else { return Ok(()) };
+    let active = crate::engine::active_engine();
+    if active == crate::engine::BrowserEngine::Chrome {
+        return Ok(());
+    }
     for (id, s) in b.sessions.iter().filter(|(_, s)| s.dirty) {
         let here = local::profile::exists(id);
         if !here || !b.syncs(id) || b.rec("profile", id).is_none() || crate::process::Tracker::shared().is_running(id) {
             continue;
         }
-        let Ok(udd) = local::profile::user_data_dir(id) else { continue };
+        let engine = if active == crate::engine::BrowserEngine::Chromix {
+            if crate::store::user_data_dir_path_for(id, active).is_ok_and(|d| d.join("Default").exists()) {
+                active
+            } else if crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)
+                .is_ok_and(|d| d.join("Default").exists())
+            {
+                crate::engine::BrowserEngine::ShardX
+            } else {
+                continue;
+            }
+        } else {
+            active
+        };
+        let Ok(udd) = local::profile::user_data_dir_for(id, engine) else { continue };
         let name = local::profile::load_raw(id).map(|s| remote::name_of(&s)).unwrap_or_default();
-        match super::super::open::upload_own(&place.team_id, id, &name, udd, s.rev).await {
+        match super::super::open::upload_own_for(&place.team_id, id, &name, udd, s.rev, engine).await {
+            Ok(super::super::open::Outcome::UpgradeRequired(_))
+                if active == crate::engine::BrowserEngine::Chromix
+                    && engine == crate::engine::BrowserEngine::ShardX =>
+            {
+                eprintln!("[sync] {id}: server requires format 2; migrating local ShardX data for Chromix upload");
+                let mig_id = id.to_string();
+                let mig_res = tokio::task::spawn_blocking(move || {
+                    crate::profile_migration::ensure_chromix_migrated(&mig_id, None)
+                })
+                .await
+                .map_err(|e| anyhow::anyhow!("migration task panicked: {e}"))
+                .and_then(|r| r);
+                match mig_res {
+                    Ok(()) => {
+                        if let Ok(chromix_udd) =
+                            local::profile::user_data_dir_for(id, crate::engine::BrowserEngine::Chromix)
+                        {
+                            match super::super::open::upload_own_for(
+                                &place.team_id,
+                                id,
+                                &name,
+                                chromix_udd,
+                                s.rev,
+                                crate::engine::BrowserEngine::Chromix,
+                            )
+                            .await
+                            {
+                                Ok(outcome) => eprintln!("[sync] {id}: migrated session {outcome:?}"),
+                                Err(e) => match super::super::error::find(&e) {
+                                    Some(super::super::error::CmdError::Offline(why)) => {
+                                        return Err(TeamError::Offline(why.clone()).into());
+                                    }
+                                    _ => eprintln!("[sync] {id}: migrated session not sent now: {e:#}"),
+                                },
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("[sync] {id}: migration before sync upload failed: {e:#}");
+                        let msg = format!("{e:#}");
+                        let permanent = msg.contains(local::cookies::V20_ABE_ERROR)
+                            || msg.contains("App-Bound Encryption")
+                            || msg.contains("SQLite integrity check failed")
+                            || msg.contains("missing the cookies table");
+                        if permanent {
+                            crate::notify_warning(format!(
+                                "{name}: this profile was moved to Chromix, and its local data could not be converted ({msg})."
+                            ));
+                            let _ = book::change(|b| {
+                                if let Some(sess) = b.sessions.get_mut(id) {
+                                    sess.dirty = false;
+                                }
+                            });
+                        }
+                    }
+                }
+            }
             Ok(outcome) => eprintln!("[sync] {id}: session {outcome:?}"),
             Err(e) => match super::super::error::find(&e) {
                 Some(super::super::error::CmdError::Offline(why)) => return Err(TeamError::Offline(why.clone()).into()),
@@ -1371,7 +1473,7 @@ fn waiting() -> Result<Vec<Entry>, Stop> {
                 put(kind.key(), id, Op::Put);
             }
         }
-        for id in recs.keys().filter(|id| !here.contains_key(*id) && !(kind == ItemKind::Extension && extension::unlisted(id))) {
+        for id in recs.keys().filter(|id| !(here.contains_key(*id) || kind == ItemKind::Extension && extension::unlisted(id))) {
             put(kind.key(), id, Op::Delete);
         }
     }

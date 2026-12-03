@@ -19,6 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # section at all, backend and UI both.
 default = ["automation"]
 automation = ["dep:wasmtime", "dep:wreq", "dep:wreq-util", "dep:postgres", "dep:mysql", "dep:mongodb"]
+chromix-default = []
 
 [dev-dependencies]
 # `oneshot` on the router, so the API can be exercised without binding a port.

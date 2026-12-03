@@ -449,11 +449,18 @@ pub async fn refuse_if_open_elsewhere(id: &str) -> Result<()> {
     }
 }
 
-/// A synced profile about to start: its lease taken, and its session brought up
-/// to date or kept. None for one that does not sync, and for one started while
-/// the server does not answer (its session goes up later).
-pub async fn open_for_start(id: &str, udd: &Path, cdp: bool) -> Result<Option<Handoff>> {
+
+/// Start a synced personal profile for a specific captured `engine`.
+pub async fn open_for_start_for(
+    id: &str,
+    udd: &Path,
+    cdp: bool,
+    engine: crate::engine::BrowserEngine,
+) -> Result<Option<Handoff>> {
     let Some((place, b)) = synced(id) else { return Ok(None) };
+    if engine == crate::engine::BrowserEngine::Chrome {
+        bail!("Google Chrome cannot open synced profiles; switch Browser engine to Chromix");
+    }
     if run().offline {
         return started_unsent(id, "it did not answer lately");
     }
@@ -464,10 +471,15 @@ pub async fn open_for_start(id: &str, udd: &Path, cdp: bool) -> Result<Option<Ha
         }
     }
     let name = super::local::profile::load_raw(id).map(|s| super::remote::name_of(&s)).unwrap_or_default();
-    let (hand, server) = match open::open_own(&place.team_id, id, &name, udd.to_path_buf(), cdp).await {
+    let (hand, server) = match open::open_own_for(&place.team_id, id, &name, udd.to_path_buf(), cdp, engine).await {
         Ok(got) => got,
-        // Open on another computer, or still closing here: refused.
-        Err(e) if matches!(super::error::find(&e), Some(CmdError::Leased(_))) || e.to_string() == open::BUSY => {
+        // Open on another computer, still closing here, or moved to a newer session format: refused.
+        Err(e)
+            if matches!(
+                super::error::find(&e),
+                Some(CmdError::Leased(_) | CmdError::Refused { status: 426, .. })
+            ) || e.to_string() == open::BUSY =>
+        {
             return Err(e)
         }
         // The person's own profile starts all the same; its session goes up later.
@@ -487,14 +499,21 @@ pub async fn open_for_start(id: &str, udd: &Path, cdp: bool) -> Result<Option<Ha
         None if server == 0 || !has_data => server > 0,
         // Changed here unsent while another computer sent its own: both kept.
         Some(Sess { dirty: true, .. }) | None => {
-            cycle::conflict_copy(id, true)?;
+            if let Err(e) = cycle::conflict_copy_for(id, true, engine) {
+                hand.abort().await;
+                return Err(e);
+            }
             true
         }
     };
     if took {
-        hand.take_servers().await?;
-    } else {
-        hand.keep_mine(server)?;
+        if let Err(e) = hand.take_servers().await {
+            hand.abort().await;
+            return Err(e);
+        }
+    } else if let Err(e) = hand.keep_mine(server) {
+        hand.abort().await;
+        return Err(e);
     }
     let _ = book::change(|b| {
         let dirty = !took && b.sessions.get(id).is_some_and(|s| s.dirty);
@@ -515,7 +534,12 @@ fn started_unsent(id: &str, e: &str) -> Result<Option<Handoff>> {
 
 /// A synced profile's browser closed, or its session was sent while it was
 /// closed: kept as sent, kept here for later, or kept as a conflict copy.
-pub fn session_closed(id: &str, outcome: &Outcome, ran: bool) {
+pub fn session_closed(
+    id: &str,
+    outcome: &Outcome,
+    ran: bool,
+    engine: crate::engine::BrowserEngine,
+) {
     if crate::team::sync_place().is_none() {
         return;
     }
@@ -525,7 +549,7 @@ pub fn session_closed(id: &str, outcome: &Outcome, ran: bool) {
         }),
         // Sent from another computer meanwhile, or taken from this one: both kept.
         Outcome::Stale if ran || book::read().sessions.get(id).is_some_and(|s| s.dirty) => {
-            match cycle::conflict_copy(id, true) {
+            match cycle::conflict_copy_for(id, true, engine) {
                 Ok(_) => book::change(|b| {
                     b.sessions.remove(id);
                 }),
@@ -538,6 +562,16 @@ pub fn session_closed(id: &str, outcome: &Outcome, ran: bool) {
             book::change(|b| {
                 b.sessions.entry(id.to_string()).or_default().dirty = true;
             })
+        }
+        Outcome::UpgradeRequired(why) => {
+            eprintln!("[sync] {id}: server requires a newer session format ({why})");
+            if crate::engine::active_engine() == crate::engine::BrowserEngine::Chromix {
+                book::change(|b| {
+                    b.sessions.entry(id.to_string()).or_default().dirty = true;
+                })
+            } else {
+                Ok(())
+            }
         }
     };
     if let Err(e) = r {
