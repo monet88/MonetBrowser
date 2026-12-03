@@ -41,7 +41,7 @@ Exports — the module provides these:
 Exporting `step` is what puts a module on this path. Export `run` instead and
 the launcher uses the older one.
 
-Imports — the host provides these, in module `shardx`:
+Imports — the host provides these, in module `monet`:
 
 | Import | Signature | What it does |
 | --- | --- | --- |
@@ -209,12 +209,12 @@ rustup target add wasm32-unknown-unknown
 cargo build --release --target wasm32-unknown-unknown
 ```
 
-Install `target/wasm32-unknown-unknown/release/shardx_module_example.wasm` from the
+Install `target/wasm32-unknown-unknown/release/monet_module_example.wasm` from the
 block library, or drop it in the modules directory yourself:
 
-- macOS — `~/Library/Application Support/shardx-launcher/automation-modules/`
-- Windows — `%APPDATA%\shardx-launcher\automation-modules\`
-- Linux — `~/.config/shardx-launcher/automation-modules/`
+- macOS — `~/Library/Application Support/monetbrowser/automation-modules/`
+- Windows — `%APPDATA%\monetbrowser\automation-modules\`
+- Linux — `~/.config/monetbrowser/automation-modules/`
 
 The file's name is the module id, and its blocks are addressed as
 `module:<id>:<block>`. A module that does not load is refused at install time
@@ -244,7 +244,7 @@ check what the module does about it.
 cargo build --release --target wasm32-unknown-unknown
 cargo build --release --manifest-path harness/Cargo.toml
 ./harness/target/release/module-harness \
-  target/wasm32-unknown-unknown/release/shardx_module_example.wasm
+  target/wasm32-unknown-unknown/release/monet_module_example.wasm
 ```
 
 It checks this example — that `blocks()` fills in every field the picker reads,
