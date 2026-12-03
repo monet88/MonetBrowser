@@ -14,7 +14,7 @@ const GUPDATE_NS: &[u8] = b"http://www.google.com/update2/response";
 
 /// The launcher says what it is; the store answers it as it answers Chrome.
 pub fn user_agent() -> String {
-    format!("ShardX-Launcher/{}", env!("CARGO_PKG_VERSION"))
+    format!("MonetBrowser/{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// The engine's version. Without it the store answers "noupdate" to everything.
@@ -274,7 +274,7 @@ mod tests {
             )]
         );
         assert!(!urls[0].contains("puff") && !urls[0].contains("os=") && !urls[0].contains("arch="));
-        assert_eq!(user_agent(), format!("ShardX-Launcher/{}", env!("CARGO_PKG_VERSION")));
+        assert_eq!(user_agent(), format!("MonetBrowser/{}", env!("CARGO_PKG_VERSION")));
     }
 
     #[test]

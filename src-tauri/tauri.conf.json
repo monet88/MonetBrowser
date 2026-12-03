@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ShardBrowser Launcher",
-  "version": "2.1.6",
-  "identifier": "com.shardx.launcher",
+  "productName": "MonetBrowser",
+  "version": "1.0.0",
+  "identifier": "com.monet.browser",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ShardBrowser Launcher",
+        "title": "MonetBrowser",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,
@@ -31,7 +31,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -44,15 +44,14 @@
     },
     "windows": {
       "wix": {
-        "upgradeCode": "004ac8c7-eb6d-5866-a3d7-d1cfd9d82f3d"
+        "upgradeCode": "473950f5-9437-4ef0-8204-3430deddc52c"
       }
     }
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI5ODAyRDk4RDZDQjkxMDcKUldRSGtjdldtQzJBdVQzaHdJWmdrVzRyUE0yUHNJMExreUZ5cjNpMENwMG9NS3pDcXU0THpwdFcK",
       "endpoints": [
-        "https://github.com/ProxyShard/ShardBrowser/releases/latest/download/latest.json"
+        "https://github.com/monet88/MonetBrowser/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -1,5 +1,6 @@
-//! Self-bootstrapping runtime: download the ShardBrowser engine + Widevine from R2.
-//! Emits `runtime:progress` and `runtime:done` events to the Tauri frontend.
+//! Self-bootstrapping runtime: download the managed Chromix engine and optional
+//! starter fingerprint library. Emits `runtime:progress` and `runtime:done`
+//! events to the Tauri frontend.
 
 use crate::engine::BrowserEngine;
 use anyhow::{Context, Result};
@@ -18,11 +19,10 @@ mod swap;
 // Extension updates measure the same disk before unpacking.
 pub(crate) use os::free_bytes;
 
-const PUB_BASE: &str = "https://pub-e57a7c60f6934eb09a6600bf2fc59cdc.r2.dev";
-/// Version manifest (GitHub raw) — one tiny GET yields every archive's current
-/// etag, so install/status checks never poll R2/S3 per-archive.
+/// Version manifest (GitHub raw) — one tiny GET yields Chromix release metadata
+/// and optional starter fingerprint archive metadata.
 const MANIFEST_URL: &str =
-    "https://raw.githubusercontent.com/ProxyShard/ShardBrowser/main/runtime.json";
+    "https://raw.githubusercontent.com/monet88/MonetBrowser/main/runtime.json";
 /// Whole-request budget for that GET. The window's first paint waits on
 /// `runtime_status`, so being offline has to mean a quick "no manifest" instead
 /// of a request the OS lets hang — a network that accepts the connection and
@@ -30,7 +30,7 @@ const MANIFEST_URL: &str =
 /// Kept short on purpose: giving up early only costs this launch its update
 /// check, while waiting costs the operator a launcher that looks stuck.
 const MANIFEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
-const LAUNCHER_RELEASE_REPO: &str = "ProxyShard/ShardBrowser";
+const LAUNCHER_RELEASE_REPO: &str = "monet88/MonetBrowser";
 /// Pinned Chromix Chromium version.
 pub const CHROMIX_VERSION: &str = "157.0.8103.78";
 const BUNDLED_MANIFEST_JSON: &str = include_str!("../../runtime.json");
@@ -112,7 +112,7 @@ pub fn runtime_dir() -> Result<PathBuf> {
     #[allow(unreachable_code)]
     Ok(dirs::data_dir()
         .context("platform data dir not available")?
-        .join("shardx-launcher")
+        .join(crate::store::APP_DIR_NAME)
         .join("runtime"))
 }
 
@@ -133,9 +133,11 @@ fn manifest_path() -> Result<PathBuf> {
     Ok(runtime_dir()?.join("manifest.json"))
 }
 
-// Bundled fingerprint library (cross-platform); seeds fingerprints dir on first run.
-const FINGERPRINTS_ARCHIVE_KEY: &str = "ShardX-Fingerprints.zip";
-const FINGERPRINTS_TOP_DIR: &str = "shardx-fingerprints";
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+struct FingerprintsSpec {
+    url: String,
+    sha256: String,
+}
 
 /// The Chrome build each desktop OS is being shipped, keyed as `navigator.platform` names it
 /// ("macOS", "Windows", "Linux"). Google can ship one major under several builds: 158 went
@@ -232,7 +234,7 @@ pub fn swapping() -> bool {
     SWAPPING.load(Ordering::SeqCst)
 }
 
-pub const UPDATING: &str = "The ShardBrowser engine is being updated. Try again in a moment.";
+pub const UPDATING: &str = "The MonetBrowser engine is being updated. Try again in a moment.";
 
 /// Before the window asks anything: the engine put back if the launcher died
 /// between the two renames of an update, or its record saved if it died just
@@ -461,24 +463,23 @@ pub struct RuntimeStatus {
 
 #[derive(Default)]
 struct RemoteManifest {
-    archives: std::collections::HashMap<String, String>,
     /// Pinned Chromix release metadata (falling back to bundled `runtime.json`).
     chromix: Option<ChromixManifest>,
+    /// Optional starter fingerprint library archive (`{ url, sha256 }`).
+    fingerprints: Option<FingerprintsSpec>,
 }
 
 fn manifest_url() -> String {
-    std::env::var("SHARDX_MANIFEST_URL")
+    std::env::var("MONET_MANIFEST_URL")
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| MANIFEST_URL.to_string())
 }
 
-/// Fetch the version manifest (GitHub raw) — one request yielding every
-/// archive's current etag + the chromium version, so install/status never poll
-/// R2/S3 per-archive. Empty when unreachable, refusing, or out of budget — all
-/// three answer "no manifest", never an error, because `runtime_status` renders
-/// the interface behind this call.
+/// Fetch the version manifest (GitHub raw). Empty when unreachable, refusing, or
+/// out of budget — all three answer "no manifest", never an error, because
+/// `runtime_status` renders the interface behind this call.
 async fn fetch_manifest() -> RemoteManifest {
     fetch_manifest_at(&manifest_url(), MANIFEST_TIMEOUT).await
 }
@@ -494,23 +495,18 @@ async fn fetch_manifest_at(url: &str, budget: std::time::Duration) -> RemoteMani
             return None;
         }
         let v: serde_json::Value = resp.json().await.ok()?;
-        let archives = v
-            .get("archives")
-            .and_then(|a| a.as_object())
-            .map(|o| {
-                o.iter()
-                    .filter_map(|(k, val)| val.as_str().map(|s| (k.clone(), s.to_string())))
-                    .collect()
-            })
-            .unwrap_or_default();
         let chromix = v
             .get("chromix")
             .and_then(|c| serde_json::from_value::<ChromixManifest>(c.clone()).ok())
             .filter(|c| !c.version.is_empty() && !c.platforms.is_empty())
             .or_else(bundled_chromix_manifest);
+        let fingerprints = v
+            .get("fingerprints")
+            .and_then(|f| serde_json::from_value::<FingerprintsSpec>(f.clone()).ok())
+            .filter(|f| !f.url.trim().is_empty() && !f.sha256.trim().is_empty());
         Some(RemoteManifest {
-            archives,
             chromix,
+            fingerprints,
         })
     }
     inner(url, budget).await.unwrap_or_default()
@@ -536,8 +532,8 @@ mod manifest_fetch_tests {
         let waited = started.elapsed();
         held.abort();
 
-        assert!(m.archives.is_empty(), "a silent server must not yield archives");
         assert!(m.chromix.is_none());
+        assert!(m.fingerprints.is_none());
         assert!(waited < budget * 10, "the fetch waited {waited:?} on a silent server");
     }
 }
@@ -910,7 +906,7 @@ mod apple_webgpu_tests {
 
     #[test]
     fn the_migration_writes_it_once() {
-        let dir = std::env::temp_dir().join(format!("shardx-apple-webgpu-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-apple-webgpu-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("p.json");
@@ -929,7 +925,6 @@ mod apple_webgpu_tests {
 /// copied across by name, and only where the profile carries none of its own. A
 /// fingerprint the operator brought in themselves has no library entry under
 /// that name and is left exactly as it is, save a phone's fixes (#131), which need no template.
-// (dead shardx library adoption / migration helpers removed)
 
 /// The library's newer keys put into one profile's config; whether it changed.
 #[cfg(test)]
@@ -1496,19 +1491,31 @@ fn engine_outdated_for(
     }
 }
 
-fn fingerprints_present(local: &Manifest) -> bool {
-    local.fingerprints_etag.is_some()
-        && crate::store::fingerprints_dir()
-            .map(|d| {
-                fs::read_dir(&d)
-                    .map(|it| {
-                        it.flatten().any(|e| {
-                            e.path().extension().and_then(|s| s.to_str()) == Some("json")
-                        })
+fn fingerprints_dir_has_json() -> bool {
+    crate::store::fingerprints_dir()
+        .map(|d| {
+            fs::read_dir(&d)
+                .map(|it| {
+                    it.flatten().any(|e| {
+                        e.path().extension().and_then(|s| s.to_str()) == Some("json")
                     })
-                    .unwrap_or(false)
-            })
-            .unwrap_or(false)
+                })
+                .unwrap_or(false)
+        })
+        .unwrap_or(false)
+}
+
+fn fingerprints_present(local: &Manifest, remote: Option<&FingerprintsSpec>) -> bool {
+    // When no starter fingerprint archive is published in runtime.json, seeding
+    // is skipped and first run is never blocked waiting for an external CDN.
+    let Some(spec) = remote else {
+        return true;
+    };
+    local
+        .fingerprints_etag
+        .as_deref()
+        .is_some_and(|e| e.eq_ignore_ascii_case(&spec.sha256))
+        && fingerprints_dir_has_json()
 }
 
 fn status_from_manifest(
@@ -1517,6 +1524,7 @@ fn status_from_manifest(
     manifest: RemoteManifest,
     offline: bool,
 ) -> RuntimeStatus {
+    let remote_fp = if offline { None } else { manifest.fingerprints.as_ref() };
     if engine == BrowserEngine::Chrome {
         return RuntimeStatus {
             installed: false,
@@ -1525,7 +1533,7 @@ fn status_from_manifest(
             remote_browser_etag: None,
             update_available: false,
             spec: None,
-            fingerprints_installed: fingerprints_present(&m),
+            fingerprints_installed: fingerprints_present(&m, remote_fp),
             needs_newer_launcher: false,
             min_launcher_version: None,
             launcher_version: launcher_version().to_string(),
@@ -1556,7 +1564,7 @@ fn status_from_manifest(
         && spec
             .as_ref()
             .is_some_and(|s| engine_outdated_for(engine, &m, &manifest, &s.browser.key));
-    let fingerprints_installed = fingerprints_present(&m);
+    let fingerprints_installed = fingerprints_present(&m, remote_fp);
     let install_error = load_install_error_for(engine).filter(|_| update_available || !installed);
     let update_staged = update_available
         && layout
@@ -1649,7 +1657,7 @@ fn download_source_for(
         }
         BrowserEngine::Chrome => Err(swap::Failure::new(
             swap::Stage::Download,
-            "Google Chrome cannot be installed by ShardBrowser.",
+            "Google Chrome cannot be installed by MonetBrowser.",
         )),
     }
 }
@@ -1675,7 +1683,7 @@ async fn install_engine_core(
 ) -> Result<(), InstallErr> {
     if engine == BrowserEngine::Chrome {
         return Err(InstallErr::Fatal(
-            "Google Chrome cannot be installed by ShardBrowser.".into(),
+            "Google Chrome cannot be installed by MonetBrowser.".into(),
         ));
     }
     let manifest = fetch_manifest().await;
@@ -1748,13 +1756,17 @@ async fn install_engine_core(
 
     let widevine_etag: Option<String> = local.widevine_etag.clone();
 
-    // Fingerprint seed: overwrites bundled templates, leaves user-added files;
-    // skipped when the etag matches.
-    let fp_remote = manifest.archives.get(FINGERPRINTS_ARCHIVE_KEY).map(|s| s.as_str());
-    let fp_etag = install_fingerprints(app, force, local.fingerprints_etag.as_deref(), fp_remote)
-        .await
-        .map_err(|e| InstallErr::Fatal(e.to_string()))?
-        .or(local.fingerprints_etag.clone());
+    // Optional starter fingerprint seed: skipped cleanly when absent in manifest
+    // or when the verified SHA-256 already matches; leaves user-added files intact.
+    let fp_etag = install_fingerprints(
+        app,
+        force,
+        local.fingerprints_etag.as_deref(),
+        manifest.fingerprints.as_ref(),
+    )
+    .await
+    .map_err(|e| InstallErr::Fatal(e.to_string()))?
+    .or(local.fingerprints_etag.clone());
 
     {
         let _one = install_lock().lock().await;
@@ -1970,64 +1982,74 @@ fn progress(
     );
 }
 
-/// Download + seed fingerprint library. Bundled templates are always
-/// overwritten (so version bumps propagate); user-added files are left in place.
+fn collect_json_files(root: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    for ent in fs::read_dir(root)? {
+        let ent = ent?;
+        let p = ent.path();
+        if ent.file_type()?.is_dir() {
+            collect_json_files(&p, out)?;
+        } else if p.extension().and_then(|s| s.to_str()) == Some("json") {
+            out.push(p);
+        }
+    }
+    Ok(())
+}
+
+/// Download + seed optional starter fingerprint library when configured in `runtime.json`.
+/// Skips cleanly with `Ok(None)` when absent; leaves user-added files intact.
 async fn install_fingerprints(
     app: Option<&tauri::AppHandle>,
     force: bool,
     local_etag: Option<&str>,
-    remote_etag: Option<&str>,
+    remote: Option<&FingerprintsSpec>,
 ) -> Result<Option<String>> {
-    if !force {
-        if let (Some(local), Some(remote)) = (local_etag, remote_etag) {
-            if local == remote {
-                return Ok(None);
-            }
-        }
+    let Some(fp) = remote else {
+        return Ok(None);
+    };
+    if !force
+        && local_etag.is_some_and(|local| local.eq_ignore_ascii_case(&fp.sha256))
+        && fingerprints_dir_has_json()
+    {
+        return Ok(None);
     }
 
     let dir = crate::store::fingerprints_dir()?;
     let spec = ArchiveSpec {
-        key: FINGERPRINTS_ARCHIVE_KEY.into(),
+        key: "fingerprints.zip".into(),
         label: "Fingerprint library".into(),
     };
-    // Stage outside fingerprints_dir to keep the zip wrapper dir out of the library.
+    // Stage outside fingerprints_dir to keep any zip wrapper dir out of the library.
     let staging = dir.join(".staging");
     let _ = fs::remove_dir_all(&staging);
     fs::create_dir_all(&staging)?;
-    let zip = staging.join(format!("{}.part", spec.key));
-    let url = format!("{PUB_BASE}/{}", spec.key);
-    let etag = fetch_from_url(app, &url, &spec, &zip, None, None, |_| Ok(())).await?;
-    progress(app, &spec, "extract", 0, 0, 100);
-    let (z, s) = (zip.clone(), staging.clone());
-    tokio::task::spawn_blocking(move || swap::unzip(&z, &s)).await??;
-    let _ = fs::remove_file(&zip);
+    let zip = staging.join("fingerprints.zip.part");
+    let res = async {
+        let sha = fetch_from_url(app, &fp.url, &spec, &zip, None, Some(&fp.sha256), |_| Ok(())).await?;
+        progress(app, &spec, "extract", 0, 0, 100);
+        let (z, s) = (zip.clone(), staging.clone());
+        tokio::task::spawn_blocking(move || swap::unzip(&z, &s)).await??;
+        let _ = fs::remove_file(&zip);
 
-    let src = staging.join(FINGERPRINTS_TOP_DIR);
-    let walk = if src.exists() { src } else { staging.clone() };
-    let mut added = 0;
-    let mut overwritten = 0;
-    for ent in fs::read_dir(&walk)? {
-        let ent = ent?;
-        let p = ent.path();
-        if p.extension().and_then(|s| s.to_str()) != Some("json") {
-            continue;
+        let mut json_files = Vec::new();
+        collect_json_files(&staging, &mut json_files)?;
+        let mut added = 0;
+        let mut overwritten = 0;
+        for p in json_files {
+            let Some(fname) = p.file_name() else { continue };
+            let dst = dir.join(fname);
+            let existed = dst.exists();
+            fs::copy(&p, &dst)?;
+            if existed { overwritten += 1; } else { added += 1; }
         }
-        // Always overwrite bundled templates so engine-version bumps reach
-        // existing libraries. User-added fingerprints (names not in the bundle)
-        // are never iterated here, so they stay untouched.
-        let dst = dir.join(p.file_name().unwrap());
-        let existed = dst.exists();
-        fs::copy(&p, &dst)?;
-        if existed { overwritten += 1; } else { added += 1; }
+        for (old, _) in RETIRED_TEMPLATES {
+            let _ = fs::remove_file(dir.join(format!("{old}.json")));
+        }
+        eprintln!("[runtime] fingerprints sync: added={added} overwritten={overwritten}");
+        Ok(Some(sha))
     }
-    // A retired bundled template would still be offered for new profiles.
-    for (old, _) in RETIRED_TEMPLATES {
-        let _ = fs::remove_file(dir.join(format!("{old}.json")));
-    }
+    .await;
     let _ = fs::remove_dir_all(&staging);
-    eprintln!("[runtime] fingerprints sync: added={added} overwritten={overwritten}");
-    Ok(Some(etag))
+    res
 }
 
 /// Streams `url` into `part`, emitting `runtime:progress`. `room` vets the
@@ -2171,7 +2193,7 @@ pub async fn launcher_update_check(app: tauri::AppHandle) -> Result<LauncherVers
 
     let url = format!("https://api.github.com/repos/{LAUNCHER_RELEASE_REPO}/releases/latest");
     let client = match reqwest::Client::builder()
-        .user_agent(format!("shardx-launcher/{current}"))
+        .user_agent(format!("monetbrowser/{current}"))
         .build()
     {
         Ok(c) => c,
@@ -2261,7 +2283,7 @@ mod chromix_runtime_tests {
 
     #[tokio::test]
     async fn chromix_manifest_falls_back_when_remote_lacks_chromix_and_uses_override_when_present() {
-        let body_no_chromix = r#"{"archives":{"ShardX-Fingerprints.zip":"fp1"}}"#;
+        let body_no_chromix = r#"{}"#;
         let resp1 = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
             body_no_chromix.len(),
@@ -2270,8 +2292,9 @@ mod chromix_runtime_tests {
         let addr1 = serve_once_responses(vec![resp1]).await;
         let m1 = fetch_manifest_at(&format!("http://{addr1}/runtime.json"), std::time::Duration::from_secs(2)).await;
         assert_eq!(m1.chromix, bundled_chromix_manifest());
+        assert_eq!(m1.fingerprints, None);
 
-        let body_custom = r#"{"chromix":{"version":"157.0.9999.1","release_tag":"v157.0.9999.1","platforms":{"win-x64":{"asset":"c.zip","url":"https://example.test/c.zip","sha256":"abcd","size":123}}}}"#;
+        let body_custom = r#"{"chromix":{"version":"157.0.9999.1","release_tag":"v157.0.9999.1","platforms":{"win-x64":{"asset":"c.zip","url":"https://example.test/c.zip","sha256":"abcd","size":123}}},"fingerprints":{"url":"https://example.test/fp.zip","sha256":"deadbeef"}}"#;
         let resp2 = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
             body_custom.len(),
@@ -2280,11 +2303,18 @@ mod chromix_runtime_tests {
         let addr2 = serve_once_responses(vec![resp2]).await;
         let m2 = fetch_manifest_at(&format!("http://{addr2}/runtime.json"), std::time::Duration::from_secs(2)).await;
         assert_eq!(m2.chromix.as_ref().map(|c| c.version.as_str()), Some("157.0.9999.1"));
+        assert_eq!(
+            m2.fingerprints,
+            Some(FingerprintsSpec {
+                url: "https://example.test/fp.zip".into(),
+                sha256: "deadbeef".into(),
+            })
+        );
     }
 
     #[tokio::test]
     async fn chromix_sha256_mismatch_deletes_part_fails_at_verify_and_keeps_live_engine() {
-        let dir = std::env::temp_dir().join(format!("shardx-chromix-sha-{}", uuid::Uuid::new_v4().simple()));
+        let dir = std::env::temp_dir().join(format!("monet-chromix-sha-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&dir).unwrap();
         let layout = swap::Layout::chromix(dir.clone(), "chromix-test.zip");
         let live_bin = layout.live().join(&layout.binary);
@@ -2322,7 +2352,7 @@ mod chromix_runtime_tests {
 
     #[tokio::test]
     async fn chromix_sha256_match_follows_redirect_and_keeps_download() {
-        let dir = std::env::temp_dir().join(format!("shardx-chromix-ok-{}", uuid::Uuid::new_v4().simple()));
+        let dir = std::env::temp_dir().join(format!("monet-chromix-ok-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&dir).unwrap();
         let layout = swap::Layout::chromix(dir.clone(), "chromix-test.zip");
 
@@ -2356,6 +2386,78 @@ mod chromix_runtime_tests {
         assert!(layout.archive().exists());
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn optional_fingerprints_absent_skips_seeding_without_blocking_first_run() {
+        let _root = crate::store::test_root("fp-absent");
+        let status = status_from_manifest(BrowserEngine::Chromix, Manifest::default(), RemoteManifest::default(), false);
+        assert!(status.fingerprints_installed, "absent optional fingerprints must not block FirstRunGate");
+        let got = install_fingerprints(None, false, None, None).await.unwrap();
+        assert_eq!(got, None);
+        assert!(!fingerprints_dir_has_json());
+    }
+
+    #[tokio::test]
+    async fn optional_fingerprints_present_downloads_verifies_sha256_and_seeds_dir() {
+        let _root = crate::store::test_root("fp-seed");
+        let mut zip_bytes = Vec::new();
+        {
+            use std::io::Write;
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(&mut zip_bytes));
+            let o = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            z.start_file("monet-fingerprints/win11.json", o).unwrap();
+            z.write_all(br#"{"name":"Win11 Starter"}"#).unwrap();
+            z.finish().unwrap();
+        }
+        let expected_sha: String = Sha256::digest(&zip_bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let mut resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            zip_bytes.len()
+        )
+        .into_bytes();
+        resp.extend_from_slice(&zip_bytes);
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 2048];
+                let _ = sock.read(&mut buf).await;
+                let _ = sock.write_all(&resp).await;
+                let _ = sock.shutdown().await;
+            }
+        });
+
+        let fp_spec = FingerprintsSpec {
+            url: format!("http://{addr}/fingerprints.zip"),
+            sha256: expected_sha.clone(),
+        };
+        let remote = RemoteManifest {
+            chromix: bundled_chromix_manifest(),
+            fingerprints: Some(fp_spec.clone()),
+        };
+        let before = status_from_manifest(BrowserEngine::Chromix, Manifest::default(), remote, false);
+        assert!(!before.fingerprints_installed);
+
+        let got = install_fingerprints(None, false, None, Some(&fp_spec)).await.unwrap();
+        assert_eq!(got.as_deref(), Some(expected_sha.as_str()));
+        assert!(crate::store::fingerprints_dir().unwrap().join("win11.json").is_file());
+
+        // Matching local sha256 skips re-download.
+        let skipped = install_fingerprints(None, false, Some(&expected_sha), Some(&fp_spec)).await.unwrap();
+        assert_eq!(skipped, None);
+
+        let remote_after = RemoteManifest {
+            chromix: bundled_chromix_manifest(),
+            fingerprints: Some(fp_spec),
+        };
+        let local_after = Manifest { fingerprints_etag: Some(expected_sha), ..Default::default() };
+        let after = status_from_manifest(BrowserEngine::Chromix, local_after, remote_after, false);
+        assert!(after.fingerprints_installed);
     }
 
     #[test]

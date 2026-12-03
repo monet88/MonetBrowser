@@ -239,7 +239,7 @@ fn is_rejected_engine_path(path: &Path) -> bool {
         .and_then(|n| n.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if fname.contains("shardx") || fname.contains("chromix") {
+    if fname.contains("monetbrowser") || fname.contains("chromix") {
         return true;
     }
     #[cfg(target_os = "macos")]
@@ -250,7 +250,7 @@ fn is_rejected_engine_path(path: &Path) -> bool {
                 .and_then(|n| n.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            if app_name.contains("shardx") || app_name.contains("chromix") {
+            if app_name.contains("monetbrowser") || app_name.contains("chromix") {
                 return true;
             }
         }
@@ -778,8 +778,6 @@ mod tests {
         assert_eq!(BrowserEngine::ALL, [BrowserEngine::Chromix, BrowserEngine::Chrome]);
         let status = serde_json::to_value(engine_status()).unwrap();
         assert_eq!(status["default_engine"], "chromix");
-        assert!(status.get("shardx_installed").is_none());
-        assert!(status.get("chromix_default_build").is_none());
     }
 
     #[test]
@@ -820,10 +818,10 @@ mod tests {
         assert!(!bad_name.valid);
         assert!(bad_name.error.unwrap().contains("Chromix"));
 
-        let shardx_named = dir.join("ShardX.exe");
-        std::fs::write(&shardx_named, b"MZ").unwrap();
-        let bad_shardx = validate_chrome(&shardx_named.to_string_lossy());
-        assert!(!bad_shardx.valid);
+        let monet_named = dir.join("monetbrowser.exe");
+        std::fs::write(&monet_named, b"MZ").unwrap();
+        let bad_monet = validate_chrome(&monet_named.to_string_lossy());
+        assert!(!bad_monet.valid);
 
         // Quoted paths strip matching quotes; parent dir containing "chromix" does not
         // falsely trigger the filename rejection (fails later on PE/magic check instead).
@@ -883,6 +881,6 @@ mod tests {
         assert!(is_google_chrome_pe_identity("Google LLC", "Google Chrome"));
         assert!(is_google_chrome_pe_identity("Google Inc.", "Google Chrome"));
         assert!(!is_google_chrome_pe_identity("The Chromium Authors", "Chromium"));
-        assert!(!is_google_chrome_pe_identity("ShardBrowser", "ShardX"));
+        assert!(!is_google_chrome_pe_identity("MonetBrowser", "Chromix"));
     }
 }

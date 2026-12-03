@@ -447,7 +447,7 @@ fn restore_modules(files: &[BundledModule]) {
         }
         // Through install(), so an imported module passes the same name and
         // load checks as one added by hand and a broken one never lands.
-        let tmp = std::env::temp_dir().join(format!("shardx-import-{}.wasm", m.id));
+        let tmp = std::env::temp_dir().join(format!("monet-import-{}.wasm", m.id));
         if fs::write(&tmp, &wasm).is_err() {
             continue;
         }

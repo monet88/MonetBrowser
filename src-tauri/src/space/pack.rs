@@ -128,7 +128,7 @@ pub struct Unpacked {
     pub cookies: usize,
     pub logins: usize,
 /// Unpacked from a legacy format-1 archive for Chromix: requires migration before launch.
-    pub legacy_shardx: bool,
+    pub legacy_v1: bool,
 }
 
 struct Item {
@@ -356,7 +356,7 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str, engine: BrowserEngine) -> Re
             manifest.engine.as_deref().unwrap_or("unknown")
         );
     }
-    let legacy_shardx = manifest.format == FORMAT && engine == BrowserEngine::Chromix;
+    let legacy_v1 = manifest.format == FORMAT && engine == BrowserEngine::Chromix;
     let raw = manifest.os == os && os != "windows";
     let mut total = 0u64;
     for i in 0..zip.len() {
@@ -387,14 +387,14 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str, engine: BrowserEngine) -> Re
         }
     }
     if raw {
-        return Ok(Unpacked { raw: true, cookies: 0, logins: 0, legacy_shardx });
+        return Ok(Unpacked { raw: true, cookies: 0, logins: 0, legacy_v1 });
     }
     cookies::forget_key(udd)?;
     let jar: Vec<cookies::Cookie> = read_json(&mut zip, COOKIES)?;
     let jar_n = if jar.is_empty() { 0 } else { cookies::import(udd, &jar)? };
     let logins: Vec<cookies::SavedLogin> = read_json(&mut zip, LOGINS)?;
     let logins_n = cookies::reseal_logins(udd, &logins)?;
-    Ok(Unpacked { raw: false, cookies: jar_n, logins: logins_n, legacy_shardx })
+    Ok(Unpacked { raw: false, cookies: jar_n, logins: logins_n, legacy_v1 })
 }
 
 fn read_json<T: serde::de::DeserializeOwned + Default, R: Read + io::Seek>(
@@ -421,7 +421,7 @@ mod tests {
     use super::*;
 
     fn temp(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("shardx-pack-{tag}-{}", uuid::Uuid::new_v4().simple()));
+        let p = std::env::temp_dir().join(format!("monet-pack-{tag}-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&p).unwrap();
         p
     }
@@ -500,7 +500,7 @@ mod tests {
 
         let udd = dir.join("udd");
         let got = unpack(&foreign, &udd).unwrap();
-        assert_eq!(got, Unpacked { raw: false, cookies: 2, logins: 1, legacy_shardx: false });
+        assert_eq!(got, Unpacked { raw: false, cookies: 2, logins: 1, legacy_v1: false });
         let back = cookies::export(&udd).unwrap();
         let mut pairs: Vec<_> = back.iter().map(|c| (c.domain.as_str(), c.name.as_str(), c.value.as_str())).collect();
         pairs.sort();
@@ -632,16 +632,16 @@ mod tests {
         let err = unpack_for_engine(&zip_v2, &dir.join("udd-chrome"), BrowserEngine::Chrome).unwrap_err().to_string();
         assert!(err.contains("Google Chrome"), "{err}");
 
-        // Chromix unpacks format 2 directly without setting legacy_shardx.
+        // Chromix unpacks format 2 directly without setting legacy_v1.
         let got = unpack_for_engine(&zip_v2, &dir.join("udd-chromix"), BrowserEngine::Chromix).unwrap();
-        assert!(!got.legacy_shardx);
+        assert!(!got.legacy_v1);
         assert_eq!(fs::read(dir.join("udd-chromix/Default/Preferences")).unwrap(), br#"{"chromix":1}"#);
 
-        // Chromix unpacking format 1 flags legacy_shardx so open.rs runs verified-copy migration.
+        // Chromix unpacking format 1 flags legacy_v1 so open.rs runs verified-copy migration.
         let zip_v1 = dir.join("v1.zip");
         pack_legacy_v1(&src, &zip_v1, 1 << 20).unwrap();
         let got_v1 = unpack_for_engine(&zip_v1, &dir.join("udd-v1"), BrowserEngine::Chromix).unwrap();
-        assert!(got_v1.legacy_shardx);
+        assert!(got_v1.legacy_v1);
 
         fs::remove_dir_all(&dir).unwrap();
     }

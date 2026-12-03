@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use std::path::Path;
 
 /// Where a test's reaper finds the config dir its parent test uses.
-const CONFIG: &str = "SHARDX_TEST_REAPER_CONFIG";
+const CONFIG: &str = "MONET_TEST_REAPER_CONFIG";
 const NAME: &str = "space::reap::tests::as_reaper";
 
 thread_local! {
@@ -57,7 +57,7 @@ fn as_reaper() {
 
 #[test]
 fn the_command_line_names_the_launcher_and_the_copy_and_nothing_else() {
-    let root = std::env::temp_dir().join("shardx-data");
+    let root = std::env::temp_dir().join("monet-data");
     let dir = root.join("team-open").join("t1").join("p-1");
     let line = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>();
     let argv = super::argv(4242, &dir);

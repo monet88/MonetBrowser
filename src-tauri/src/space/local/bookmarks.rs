@@ -12,13 +12,13 @@ use std::path::Path;
 
 /// On every node this launcher writes: Chrome keeps a node's `meta_info` through
 /// its own saves (bookmark_codec.cc), so the next start knows what is ours.
-const OWNED_KEY: &str = "shardx_owned";
+const OWNED_KEY: &str = "monet_owned";
 /// On a bookmark node: the launcher bookmark it shows, so a start reuses its node.
-const ID_KEY: &str = "shardx_id";
-/// Earlier builds put every bookmark in one "ShardBrowser" folder with this marker.
-const OLD_FOLDER_KEY: &str = "shardx_managed";
-/// That folder's name before the rename to ShardBrowser, written without the marker.
-const LEGACY_FOLDER: &str = "ShardX";
+const ID_KEY: &str = "monet_id";
+/// Earlier builds put every bookmark in one "MonetBrowser" folder with this marker.
+const OLD_FOLDER_KEY: &str = "monet_managed";
+/// That folder's name before the rename, written without the marker.
+const LEGACY_FOLDER: &str = "Monet";
 /// Chrome's roots in its order, with the names it writes when it makes a file.
 const ROOTS: [(&str, &str); 3] = [("bookmark_bar", "Bookmarks bar"), ("other", "Other bookmarks"), ("synced", "Mobile bookmarks")];
 
@@ -477,7 +477,7 @@ mod tests {
     }
 
     fn udd() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("shardx-bookmarks-{}", uuid::Uuid::new_v4().simple()))
+        std::env::temp_dir().join(format!("monet-bookmarks-{}", uuid::Uuid::new_v4().simple()))
     }
 
     fn read(udd: &Path) -> Value {
@@ -665,12 +665,12 @@ mod tests {
     }
 
     #[test]
-    fn the_old_shardbrowser_folder_gives_way_to_chromes_places() {
+    fn the_old_managed_folder_gives_way_to_chromes_places() {
         let udd = udd();
         let old = json!({
             "children": [operator("Old A"), operator_folder("Old sub", vec![operator("Old B")])],
             "date_added": "1", "date_modified": "1", "guid": uuid::Uuid::new_v4().to_string(), "id": "0",
-            "name": "ShardBrowser", "type": "folder", "meta_info": { OLD_FOLDER_KEY: "1" },
+            "name": "MonetBrowser", "type": "folder", "meta_info": { OLD_FOLDER_KEY: "1" },
         });
         let legacy = operator_folder(LEGACY_FOLDER, vec![operator("Older")]);
         // The operator's own folder named like ours, not at the bar's top, stays.
@@ -680,13 +680,13 @@ mod tests {
         apply_to_profile(&udd, "", &all).unwrap();
         let tree = read(&udd);
         // Ours take the old folder's place on the bar; what it held is gone with it.
-        assert_eq!(kids(&tree, "bookmark_bar"), json!(["Mine first", "A", { "Work": ["B"] }, { "Kept": [{ "ShardX": ["Theirs"] }] }]));
+        assert_eq!(kids(&tree, "bookmark_bar"), json!(["Mine first", "A", { "Work": ["B"] }, { "Kept": [{ "Monet": ["Theirs"] }] }]));
         assert_eq!(kids(&tree, "other"), json!(["E"]));
         // A profile whose old folder is all there was of ours: the folder still goes.
         let udd2 = self::udd();
         write(&udd2, &profile(vec![operator("Mine")], vec![]));
         let mut t = read(&udd2);
-        t["roots"]["bookmark_bar"]["children"].as_array_mut().unwrap().insert(0, json!({ "children": [], "id": "99", "name": "ShardBrowser", "type": "folder", "meta_info": { OLD_FOLDER_KEY: "1" } }));
+        t["roots"]["bookmark_bar"]["children"].as_array_mut().unwrap().insert(0, json!({ "children": [], "id": "99", "name": "MonetBrowser", "type": "folder", "meta_info": { OLD_FOLDER_KEY: "1" } }));
         write(&udd2, &t);
         apply_to_profile(&udd2, "", &[]).unwrap();
         assert_eq!(kids(&read(&udd2), "bookmark_bar"), json!(["Mine"]));

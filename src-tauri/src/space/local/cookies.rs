@@ -1,4 +1,4 @@
-// Cookie import/export for ShardX profiles (Chromium Cookies sqlite v24).
+// Cookie import/export for MonetBrowser profiles (Chromium Cookies sqlite v24).
 // v10 blob = "v10" + cipher; plaintext = SHA256(host) + value.
 //   macOS: AES-128-CBC,  key = PBKDF2(mock_password, saltysalt, 1003)
 //          (v11, read only: PBKDF2(mock_password, pepper, 1003), written by 158 b1)

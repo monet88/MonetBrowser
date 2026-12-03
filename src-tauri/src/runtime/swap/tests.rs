@@ -15,7 +15,7 @@ impl Drop for Base {
 }
 
 fn base() -> (Base, Layout) {
-    let dir = std::env::temp_dir().join(format!("shardx-swap-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-swap-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let layout = Layout::chromix(dir.clone(), "chromix-test.zip");
     (Base(dir), layout)
@@ -745,7 +745,7 @@ fn the_version_marker_is_read_per_platform() {
 
 #[test]
 fn chromix_zip_prefix_extracts_into_chromix_root_and_preserves_other_files() {
-    let dir = std::env::temp_dir().join(format!("shardx-chromix-swap-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-chromix-swap-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let _b = Base(dir.clone());
 
@@ -780,7 +780,7 @@ fn chromix_zip_prefix_extracts_into_chromix_root_and_preserves_other_files() {
 
 #[test]
 fn chromix_interrupted_swap_recovery_restores_previous_chromix() {
-    let dir = std::env::temp_dir().join(format!("shardx-chromix-recover-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-chromix-recover-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let _b = Base(dir.clone());
 
@@ -817,7 +817,7 @@ fn chromix_interrupted_swap_recovery_restores_previous_chromix() {
 
 #[test]
 fn path_traversal_entry_in_archive_is_refused() {
-    let dir = std::env::temp_dir().join(format!("shardx-zip-slip-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-zip-slip-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let _b = Base(dir.clone());
     let chromix = Layout::chromix(dir, "chromix-test.zip");

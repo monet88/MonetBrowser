@@ -85,7 +85,7 @@ pub fn run(app: &tauri::AppHandle, dst: &Path) -> Result<u64> {
 /// The move, telling its progress to `emit`.
 pub(crate) fn run_with(dst: &Path, emit: &dyn Fn(Progress)) -> Result<u64> {
     if reset_pending() {
-        anyhow::bail!("a reset didn’t finish: restart ShardBrowser to undo or finish it first");
+        anyhow::bail!("a reset didn’t finish: restart MonetBrowser to undo or finish it first");
     }
     if MIGRATING.swap(true, Ordering::SeqCst) {
         anyhow::bail!("a migration is already running");
@@ -198,7 +198,7 @@ fn finish(dst: &Path) -> Result<()> {
 /// Fail before copying rather than half-way through: an external disk mounted
 /// read-only looks like an ordinary directory until something is written.
 fn writable(dir: &Path) -> Result<()> {
-    let probe = dir.join(".shardx-write-test");
+    let probe = dir.join(".monet-write-test");
     std::fs::write(&probe, b"ok")
         .with_context(|| format!("{} is not writable", dir.display()))?;
     let _ = std::fs::remove_file(&probe);

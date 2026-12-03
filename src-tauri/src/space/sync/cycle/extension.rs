@@ -374,7 +374,7 @@ enum Packed {
 /// Its files up over package `base`, packed while no swap of the folder runs.
 async fn put_package(c: &TeamClient, id: &str, base: u64) -> Net<Packed> {
     let Some(dir) = library::load_path(id) else { return Ok(Packed::Gone) };
-    let zip = std::env::temp_dir().join(format!("shardx-sync-ext-{}.zip", uuid::Uuid::new_v4().simple()));
+    let zip = std::env::temp_dir().join(format!("monet-sync-ext-{}.zip", uuid::Uuid::new_v4().simple()));
     let (at, who) = (zip.clone(), id.to_string());
     let packed = tokio::task::spawn_blocking(move || -> anyhow::Result<(u64, String)> {
         let _alone = usage::exclusive(&who, usage::SWAP_WAIT).context("the extension is being updated")?;

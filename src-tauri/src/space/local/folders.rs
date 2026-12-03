@@ -200,7 +200,7 @@ mod tests {
         }
     }
     fn dir() -> Dir {
-        let d = std::env::temp_dir().join(format!("shardx-folders-{}", uuid::Uuid::new_v4().simple()));
+        let d = std::env::temp_dir().join(format!("monet-folders-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&d).unwrap();
         Dir(d)
     }

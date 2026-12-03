@@ -108,7 +108,7 @@ pub struct Tmp(pub std::path::PathBuf);
 
 impl Tmp {
     pub fn new(tag: &str) -> Tmp {
-        let p = std::env::temp_dir().join(format!("shardx-{tag}-{}", uuid::Uuid::new_v4().simple()));
+        let p = std::env::temp_dir().join(format!("monet-{tag}-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&p).unwrap();
         Tmp(p)
     }

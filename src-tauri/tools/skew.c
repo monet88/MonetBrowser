@@ -1,12 +1,12 @@
 // A wall clock the live harness moves, for the clock-skew scenario (F6).
-// SHARDX_SKEW_FILE names a file holding whole seconds to add to the wall
+// MONET_SKEW_FILE names a file holding whole seconds to add to the wall
 // clock; the harness rewrites it while the run goes on. The monotonic clock is
 // left alone: the launcher measures how long a permission has left by it.
 //
 // Test tooling, never shipped. Build it before a run with the clock cases:
 //
 //   cc -dynamiclib -o /tmp/skew.dylib src-tauri/tools/skew.c
-//   SHARDX_LIVE_SKEW=/tmp/skew.dylib SHARDX_LIVE_SET=F cargo test --lib live_e2e::run -- --ignored --nocapture
+//   MONET_LIVE_SKEW=/tmp/skew.dylib MONET_LIVE_SET=F cargo test --lib live_e2e::run -- --ignored --nocapture
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +15,7 @@
 
 /// Read afresh every call: the harness moves the clock between calls.
 static long skew(void) {
-    const char *path = getenv("SHARDX_SKEW_FILE");
+    const char *path = getenv("MONET_SKEW_FILE");
     if (!path) {
         return 0;
     }

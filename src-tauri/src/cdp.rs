@@ -591,7 +591,7 @@ async fn fallback_script_run(s: &Session, page: &str, params: &Value) -> Result<
         let iso = s
             .call(
                 "Page.createIsolatedWorld",
-                &json!({ "frameId": frame_id, "worldName": "shardbrowser" }),
+                &json!({ "frameId": frame_id, "worldName": "monetbrowser" }),
                 Some(page),
             )
             .await?;
@@ -1208,7 +1208,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unsupported_engine_methods_are_explicitly_refused_without_shardx_reference() {
+    fn unsupported_engine_methods_are_explicitly_refused() {
         for m in [
             "Traffic.setProxy",
             "Traffic.observe",
@@ -1223,7 +1223,6 @@ mod tests {
             assert!(is_explicitly_refused_method(m), "{m}");
             let msg = unsupported_method_error(m).to_string();
             assert!(msg.contains(m), "{msg}");
-            assert!(!msg.contains("ShardX"), "{msg}");
         }
         assert!(!is_explicitly_refused_method("Motion.tap"));
         assert!(!is_explicitly_refused_method("Motion.enterText"));

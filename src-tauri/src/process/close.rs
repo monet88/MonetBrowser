@@ -353,7 +353,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn a_held_browser_is_closed_over_cdp_past_quit_wait() {
-        let udd = std::env::temp_dir().join(format!("shardx-held-{}", uuid::Uuid::new_v4().simple()));
+        let udd = std::env::temp_dir().join(format!("monet-held-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&udd).unwrap();
         let (ws, served) = devtools(r#"{"id":1,"result":{}}"#).await;
         let (port, path) = ws.trim_start_matches("ws://").split_once(':').unwrap().1.split_once('/').unwrap();
@@ -386,7 +386,7 @@ mod tests {
     #[tokio::test]
     async fn a_lock_holder_with_no_pid_is_still_asked_over_cdp() {
         use std::os::unix::fs::symlink;
-        let udd = std::env::temp_dir().join(format!("shardx-nopid-{}", uuid::Uuid::new_v4().simple()));
+        let udd = std::env::temp_dir().join(format!("monet-nopid-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&udd).unwrap();
         let out = std::process::Command::new("sh")
             .args(["-c", "set -m; sleep 60 </dev/null >/dev/null 2>&1 & echo $!"])
@@ -430,7 +430,7 @@ mod tests {
 
     #[test]
     fn the_debugging_socket_is_read_from_the_profile_folder() {
-        let udd = std::env::temp_dir().join(format!("shardx-cdp-{}", uuid::Uuid::new_v4().simple()));
+        let udd = std::env::temp_dir().join(format!("monet-cdp-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&udd).unwrap();
         assert_eq!(cdp_in(&udd), None);
         let file = udd.join("DevToolsActivePort");

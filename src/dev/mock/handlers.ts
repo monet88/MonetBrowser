@@ -339,18 +339,18 @@ const busyMessage = (n: number) => {
     : n > 1 ? `The engine update is ready, but ${n} profiles are still running on the current engine. Close them and try again.`
       : "The engine update is ready, but 1 browser process is still running from the engine folder. Close it (or restart the computer) and try again.";
   return kind === "untracked" && n > 0
-    ? `${said} If ShardBrowser shows none running, one is left from an earlier session: end it in Task Manager (Activity Monitor on a Mac) or restart the computer.`
+    ? `${said} If MonetBrowser shows none running, one is left from an earlier session: end it in Task Manager (Activity Monitor on a Mac) or restart the computer.`
     : said;
 };
 const ENGINE_STOPS: Record<Exclude<EngineStage, "busy">, string> = {
-  space: "Not enough free disk space to update the ShardBrowser engine: it needs about 1460 MB, and 312 MB is free on the disk with /Users/you/Library/Application Support/com.proxyshard.shardx/runtime. Free up space and try again; the engine you have was not touched.",
+  space: "Not enough free disk space to update the MonetBrowser engine: it needs about 1460 MB, and 312 MB is free on the disk with /Users/you/Library/Application Support/monetbrowser/runtime. Free up space and try again; the engine you have was not touched.",
   download: "Downloading the engine failed (error decoding response body). The engine you have was not touched.",
   extract: "Unpacking the engine update failed (invalid zip header). The engine you have was not touched.",
   verify: "The unpacked engine update is missing Chromium.app/Contents/MacOS/Chromium; an antivirus may have removed it. Allow the engine folder and try again. The engine you have was not touched.",
-  swap: "The engine folder is in use and could not be replaced (Access is denied. (os error 5)). Close every browser window that ShardBrowser opened, and any program that has that folder open, then try again. The update is kept.",
+  swap: "The engine folder is in use and could not be replaced (Access is denied. (os error 5)). Close every browser window that MonetBrowser opened, and any program that has that folder open, then try again. The update is kept.",
 };
 
-const DATA_ROOT = "/Users/you/Library/Application Support/com.proxyshard.shardx";
+const DATA_ROOT = "/Users/you/Library/Application Support/monetbrowser";
 
 /** Whether two stored profiles have the same content, `_meta` aside (key order too). */
 function sameConfig(a: StoredProfile, b: StoredProfile): boolean {
@@ -374,7 +374,7 @@ function resetPlan(state: MockState) {
   const stamp = new Date().toISOString().slice(0, 19).replace("T", "-").replace(/:/g, "");
   return {
     id: `${stamp}.${Object.values(counts).join("-")}`,
-    backups: [`${DATA_ROOT.replace(/\/[^/]+$/, "")}/shardx-launcher-backup-${stamp}`],
+    backups: [`${DATA_ROOT.replace(/\/[^/]+$/, "")}/monetbrowser-backup-${stamp}`],
     counts,
     total_bytes: counts.profiles * 48 * 1024 * 1024 + counts.extensions * 1_200_000,
     entries: [`${DATA_ROOT}/profiles`, `${DATA_ROOT}/settings.json`],
@@ -406,7 +406,7 @@ export const handlers: Record<string, Handler> = {
         installed_browser_sha256: null, remote_browser_sha256: null,
         active_engine: active, default_engine: "chromix" as const,
         update_available: false, spec: null,
-        fingerprints_installed: chromixInstalled(), needs_newer_launcher: false, min_launcher_version: null, launcher_version: "2.0.3",
+        fingerprints_installed: true, needs_newer_launcher: false, min_launcher_version: null, launcher_version: "1.0.0",
         install_error: null, update_staged: false,
       };
     }
@@ -418,7 +418,7 @@ export const handlers: Record<string, Handler> = {
       installed_browser_sha256: installedDigest, remote_browser_sha256: remoteDigest,
       active_engine: active, default_engine: "chromix" as const,
       update_available, spec: { browser: { key: "chromix-mac-arm64.zip", label: "Chromix browser engine (macOS arm64)" } },
-      fingerprints_installed: chromixInstalled(), needs_newer_launcher: false, min_launcher_version: null, launcher_version: "2.0.3",
+      fingerprints_installed: true, needs_newer_launcher: false, min_launcher_version: null, launcher_version: "1.0.0",
       install_error: update_available || !chromixInstalled() ? lastEngineError() : null,
       update_staged: update_available && engineIsStaged(),
     };
@@ -427,7 +427,7 @@ export const handlers: Record<string, Handler> = {
   chrome_detect: () => defaultMockChromePath(),
   chrome_validate: ({ path }) => validateMockChrome(String(path ?? "")),
   runtime_install_engine: async ({ engine }, ctx) => {
-    if (engine === "chrome") throw "Google Chrome cannot be installed by ShardBrowser.";
+    if (engine === "chrome") throw "Google Chrome cannot be installed by MonetBrowser.";
     const label = "chromix-v157.0.8103.78.zip";
     const step = (phase: "download" | "extract", received: number, percent: number) =>
       ctx.emit("runtime:progress", { label, phase, received, total: 2e7, percent });
@@ -506,7 +506,7 @@ export const handlers: Record<string, Handler> = {
     ctx.emit("runtime:done");
     return handlers.runtime_status({}, ctx);
   },
-  launcher_update_check: () => ({ current: "2.0.3", latest: "2.0.3", update_available: false, release_url: "https://github.com/ProxyShard/ShardBrowser/releases/latest" }),
+  launcher_update_check: () => ({ current: "1.0.0", latest: "1.0.0", update_available: false, release_url: "https://github.com/monet88/MonetBrowser/releases/latest" }),
   // `window.__shardxMockLauncherOffer = { current, version, installable, release_url }` stands in for a newer
   // launcher; the download counts up, and Apply leaves `window.__shardxMockLauncherApplied` set.
   launcher_update_offer: () => (window as { __shardxMockLauncherOffer?: unknown }).__shardxMockLauncherOffer ?? null,
@@ -566,7 +566,7 @@ export const handlers: Record<string, Handler> = {
     ctx.save();
     return ctx.state.api;
   },
-  mcp_download: ({ dir }) => `${dir}/shardx-mcp`,
+  mcp_download: ({ dir }) => `${dir}/mcp`,
   data_root_get: () => ({ path: DATA_ROOT, custom: false, migrating: false }),
   // Settings > Storage > Delete all data (reset.rs). The plan counts what
   // would move; its id changes with any count, as the backend's digest does.
@@ -778,7 +778,7 @@ export const handlers: Record<string, Handler> = {
       }
     } else if (engine === "chromix") {
       if (!chromixInstalled()) {
-        throw "Chromix is not installed yet. Download it in Settings or restart ShardBrowser.";
+        throw "Chromix is not installed yet. Download it in Settings or restart MonetBrowser.";
       }
       if (storedProfile.webrtc === "block") {
         throw "Chromix cannot enforce WebRTC \"block\" policy — change WebRTC mode to \"tcp_only\" or \"auto\".";
@@ -1276,8 +1276,8 @@ export const handlers: Record<string, Handler> = {
   automation_display: () => ({ server: hostPlatform() === "macOS" ? "quartz" : "x11", limited: false, note: "", browser_placement: true, panels: true }),
 
   // ---- Tauri plugins ------------------------------------------------------------
-  "plugin:app|version": () => "2.0.3",
-  "plugin:app|name": () => "ShardBrowser Launcher",
+  "plugin:app|version": () => "1.0.0",
+  "plugin:app|name": () => "MonetBrowser",
   "plugin:app|tauri_version": () => "2.5.0",
   "plugin:dialog|open": ({ options }) => {
     const o = options ?? {};
@@ -1286,7 +1286,7 @@ export const handlers: Record<string, Handler> = {
     // `window.__shardxMockOpenFiles = [paths]`: what a multi-file pick answers.
     const picked = (window as { __shardxMockOpenFiles?: string[] }).__shardxMockOpenFiles;
     if (picked && o.multiple && !o.directory) return picked;
-    if (o.directory) return o.multiple ? ["/Users/you/Desktop/ShardX-data"] : "/Users/you/Desktop/ShardX-data";
+    if (o.directory) return o.multiple ? ["/Users/you/Desktop/MonetBrowser-data"] : "/Users/you/Desktop/MonetBrowser-data";
     const file = o.filters?.[0]?.extensions?.[0] ? `export.${o.filters[0].extensions[0]}` : "profile.json";
     return o.multiple ? [`/Users/you/Downloads/${file}`] : `/Users/you/Downloads/${file}`;
   },

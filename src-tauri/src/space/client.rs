@@ -414,7 +414,7 @@ impl TeamClient {
         self.send_file(path, from).await
     }
 
-    /// A session upload declaring the archive format (`1` for ShardX, `2` for Chromix).
+    /// A session upload declaring the archive format (`1` for legacy 158, `2` for Chromix).
     pub async fn upload_session(&self, path: &str, from: &std::path::Path, format: u32) -> Result<SessionInfo, TeamError> {
         let mut h = HeaderMap::new();
         if let Ok(v) = HeaderValue::from_str(&format.to_string()) {

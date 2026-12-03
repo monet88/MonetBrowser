@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn processes_running_from_the_folder_are_found() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("shardx-holders-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-holders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let engine = dir.join("engine");
         std::fs::create_dir_all(&engine).unwrap();

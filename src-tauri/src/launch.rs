@@ -31,7 +31,7 @@ pub fn any_engine_lock_is_live(id: &str) -> bool {
 }
 
 fn resolve_chromix_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> {
-    let Some(raw) = std::env::var_os("SHARDX_ENGINE") else {
+    let Some(raw) = std::env::var_os("MONET_ENGINE") else {
         return Ok(None);
     };
     let s = raw.to_string_lossy();
@@ -47,7 +47,7 @@ fn resolve_chromix_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> 
                 if c.is_file() {
                     c
                 } else {
-                    anyhow::bail!("SHARDX_ENGINE .app bundle missing Contents/MacOS/Chromium: {}", p.display());
+                    anyhow::bail!("MONET_ENGINE .app bundle missing Contents/MacOS/Chromium: {}", p.display());
                 }
             }
             BrowserEngine::Chrome => p.clone(),
@@ -58,7 +58,7 @@ fn resolve_chromix_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> 
     if candidate.is_file() {
         Ok(Some(candidate))
     } else {
-        anyhow::bail!("SHARDX_ENGINE path is not an existing file: {}", candidate.display())
+        anyhow::bail!("MONET_ENGINE path is not an existing file: {}", candidate.display())
     }
 }
 
@@ -107,9 +107,9 @@ pub fn resolve_binary_for(engine: BrowserEngine) -> Result<PathBuf> {
 }
 
 /// Why a launch is refused while the data lock (migrate.rs) is held.
-pub const LOCKED: &str = "ShardBrowser is moving or resetting its data. Try again when that finishes.";
+pub const LOCKED: &str = "MonetBrowser is moving or resetting its data. Try again when that finishes.";
 /// Why a launch that was under way stops short of starting the browser.
-pub const CANCELLED: &str = "launch cancelled: ShardBrowser is moving or resetting its data.";
+pub const CANCELLED: &str = "launch cancelled: MonetBrowser is moving or resetting its data.";
 
 /// Launches between their first step and their browser being tracked.
 static LAUNCHING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -1054,7 +1054,7 @@ fn engine_config(stored: &profile::StoredProfile) -> serde_json::Map<String, ser
     raw
 }
 
-/// Browser in-process Change IP is no longer wired after removing the legacy ShardX engine.
+/// Browser in-process Change IP is no longer wired on Chromix.
 pub async fn change_ip_from_browser(_profile_id: &str) -> serde_json::Value {
     serde_json::json!({
         "change_ip_result": {
@@ -1111,7 +1111,7 @@ fn filter_chromix_extra_args(args: Vec<String>, has_proxy: bool) -> Vec<String> 
     strip_filtered_flags(args, |name| {
         name == "user-data-dir"
             || name == "fingerprint-profile"
-            || name.starts_with("shardx-")
+            || name.starts_with("monet-")
             || has_proxy && (name.starts_with("proxy-") || name == "no-proxy-server")
     })
 }
@@ -1122,7 +1122,7 @@ fn filter_chrome_extra_args(args: Vec<String>) -> Vec<String> {
             || name.starts_with("proxy-")
             || name == "no-proxy-server"
             || name == "fingerprint-profile"
-            || name.starts_with("shardx-")
+            || name.starts_with("monet-")
     })
 }
 
@@ -1345,7 +1345,7 @@ fn chromix_brand_version(raw: &serde_json::Map<String, serde_json::Value>, brand
         .map(str::trim)
         .filter(|v| !v.is_empty());
     match saved {
-        // Never stamp a mismatched Chrome major (e.g. ShardX 158) onto Chromix 157.
+        // Never stamp a mismatched Chrome major (e.g. 158) onto Chromix 157.
         Some(v) if brand == "Chrome" && v.split('.').next() != Some(chromix_major) => chromix_ver,
         Some(v) => v.to_string(),
         None => chromix_ver,
@@ -2688,7 +2688,7 @@ mod tests {
     }
 
     #[test]
-    fn chromix_command_line_translates_fingerprint_and_omits_shardx_flags() {
+    fn chromix_command_line_translates_fingerprint_and_omits_internal_flags() {
         let _root = crate::store::test_root("chromix-command-line");
         let mut p = input(
             json!({
@@ -2772,12 +2772,12 @@ mod tests {
             is_macos: true,
         };
         let s = crate::settings::Settings {
-            extra_args: "--proxy-server=http://evil --no-proxy-server --lang=fr --shardx-helper --fingerprint-profile=/bad".into(),
+            extra_args: "--proxy-server=http://evil --no-proxy-server --lang=fr --monet-helper --fingerprint-profile=/bad".into(),
             ..settings()
         };
         let args = command_line(&p, &ready, &UI, &s);
         assert!(!args.iter().any(|a| a.starts_with("--fingerprint-profile")), "{args:?}");
-        assert!(!args.iter().any(|a| a.starts_with("--shardx-")), "{args:?}");
+        assert!(!args.iter().any(|a| a.starts_with("--monet-")), "{args:?}");
         assert!(args.contains(&"--user-data-dir=/data/user-data-chromix/cx1".to_string()));
         assert!(args.contains(&"--use-mock-keychain".to_string()));
         assert!(args.contains(&"--fingerprint=998877".to_string()));
@@ -2887,7 +2887,7 @@ mod tests {
         assert!(args.contains(&"--lang=en".to_string()));
         assert!(args.contains(&"https://example.com".to_string()));
         assert!(!args.iter().any(|a| a.contains("/bad/dir") || a.contains("http://bad") || a == "--no-proxy-server" || a.starts_with("--proxy-bypass-list")));
-        assert!(!args.iter().any(|a| a.starts_with("--fingerprint") || a.starts_with("--shardx-")));
+        assert!(!args.iter().any(|a| a.starts_with("--fingerprint") || a.starts_with("--monet-")));
     }
 
     #[test]
@@ -2949,7 +2949,7 @@ mod tests {
             .unwrap()
             .join("Default");
         std::fs::create_dir_all(&src_default).unwrap();
-        std::fs::write(src_default.join("Marker"), b"shardx").unwrap();
+        std::fs::write(src_default.join("Marker"), b"legacy-158").unwrap();
 
         let mut s = crate::settings::load().unwrap();
         s.browser_engine = Some(super::BrowserEngine::Chromix);
@@ -3006,7 +3006,6 @@ mod tests {
         p_webrtc.engine = super::BrowserEngine::Chrome;
         let err2 = super::validate_launch_for_engine(&p_webrtc).unwrap_err().to_string();
         assert!(err2.contains("block"), "{err2}");
-        assert!(!err2.contains("ShardX"), "{err2}");
         assert!(!err2.contains("Chromix"), "{err2}");
 
         let mut p_team = input(json!({ "_meta": { "id": "ch4" }, "name": "Team" }), None);
@@ -3028,7 +3027,6 @@ mod tests {
             let err = super::validate_launch_for_engine(&p_block).unwrap_err().to_string();
             assert!(err.contains("Chromix"), "{err}");
             assert!(err.contains("block"), "{err}");
-            assert!(!err.contains("ShardX"), "{err}");
             assert!(!err.contains("Google Chrome"), "{err}");
         }
 
@@ -3052,21 +3050,21 @@ mod tests {
     #[test]
     fn settings_browser_path_is_ignored_in_chromix_and_chrome_modes() {
         let _root = crate::store::test_root("ignore-browser-path");
-        let fake_shardx = _root.path.join("fake-shardx.exe");
-        std::fs::write(&fake_shardx, b"not-chrome").unwrap();
+        let fake_engine = _root.path.join("fake-engine.exe");
+        std::fs::write(&fake_engine, b"not-chrome").unwrap();
 
         let mut s = crate::settings::load().unwrap();
-        s.browser_path = Some(fake_shardx.to_string_lossy().into_owned());
+        s.browser_path = Some(fake_engine.to_string_lossy().into_owned());
         s.browser_engine = Some(super::BrowserEngine::Chrome);
-        s.chrome_path = Some(fake_shardx.to_string_lossy().into_owned());
+        s.chrome_path = Some(fake_engine.to_string_lossy().into_owned());
         crate::settings::save(&s).unwrap();
         assert!(super::resolve_binary_for(super::BrowserEngine::Chrome).is_err());
 
-        // Chromix mode ignores fake_shardx in browser_path too.
+        // Chromix mode ignores fake_engine in browser_path too.
         s.browser_engine = Some(super::BrowserEngine::Chromix);
         crate::settings::save(&s).unwrap();
         if let Ok(resolved) = super::resolve_binary_for(super::BrowserEngine::Chromix) {
-            assert_ne!(resolved, fake_shardx);
+            assert_ne!(resolved, fake_engine);
         }
     }
 }

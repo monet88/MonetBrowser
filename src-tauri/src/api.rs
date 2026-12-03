@@ -1,4 +1,4 @@
-// Local automation HTTP API (axum) for ShardBrowser Launcher.
+// Local automation HTTP API (axum) for MonetBrowser.
 // 127.0.0.1:<api_port>; every endpoint except /health requires Bearer JWT (HS256).
 
 use std::sync::{OnceLock, RwLock};
@@ -54,7 +54,7 @@ fn mint(secret: &str, ttl_secs: u64) -> Result<String, String> {
     use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
     let now = unix_now();
     let claims = Claims {
-        sub: "shardx-api".into(),
+        sub: "monet-api".into(),
         iat: now,
         exp: now.saturating_add(ttl_secs),
     };
@@ -188,7 +188,7 @@ async fn auth(req: Request, next: Next) -> Result<Response, StatusCode> {
 async fn health() -> Json<Value> {
     Json(json!({
         "ok": true,
-        "name": "shardx-launcher",
+        "name": "monetbrowser",
         "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -1767,13 +1767,29 @@ mod tests {
         }
     }
 
-    /// `/health` is the one route that stays open, for probing before a token.
+    /// `/health` is the one route that stays open, for probing before a token,
+    /// and reports MonetBrowser identity while tokens mint with `monet-api`.
     #[tokio::test]
     async fn health_stays_open() {
         let _serial = crate::migrate::serial();
         let req = Request::builder().uri("/health").body(Body::empty()).unwrap();
         let res = router().oneshot(req).await.unwrap();
         assert_eq!(res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["ok"], true);
+        assert_eq!(body["name"], "monetbrowser");
+        assert_eq!(body["version"], "1.0.0");
+
+        let token = mint("api-health-secret", 600).unwrap();
+        let claims = jsonwebtoken::decode::<Claims>(
+            &token,
+            &jsonwebtoken::DecodingKey::from_secret(b"api-health-secret"),
+            &jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::HS256),
+        )
+        .unwrap()
+        .claims;
+        assert_eq!(claims.sub, "monet-api");
     }
 
     /// I4: every route, open or not, answers 503 while the lock is held.
