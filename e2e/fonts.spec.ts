@@ -35,7 +35,7 @@ test("UI text is 13 px, secondary text 12 px, the html root stays 14 px", async 
 });
 
 test("zh UI text is 13 px too (CJK stays at or above 12 px)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "命令面板" });
@@ -104,7 +104,7 @@ test("base type: 13 px text, 500 emphasis, mono without ligatures, tabular grids
 });
 
 test("Chinese text has a CJK face after Inter, not the engine's guess (TYPE-03)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(family.startsWith('"Inter Variable"')).toBe(true);

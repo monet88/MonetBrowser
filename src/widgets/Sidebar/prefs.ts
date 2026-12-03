@@ -6,7 +6,7 @@ export type GroupId = "pinned" | "folders" | "views";
 export const FOLDER_CAP = 8;
 
 type Saved = { v: 1; collapsed: Partial<Record<GroupId, boolean>>; foldersOpen: boolean; rail: boolean };
-const KEY = "shardx.sidebar";
+const KEY = "monet.sidebar";
 
 function load(): Saved {
   try {

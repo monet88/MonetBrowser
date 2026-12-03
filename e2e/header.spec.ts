@@ -77,7 +77,7 @@ test("the header shows how many items the page lists", async ({ page }) => {
 test("Import lives in the Profiles header's More actions menu", async ({ page }) => {
   await openApp(page, { section: "profiles" });
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard =
+    (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard =
       JSON.stringify([{ name: "Imported one" }]);
   });
   await expect(page.locator("main header").getByRole("button", { name: "Import", exact: true })).toHaveCount(0);

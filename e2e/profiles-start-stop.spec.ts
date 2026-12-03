@@ -14,7 +14,7 @@ test("Start shows the profile running at once, before the launch finishes", asyn
 });
 
 test("a failed start rolls back and says why", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["aed41005"]; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = ["aed41005"]; });
   await openApp(page);
   await row(page, "Etsy craft shop").hover();
   await row(page, "Etsy craft shop").getByRole("button", { name: "Start" }).click();
@@ -46,7 +46,7 @@ const failedAt = (page: Page) =>
   page.evaluate((id) => (window as unknown as Store).__profile.useProfile.getState().startFailed[id] ?? null, ETSY);
 
 test("a failed start is remembered until the profile starts, and forgotten when it leaves", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["aed41005"]; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = ["aed41005"]; });
   await openApp(page);
   await appModule(page, "/src/entities/profile/index.ts", "__profile");
   const start = () => page.evaluate(async (id) => {
@@ -63,13 +63,13 @@ test("a failed start is remembered until the profile starts, and forgotten when 
   expect(await failedAt(page)).toBeGreaterThanOrEqual(first);
 
   // It starts: the failure is gone, as soon as the start begins.
-  await page.evaluate(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = []; });
+  await page.evaluate(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = []; });
   const started = start();
   await expect.poll(() => failedAt(page)).toBeNull();
   expect(await started).toBeNull();
 
   // Failed again, then moved to the Trash: nothing is kept for it.
-  await page.evaluate(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["aed41005"]; });
+  await page.evaluate(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = ["aed41005"]; });
   await row(page, "Etsy craft shop").getByRole("button", { name: "Stop" }).click();
   await row(page, "Etsy craft shop").hover();
   await expect(row(page, "Etsy craft shop").getByRole("button", { name: "Start" })).toBeVisible();

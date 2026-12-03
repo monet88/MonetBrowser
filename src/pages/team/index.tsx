@@ -369,7 +369,7 @@ function MembersSection({ members, grants, profiles, onDialog }: {
     return { ...m, access: rules ? accessText(t, rules, profiles) : null, noRights: !!rules && summarize(rules, TEAM_ACTIONS).length === 0 };
   }), [members, grants, profiles, t]);
   const list = useListLayout({
-    storageKey: "shardx.teamMembers.layout",
+    storageKey: "monet.teamMembers.layout",
     defs: MEMBER_COLUMNS,
     items,
     selectable: false,
@@ -445,7 +445,7 @@ const holds = (t: Tr, n: number) => (n === 1 ? t("team.folderHoldsOne") : t("tea
 function FoldersSection({ folders, onDialog }: { folders: TeamFolder[]; onDialog: (d: Dialog, fromMenu?: boolean) => void }) {
   const t = useT();
   const list = useListLayout({
-    storageKey: "shardx.teamFolders.layout",
+    storageKey: "monet.teamFolders.layout",
     defs: FOLDER_COLUMNS,
     items: folders,
     selectable: false,

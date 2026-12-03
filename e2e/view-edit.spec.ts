@@ -19,9 +19,9 @@ const ALL_COLUMNS = { folder: true, tags: true, lastRun: true, notes: true };
 const IDLE = { id: "v-idle", name: "Idle ones", pinned: true, query: { folder: "all", filters: { status: "idle", country: "", proxy: "all", tag: "", lastRun: "any" }, sort: "added", columns: ALL_COLUMNS } };
 
 const seedViews = (page: Page) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.views") === null) localStorage.setItem("shardx.views", JSON.stringify({ version: 1, views: [v] }));
+  if (localStorage.getItem("monet.views") === null) localStorage.setItem("monet.views", JSON.stringify({ version: 1, views: [v] }));
 }, IDLE);
-const savedStatus = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.views") ?? "null").views[0].query.filters.status);
+const savedStatus = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("monet.views") ?? "null").views[0].query.filters.status);
 
 /** Opens "Idle ones" and its sidebar menu's Edit view. */
 async function editIdle(page: Page) {

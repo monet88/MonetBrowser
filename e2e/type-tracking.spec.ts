@@ -69,7 +69,7 @@ test("in English every text role tracks -0.01em to -0.02em; key caps stay at 0",
 });
 
 test("in Chinese no text role is tracked", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page, { theme: "light" });
   const f = await pageFacts(page);
   for (const [l, what] of [[page.locator("[role='row'][data-profile-id]").first(), "row"], [f.button, "button"], [f.title, "title"], [f.label, "label"]] as const) {

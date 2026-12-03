@@ -5,7 +5,7 @@ import { foldOverview, openApp, openEditForm } from "./support/app";
 // thing the user sees. Tasks 3, 4, 15, 16 and 17 add to this file.
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 const profileCount = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __shardxMock: { state: { order: string[] } } }).__shardxMock.state.order.length);
+  page.evaluate(() => (window as unknown as { __monetMock: { state: { order: string[] } } }).__monetMock.state.order.length);
 
 test.describe("with motion on", () => {
   // Exits only take time with motion; the suite runs with reduced motion.
@@ -115,8 +115,8 @@ test("the bulk bar's More menu opens at its button", async ({ page }) => {
   expect(m.y + m.height).toBeLessThanOrEqual(b.y);
 });
 
-type Running = { __shardxMock: { state: { running: Record<string, unknown> } } };
-const running = (page: Page) => page.evaluate(() => Object.keys((window as unknown as Running).__shardxMock.state.running));
+type Running = { __monetMock: { state: { running: Record<string, unknown> } } };
+const running = (page: Page) => page.evaluate(() => Object.keys((window as unknown as Running).__monetMock.state.running));
 
 test("list keys pressed on a sidebar button do nothing to the list", async ({ page }) => {
   await openApp(page);
@@ -238,7 +238,7 @@ for (const theme of ["light", "dark"] as const) {
 
 type Launch = { id: string };
 const launched = (page: Page) =>
-  page.evaluate(() => ((window as unknown as { __shardxMockLaunches?: Launch[] }).__shardxMockLaunches ?? []).map((l) => l.id));
+  page.evaluate(() => ((window as unknown as { __monetMockLaunches?: Launch[] }).__monetMockLaunches ?? []).map((l) => l.id));
 const pick = (page: Page, name: string) => row(page, name).locator("[data-cell='checkbox'] input").check({ force: true });
 
 test("S with a selection starts the selection, not the active row", async ({ page }) => {
@@ -296,7 +296,7 @@ test("Shift+Arrow extends the selection from the active row, and back shrinks it
 });
 
 test("bulk Start keeps the whole selection, even when one fails (owner fix 1)", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["aed41005"]; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = ["aed41005"]; });
   await openApp(page);
   await pick(page, "Etsy craft shop");
   await pick(page, "FB Ads acc-02");
@@ -358,8 +358,8 @@ test("a second press on bulk Start while one is running starts nothing more", as
   await expect(bar).toContainText("2 selected");
 });
 
-type Gpu = { __shardxMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } };
-const gpu = (page: Page, id: string) => page.evaluate((id) => (window as unknown as Gpu).__shardxMock.state.profiles[id]._meta.gpu_preset_id, id);
+type Gpu = { __monetMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } };
+const gpu = (page: Page, id: string) => page.evaluate((id) => (window as unknown as Gpu).__monetMock.state.profiles[id]._meta.gpu_preset_id, id);
 
 test("a click on a field's caption changes nothing", async ({ page }) => {
   await openApp(page);

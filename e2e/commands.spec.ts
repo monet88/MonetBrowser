@@ -161,7 +161,7 @@ test("a running, pinned profile in a Folder gets Stop, Unpin and Remove from fol
   await loadCommands(page);
   // Amazon US seller is pinned and in Shops; start it first.
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { running: Record<string, unknown> }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { running: Record<string, unknown> }; save: () => void } }).__monetMock;
     m.state.running["a78a0eea"] = { pid: 4242, started: Date.now() };
     m.save();
   });
@@ -209,14 +209,14 @@ test("every command has an English and a Chinese label, and no key is taken twic
   const en = await check();
   expect(en.clashes).toEqual([]);
   for (const [id, label] of en.labels) expect(label, id).not.toMatch(/^(commands|sidebar|settings)\./);
-  await page.evaluate(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.evaluate(() => localStorage.setItem("monet.lang", "zh"));
   await reloadApp(page);
   await appModule(page, "/src/features/commands/index.ts", "__cmds");
   const zh = await check();
   const enById = Object.fromEntries(en.labels);
   // Every label is translated (the few words the same in both languages,
   // like "ID", aside).
-  const same = zh.labels.filter(([id, label]) => label === enById[id] && !/ID|JSON|Cookie|ShardX/.test(label));
+  const same = zh.labels.filter(([id, label]) => label === enById[id] && !/ID|JSON|Cookie|Chromix|Monet/.test(label));
   expect(same).toEqual([]);
 });
 
@@ -379,7 +379,7 @@ test("the palette's Export and Assign act on their proxy and leave the selection
 
 test("a Move to Trash that fails keeps the failed profile selected, from the selection or one row of it (M4)", async ({ page }) => {
   // Only the first `profile_delete` call fails each time.
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_delete: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_delete: 1 }; });
   await loadCommands(page);
   await loadProfileUi(page);
   const picked = ["aed41005", "c31d92f1", "f62a9d43"];
@@ -393,7 +393,7 @@ test("a Move to Trash that fails keeps the failed profile selected, from the sel
   }, picked);
   expect(afterBar).toEqual([picked[0]]);
   // Again from Peek's menu, on one row of a larger selection.
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_delete: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_delete: 1 }; });
   const afterPeek = await page.evaluate(async () => {
     const w = window as unknown as WithProfile;
     const ui = w.__profile.useProfileUi;

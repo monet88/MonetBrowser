@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const KEY = "shardx.confirmDirectStart";
+const KEY = "monet.confirmDirectStart";
 
 function readStored(): boolean {
   try { return localStorage.getItem(KEY) !== "off"; } catch { return true; }

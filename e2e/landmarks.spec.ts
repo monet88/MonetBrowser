@@ -28,7 +28,7 @@ for (const section of SECTIONS) {
 }
 
 test("the engine screen has a main landmark and a title", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEngine: string }).__shardxMockEngine = "offline"; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEngine: string }).__monetMockEngine = "offline"; });
   await openApp(page, { idle: false });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("main")).toHaveCount(1);
@@ -41,7 +41,7 @@ const LISTS: [string, string][] = [
 ];
 for (const [section, cmd] of LISTS) {
   test(`${section}: the list itself is busy while it loads`, async ({ page }) => {
-    await page.addInitScript((c) => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { [c]: 4000 }; }, cmd);
+    await page.addInitScript((c) => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { [c]: 4000 }; }, cmd);
     if (section === "automation") {
       // openApp waits for Automation's projects: come in from the sidebar instead.
       await openApp(page);

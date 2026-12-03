@@ -65,7 +65,7 @@ async function runFingerprintCard(page: Page, theme: Theme) {
   // F27 (CRAFT-30): a card names its Chrome only when it is not the engine's
   // own. Every fingerprint here gets another one, so the gray badge shows.
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { fingerprints: { chrome: string }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { fingerprints: { chrome: string }[] }; save: () => void } }).__monetMock;
     for (const f of m.state.fingerprints) f.chrome = "151.0.7922.34";
     m.save();
   });

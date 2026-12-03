@@ -46,7 +46,7 @@ test("the palette opens the keyboard shortcuts", async ({ page }) => {
 });
 
 test("in Chinese the labels are translated and the key caps stay", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await page.keyboard.type("?");
   const zh = page.getByRole("dialog", { name: "键盘快捷键" });
@@ -234,7 +234,7 @@ test("on Proxies the sheet starts with the Proxies list: T tests there (PC-112)"
 
 type Launch = { id: string };
 const launches = (page: Page) =>
-  page.evaluate(() => ((window as unknown as { __shardxMockLaunches?: Launch[] }).__shardxMockLaunches ?? []).map((l) => l.id));
+  page.evaluate(() => ((window as unknown as { __monetMockLaunches?: Launch[] }).__monetMockLaunches ?? []).map((l) => l.id));
 /** Sends one key event to the focused element, as a layout the test runner does not have would. */
 const sendKey = (page: Page, init: KeyboardEventInit) =>
   page.evaluate((init) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })), init);

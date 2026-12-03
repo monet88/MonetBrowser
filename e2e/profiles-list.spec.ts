@@ -12,7 +12,7 @@ test("rows are single lines, 36 px tall, without the profile id", async ({ page 
 });
 
 test("a thousand profiles: only the rows on screen are rendered, and the last is reachable by scrolling", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 1000; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 1000; });
   await openApp(page);
   await expect(page.locator("main header [data-count]")).toHaveText("1008");
   expect(await page.locator("[role='row'][data-profile-id]").count()).toBeLessThan(80);
@@ -55,7 +55,7 @@ test("a starting profile keeps its button in view while the launch runs", async 
 });
 
 test("changing the search or the order starts the list at the top", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 300; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 300; });
   await openApp(page);
   const grid = page.getByRole("treegrid");
   const top = () => grid.evaluate((el) => el.scrollTop);
@@ -111,7 +111,7 @@ test("Copy ID copies the whole profile id", async ({ page }) => {
   await openApp(page);
   await row(page, "Etsy craft shop").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Copy ID" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __shardxMockClipboard?: string }).__shardxMockClipboard)).toBe("aed41005");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __monetMockClipboard?: string }).__monetMockClipboard)).toBe("aed41005");
 });
 
 const names = (page: Page) => page.locator("[role='row'][data-profile-id] [data-cell='name']").allTextContents();
@@ -145,7 +145,7 @@ test("pinned profiles stay first after sorting by name", async ({ page }) => {
 });
 
 test("pressing a row that is partly out of view doesn't scroll the list under the pointer", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 300; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 300; });
   await openApp(page);
   const grid = page.getByRole("treegrid");
   // Scroll so the grid's bottom edge cuts a row in half, then press its visible half.
@@ -168,10 +168,10 @@ test("pressing a row that is partly out of view doesn't scroll the list under th
 });
 
 test("the name order reads numbers as numbers", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.profiles.sort", "name-asc"));
+  await page.addInitScript(() => localStorage.setItem("monet.profiles.sort", "name-asc"));
   await openApp(page);
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { profiles: Record<string, { name: string }> }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { profiles: Record<string, { name: string }> }; save: () => void } }).__monetMock;
     m.state.profiles["f62a9d43"].name = "Shop 10";
     m.state.profiles["aed41005"].name = "Shop 2";
     m.save();

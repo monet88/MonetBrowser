@@ -10,13 +10,13 @@ test.use({ viewport: { width: 1280, height: 680 } });
 const SANDBOX = "f62a9d43";
 const LAST = "Proxy 0040";
 const SIZES = [90, 100, 125, 150] as const;
-type Mock = { __shardxMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } };
+type Mock = { __monetMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } };
 
 const setUp = (page: Page, size: number) => page.addInitScript((s) => {
-  (window as unknown as { __shardxMockProxies: number }).__shardxMockProxies = 40;
-  localStorage.setItem("shardx.interfaceSize", String(s));
+  (window as unknown as { __monetMockProxies: number }).__monetMockProxies = 40;
+  localStorage.setItem("monet.interfaceSize", String(s));
   // Read as a pick: the old build's "100" alone turns into Auto.
-  localStorage.setItem("shardx.interfaceSize.auto", "1");
+  localStorage.setItem("monet.interfaceSize.auto", "1");
 }, size);
 
 /** Drawn whole: inside its list and the window, on top at both edges. */
@@ -74,7 +74,7 @@ for (const size of SIZES) {
     await setUp(page, size);
     await openApp(page);
     const boundTo = () => page.evaluate((id) => {
-      const p = (window as unknown as Mock).__shardxMock.state.profiles[id]._meta.proxy_id;
+      const p = (window as unknown as Mock).__monetMock.state.profiles[id]._meta.proxy_id;
       return p ? `Proxy ${p.replace("px-bulk-", "").padStart(4, "0")}` : "";
     }, SANDBOX);
     // P on the last row: the trigger sits at the window's foot.
@@ -104,7 +104,7 @@ for (const size of SIZES) {
 // shrinks the panel and moves it down onto the toast (WebKit hid rows under it).
 // Since the wide-screens round the panel no longer reaches one toast at 100 %,
 // so two more stack under it: the overlap is made, not left to the layout.
-type Toasts = { __shardxToast: { warn: (t: { title: string; detail?: string }) => number } };
+type Toasts = { __monetToast: { warn: (t: { title: string; detail?: string }) => number } };
 for (const size of [100, 150] as const) {
   test(`a toast stays under the proxy picker that shrank onto it at ${size}%`, async ({ page }) => {
     await setUp(page, size);
@@ -120,7 +120,7 @@ for (const size of [100, 150] as const) {
     await page.keyboard.press("Enter");
     await expect(page.locator("[data-toast]")).toHaveCount(1);
     await page.evaluate(() => {
-      for (const n of [1, 2]) (window as unknown as Toasts).__shardxToast.warn({ title: `Check ${n}`, detail: "A line under the title, so the stack reaches up." });
+      for (const n of [1, 2]) (window as unknown as Toasts).__monetToast.warn({ title: `Check ${n}`, detail: "A line under the title, so the stack reaches up." });
     });
     await expect(page.locator("[data-toast]")).toHaveCount(3);
     await open();

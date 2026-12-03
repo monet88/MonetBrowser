@@ -13,9 +13,9 @@ const header = (page: Page) => page.locator("main header").first();
 
 function setUp(page: Page, size: number, lang: "en" | "ru" | "zh") {
   return page.addInitScript(([s, l]) => {
-    localStorage.setItem("shardx.interfaceSize", String(s));
-    localStorage.setItem("shardx.interfaceSize.auto", "1");
-    localStorage.setItem("shardx.lang", String(l));
+    localStorage.setItem("monet.interfaceSize", String(s));
+    localStorage.setItem("monet.interfaceSize.auto", "1");
+    localStorage.setItem("monet.lang", String(l));
   }, [size, lang] as const);
 }
 

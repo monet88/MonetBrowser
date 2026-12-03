@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-const KEY = "shardx.interfaceSize";
+const KEY = "monet.interfaceSize";
 
 /** Settings > Appearance > Interface size (O15). */
 export const INTERFACE_SIZES = [90, 100, 110, 125, 150] as const;
@@ -34,7 +34,7 @@ const autoNow = (): InterfaceSize => {
   }
 };
 /** Marks the one read that turns the old build's "100" (its "100% (default)") into Auto. */
-const MARK = "shardx.interfaceSize.auto";
+const MARK = "monet.interfaceSize.auto";
 
 function readStored(): InterfaceSizeChoice {
   try {

@@ -4,7 +4,7 @@ import { openApp, waitForIdle } from "./support/app";
 // "Report the window as maximized" (#140): a flag in the profile's window
 // block, off by default, and no switch at all on a phone profile.
 type Win = { outer_width?: number; outer_height?: number; maximized?: boolean; keep_focus?: boolean };
-type Mock = { __shardxMock: { state: { order: string[]; profiles: Record<string, { window?: Win }> } } };
+type Mock = { __monetMock: { state: { order: string[]; profiles: Record<string, { window?: Win }> } } };
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "New profile", exact: true });
 const maximized = (page: Page) => dialog(page).getByRole("switch", { name: "Report the window as maximized" });
@@ -21,7 +21,7 @@ async function created(page: Page): Promise<Win | undefined> {
   await expect(dialog(page)).toHaveCount(0);
   await waitForIdle(page);
   return page.evaluate(() => {
-    const s = (window as unknown as Mock).__shardxMock.state;
+    const s = (window as unknown as Mock).__monetMock.state;
     return s.profiles[s.order[s.order.length - 1]].window;
   });
 }

@@ -6,17 +6,17 @@ import { appModule, openApp, reloadApp, seed } from "./support/app";
 // screen, Start tour on the last. `openApp(page, { onboarding: "fresh" })` is
 // a first install; every other test starts with the welcome answered.
 
-const KEY = "shardx.onboarding";
-const welcome = (page: Page) => page.getByRole("dialog", { name: "Welcome to ShardBrowser" });
+const KEY = "monet.onboarding";
+const welcome = (page: Page) => page.getByRole("dialog", { name: "Welcome to MonetBrowser" });
 const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY);
 const tourCard = (page: Page) => page.locator("[data-tour-card]");
-const empty = (page: Page) => page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+const empty = (page: Page) => page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
 /** The replay hint, in the toast region: where the tour is kept once the welcome is put away. */
 const replayHint = (page: Page) => page.getByRole("region", { name: "Notifications" }).getByText("You can replay the tour from Settings");
 
 test("a fresh install shows the welcome after the engine gate", async ({ page }) => {
   // The engine screen holds the app for a few seconds: the welcome is not on it.
-  await page.addInitScript(() => Object.assign(window, { __shardxMockEngine: "update", __shardxMockEngineStepMs: 1500 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockEngine: "update", __monetMockEngineStepMs: 1500 }));
   await openApp(page, { onboarding: "fresh", idle: false });
   await expect(page.getByRole("heading", { name: "Updating the browser engine" })).toBeVisible();
   await expect(welcome(page)).toHaveCount(0);
@@ -80,7 +80,7 @@ test("Skip closes it for good", async ({ page }) => {
   // Skipped for good, and the toast says where the tour is kept.
   await expect(replayHint(page)).toBeVisible();
   // To the What's new gate the next start is a first install again; the answer still holds.
-  await page.evaluate(() => localStorage.removeItem("shardx-patchlog-seen-version"));
+  await page.evaluate(() => localStorage.removeItem("monet.patchlog-seen-version"));
   await reloadApp(page);
   await appModule(page, "/src/shared/model/whatsNew.ts", "__wn");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __wn: { useWhatsNew: { getState: () => { installKind: string | null } } } }).__wn.useWhatsNew.getState().installKind)).toBe("first");
@@ -110,7 +110,7 @@ test("Start tour starts the full tour", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(welcome(page)).toHaveCount(0);
   await expect(tourCard(page)).toHaveAttribute("data-step", "sidebar");
-  await expect(tourCard(page)).toContainText("1 of 18");
+  await expect(tourCard(page)).toContainText("1 of 17");
   // A full run has no "Don't show tips": that is for a page's tips.
   await expect(tourCard(page).getByRole("button", { name: "Don’t show tips" })).toHaveCount(0);
   // The welcome is answered; the tour records its own end.
@@ -122,7 +122,7 @@ test("Start tour starts the full tour", async ({ page }) => {
 });
 
 test("the welcome waits for the profile list", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_list: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_list: 1 }; });
   await openApp(page, { onboarding: "fresh" });
   await expect(page.getByText("Couldn’t load profiles")).toBeVisible();
   await expect(welcome(page)).toHaveCount(0);
@@ -134,7 +134,7 @@ test("an existing user does not see it", async ({ page }) => {
   // An install from before the redesign: a version 1 record that is done, and an older version seen.
   await page.addInitScript(([k]) => {
     localStorage.setItem(k, JSON.stringify({ version: 1, state: "done", proxySkipped: false }));
-    localStorage.setItem("shardx-patchlog-seen-version", "0.0.1");
+    localStorage.setItem("monet.patchlog-seen-version", "0.0.1");
   }, [KEY]);
   await openApp(page);
   // What's new opens, as after any update; the welcome does not.
@@ -149,7 +149,7 @@ test("an updated user with an unfinished setup gets What's new, not the welcome"
   // A version 1 record whose checklist was never finished (`active`) would open the welcome on its own; an update does not.
   await page.addInitScript(([k]) => {
     localStorage.setItem(k, JSON.stringify({ version: 1, state: "active", proxySkipped: false }));
-    localStorage.setItem("shardx-patchlog-seen-version", "0.0.1");
+    localStorage.setItem("monet.patchlog-seen-version", "0.0.1");
   }, [KEY]);
   await openApp(page);
   const news = page.getByRole("dialog", { name: /What’s new/ });
@@ -166,7 +166,7 @@ test("an updated user with an unfinished setup never gets the welcome, on that l
   // Seeded only while absent, so the second launch reads what the first one stored.
   await empty(page);
   await seed(page, KEY, { version: 1, state: "active", proxySkipped: false });
-  await seed(page, "shardx-patchlog-seen-version", "0.0.1");
+  await seed(page, "monet.patchlog-seen-version", "0.0.1");
   await openApp(page);
   const news = page.getByRole("dialog", { name: /What’s new/ });
   await expect(news).toBeVisible();
@@ -232,9 +232,9 @@ test.describe("with motion", () => {
 for (const lang of ["en", "zh"] as const) {
   test(`all three screens fit at 1024 px in ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 700 });
-    await page.addInitScript((l) => localStorage.setItem("shardx.lang", l), lang);
+    await page.addInitScript((l) => localStorage.setItem("monet.lang", l), lang);
     await openApp(page, { onboarding: "fresh" });
-    const dialog = page.getByRole("dialog", { name: lang === "en" ? "Welcome to ShardBrowser" : "欢迎使用 ShardBrowser" });
+    const dialog = page.getByRole("dialog", { name: lang === "en" ? "Welcome to MonetBrowser" : "欢迎使用 MonetBrowser" });
     await expect(dialog).toBeVisible();
     for (let screen = 0; screen < 3; screen++) {
       await expect(dialog.locator("[data-welcome-count]")).toHaveText(lang === "en" ? `Screen ${screen + 1} of 3` : `第 ${screen + 1} 页，共 3 页`);

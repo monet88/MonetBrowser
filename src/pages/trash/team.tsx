@@ -123,7 +123,7 @@ export function TeamTrashPage() {
   }, [items, search]);
   const loading = useHeldLoading(status === "idle" || status === "loading");
   const list = useListLayout({
-    storageKey: "shardx.teamTrash.layout",
+    storageKey: "monet.teamTrash.layout",
     defs: COLUMNS,
     items: shown,
     sizingRows: items,

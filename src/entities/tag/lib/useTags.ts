@@ -25,7 +25,7 @@ const remapped = (byProfile: Record<string, string[]>) =>
 /// Tags, and tag ids by profile id. The backend keeps them (tags.rs); this
 /// store shows each change at once and sends it after.
 /** Where builds before the backend kept them, handed over once. */
-const LEGACY_KEY = "shardx.tags";
+const LEGACY_KEY = "monet.tags";
 /** Longest tag name; a chip has to stay a chip. */
 export const TAG_NAME_MAX = 32;
 

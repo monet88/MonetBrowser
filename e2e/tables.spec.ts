@@ -151,7 +151,7 @@ test("a Bookmarks sort chosen in a column's menu comes back after a restart (own
   await grid.locator("[data-col='name']").click({ button: "right" });
   await page.getByRole("menuitemradio", { name: "Descending" }).click();
   await expect(grid.locator("[data-col='name']")).toHaveAttribute("aria-sort", "descending");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.bookmarks.layout") ?? "null")?.sort)).toEqual({ id: "name", dir: "descending" });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("monet.bookmarks.layout") ?? "null")?.sort)).toEqual({ id: "name", dir: "descending" });
   await reloadApp(page);
   await expect(grid.locator("[data-col='name']")).toHaveAttribute("aria-sort", "descending");
 });

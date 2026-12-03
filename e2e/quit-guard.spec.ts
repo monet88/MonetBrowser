@@ -5,13 +5,13 @@ import { appModule, openApp } from "./support/app";
 // emits "app://quit-requested" and waits for app_quit_confirmed or
 // app_quit_cancelled. The window asks about unsaved changes and answers.
 type U = typeof import("../src/shared/model/unsaved");
-type M = { __shardxMock: { calls: Record<string, number>; emit: (e: string, p?: unknown) => void } };
+type M = { __monetMock: { calls: Record<string, number>; emit: (e: string, p?: unknown) => void } };
 type W = M & { __unsaved: U; fake: { saves: number; discards: number } };
 
-const requestQuit = (page: Page) => page.evaluate(() => (window as unknown as M).__shardxMock.emit("app://quit-requested"));
+const requestQuit = (page: Page) => page.evaluate(() => (window as unknown as M).__monetMock.emit("app://quit-requested"));
 const calls = (page: Page) =>
   page.evaluate(() => {
-    const c = (window as unknown as M).__shardxMock.calls;
+    const c = (window as unknown as M).__monetMock.calls;
     return { confirmed: c.app_quit_confirmed ?? 0, cancelled: c.app_quit_cancelled ?? 0 };
   });
 const guard = (page: Page) => page.getByRole("alertdialog", { name: "Save changes to Fake?" });

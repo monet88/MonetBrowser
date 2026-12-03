@@ -19,7 +19,7 @@ const expectLine = (head: Locator, shown: 0 | 1, what: string) =>
 
 for (const theme of ["light", "dark"] as Theme[]) {
   test(`Profiles: the header's line hides over a hovered or open first row, stays over any other, and stays once the list is scrolled (${theme})`, async ({ page }) => {
-    await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 60 }));
+    await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 60 }));
     await openApp(page, { theme });
     const grid = page.getByRole("treegrid");
     const head = grid.locator("[data-list-header]");

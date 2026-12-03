@@ -58,7 +58,7 @@ const ringShown = (field: Locator) =>
 test("a searchable Select shows the focus ring after a keyboard pick, never after a mouse pick", async ({ page }) => {
   await openApp(page, { section: "bookmarks" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { folders?: { registry: string[]; meta: Record<string, unknown> } }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { folders?: { registry: string[]; meta: Record<string, unknown> } }; save: () => void } }).__monetMock;
     m.state.folders = {
       registry: [...(m.state.folders?.registry ?? []), "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India"],
       meta: m.state.folders?.meta ?? {},

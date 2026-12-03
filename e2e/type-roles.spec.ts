@@ -85,7 +85,7 @@ test("the API address is code, not bold text (TYPE-06, TYPE-08)", async ({ page 
 });
 
 test("in Chinese, micro and section label text is 12 px with no tracking (TYPE-03)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   const group = await typeOf(page.locator("aside .text-section-label").first());
   expect(group.size).toBe("12px");

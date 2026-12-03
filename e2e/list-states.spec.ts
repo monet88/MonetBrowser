@@ -4,15 +4,15 @@ import { filterBy } from "./support/filters";
 import { openSearch } from "./support/search";
 
 const rows = (page: Page) => page.locator("[role='row'][data-profile-id]");
-const slow = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = c; }, cmds);
-const fail = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c; }, cmds);
+const slow = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = c; }, cmds);
+const fail = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c; }, cmds);
 const sidebar = (page: Page) => page.locator("aside nav");
 /** Fails the next n calls of each command, armed in the same task as the
  *  click that opens the page: the profile list reads proxies and fingerprints
  *  at start too (PERF-18), and a background read (the store's bus listeners)
  *  between a separate arm and the click would use up the one-shot. */
 const failOnClick = (target: Locator, cmds: Record<string, number>) => target.evaluate((el, c) => {
-  (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c;
+  (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c;
   (el as HTMLElement).click();
 }, cmds);
 
@@ -57,7 +57,7 @@ test("Profiles: filters matching nothing offer Clear filters", async ({ page }) 
 });
 
 test("Profiles: an empty Folder says so, and New profile lands in it", async ({ page }) => {
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await openApp(page);
   await sidebar(page).locator("[data-folder='Empty1']").click();
   await expect(page.getByText("No profiles in Empty1")).toBeVisible();
@@ -68,7 +68,7 @@ test("Profiles: an empty Folder says so, and New profile lands in it", async ({ 
 });
 
 test("Profiles: a View showing nothing offers All profiles; a search in it says No profiles match", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.views", JSON.stringify({ version: 1, views: [
+  await page.addInitScript(() => localStorage.setItem("monet.views", JSON.stringify({ version: 1, views: [
     { id: "v-none", name: "Running direct", pinned: true, query: { folder: "all", filters: { status: "running", country: "", proxy: "direct", tag: "", lastRun: "any" }, sort: "added", columns: { folder: true, tags: true, lastRun: true, notes: true } } },
   ] })));
   await openApp(page);
@@ -84,7 +84,7 @@ test("Profiles: a View showing nothing offers All profiles; a search in it says 
 });
 
 test("in Chinese", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await (await openSearch(page)).fill("zzzz");
   await expect(page.getByText("没有与“zzzz”匹配的配置")).toBeVisible();
@@ -163,7 +163,7 @@ test("Automation: an error offers Retry", async ({ page }) => {
 });
 
 test("coming back to Trash or Automation keeps the list while it refreshes", async ({ page }) => {
-  const inFlight = () => page.waitForFunction(() => (window as unknown as { __shardxMock: { pending: number } }).__shardxMock.pending > 0);
+  const inFlight = () => page.waitForFunction(() => (window as unknown as { __monetMock: { pending: number } }).__monetMock.pending > 0);
   await openApp(page, { section: "trash" });
   await expect(page.getByText("Amazon UK old")).toBeVisible();
   await page.locator("aside [data-nav='automation']").click();
@@ -175,7 +175,7 @@ test("coming back to Trash or Automation keeps the list while it refreshes", asy
   // that the row's primary action is a real button, not a styling hook
   // that would drift again with the next visual change.
   const projectRows = await page.locator("main [data-loading], main [role='listitem'][data-row-id]").count();
-  await page.evaluate(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { trash_list: 2000, automation_list: 2000 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { trash_list: 2000, automation_list: 2000 }; });
   // One-shot counts while the refresh is in flight (an auto-retrying check
   // would wait it out).
   await page.locator("aside [data-nav='trash']").click();
@@ -206,7 +206,7 @@ test("while the list loads or fails, the header shows no count", async ({ page }
 
 test("onboarding in progress: while Profiles loads it shows placeholders, and a failure shows Retry", async ({ page }) => {
   // The welcome is answered already: this test is about the list, not about the welcome.
-  await page.addInitScript(() => localStorage.setItem("shardx.onboarding", JSON.stringify({ version: 2, state: "active", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
+  await page.addInitScript(() => localStorage.setItem("monet.onboarding", JSON.stringify({ version: 2, state: "active", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true })));
   await fail(page, { profile_list: 1 });
   await openApp(page);
   await expect(page.getByText("Couldn’t load profiles")).toBeVisible();
@@ -214,7 +214,7 @@ test("onboarding in progress: while Profiles loads it shows placeholders, and a 
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(rows(page)).toHaveCount(8);
   // The seeded data has all three steps done: once loaded, the checklist finishes.
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.onboarding")!).state)).toBe("done");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("monet.onboarding")!).state)).toBe("done");
 });
 
 // Fix round 1 (I3), F26: a bookmark opens its editor from the keyboard. The
@@ -246,7 +246,7 @@ const skeletonTimes = (page: Page) =>
   page.evaluate(() => { const w = window as unknown as { __skeletonShown?: number; __skeletonGone?: number }; return { shown: w.__skeletonShown, gone: w.__skeletonGone }; });
 
 test("a quick first load shows no placeholder rows at all", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockLatency: number }).__shardxMockLatency = 0; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockLatency: number }).__monetMockLatency = 0; });
   await watchSkeleton(page);
   await openApp(page, { section: "trash" });
   await expect(page.getByText("Amazon UK old")).toBeVisible();
@@ -255,9 +255,9 @@ test("a quick first load shows no placeholder rows at all", async ({ page }) => 
 
 test("a slow first load shows placeholder rows after a moment, and keeps them long enough to read", async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as unknown as { __shardxMockLatency: number; __shardxMockSlow: Record<string, number> };
-    w.__shardxMockLatency = 0;
-    w.__shardxMockSlow = { trash_list: 300 };
+    const w = window as unknown as { __monetMockLatency: number; __monetMockSlow: Record<string, number> };
+    w.__monetMockLatency = 0;
+    w.__monetMockSlow = { trash_list: 300 };
   });
   await watchSkeleton(page);
   await openApp(page, { section: "trash" });
@@ -277,9 +277,9 @@ test("placeholder rows that showed stay long enough even when a task runs betwee
   // stand-in below wraps it.
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(() => {
-    const w = window as unknown as { __shardxMockLatency: number; __shardxMockSlow: Record<string, number> };
-    w.__shardxMockLatency = 0;
-    w.__shardxMockSlow = { trash_list: 300 };
+    const w = window as unknown as { __monetMockLatency: number; __monetMockSlow: Record<string, number> };
+    w.__monetMockLatency = 0;
+    w.__monetMockSlow = { trash_list: 300 };
     const later = window.setTimeout.bind(window);
     const cancel = window.clearTimeout.bind(window);
     // The pending 150 ms timers started in this pass (StrictMode clears and
@@ -306,10 +306,10 @@ test("placeholder rows that showed stay long enough even when a task runs betwee
 // place the moment the list came in, and the placeholder rows went with it.
 test("a fresh install keeps its placeholder rows long enough before the checklist", async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as unknown as { __shardxMockLatency: number; __shardxMockSlow: Record<string, number>; __shardxMockEmpty: boolean };
-    w.__shardxMockLatency = 0;
-    w.__shardxMockSlow = { profile_list: 400 };
-    w.__shardxMockEmpty = true;
+    const w = window as unknown as { __monetMockLatency: number; __monetMockSlow: Record<string, number>; __monetMockEmpty: boolean };
+    w.__monetMockLatency = 0;
+    w.__monetMockSlow = { profile_list: 400 };
+    w.__monetMockEmpty = true;
   });
   await watchSkeleton(page);
   await openApp(page);
@@ -329,9 +329,9 @@ test("the header count waits for the placeholder rows to go", async ({ page }) =
     ["extensions", "extension_list"], ["bookmarks", "bookmark_list"],
   ] as const) {
     await page.addInitScript((c) => {
-      const w = window as unknown as { __shardxMockLatency: number; __shardxMockSlow: Record<string, number>; __countBeside?: boolean };
-      w.__shardxMockLatency = 0;
-      w.__shardxMockSlow = { [c]: 300 };
+      const w = window as unknown as { __monetMockLatency: number; __monetMockSlow: Record<string, number>; __countBeside?: boolean };
+      w.__monetMockLatency = 0;
+      w.__monetMockSlow = { [c]: 300 };
       new MutationObserver(() => {
         if (document.querySelector("[data-loading] [aria-hidden='true']") && document.querySelector("main header [data-count]")) w.__countBeside = true;
       }).observe(document, { childList: true, subtree: true });

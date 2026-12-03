@@ -146,7 +146,7 @@ test("a hidden card stays hidden for the same or fewer subjects, comes back for 
     // A proxy that was fixed and failed again is a new subject.
     m.hideSignal(card("failedToday", ["px@@100:a"]), "folder:all");
     const failedAgain = m.isHidden(card("failedToday", ["px@@200:a"]), "folder:all");
-    return { inPersonal, otherScope, failedAgain, stored: JSON.parse(localStorage.getItem("shardx.signals.hidden") ?? "null") };
+    return { inPersonal, otherScope, failedAgain, stored: JSON.parse(localStorage.getItem("monet.signals.hidden") ?? "null") };
   });
   expect(out).toEqual({
     inPersonal: { same: true, fewer: true, joined: false, otherKind: false },
@@ -164,7 +164,7 @@ test("a hidden card stays hidden for the same or fewer subjects, comes back for 
 // hides nothing.
 test("a hide goes when its card is no longer true in its scope, and with a scope that is gone; an old card's hide is dropped", async ({ page }) => {
   await page.goto("/e2e/kit/pills.html");
-  await page.evaluate(() => localStorage.setItem("shardx.signals.hidden", JSON.stringify({ noProxy: { "folder:all": ["a"] } })));
+  await page.evaluate(() => localStorage.setItem("monet.signals.hidden", JSON.stringify({ noProxy: { "folder:all": ["a"] } })));
   await appModule(page, "/src/entities/signals/hidden.ts", "__hidden");
   const out = await page.evaluate(() => {
     const m = (window as unknown as { __hidden: Hidden }).__hidden;
@@ -176,10 +176,10 @@ test("a hide goes when its card is no longer true in its scope, and with a scope
     const exists = (scope: string) => scope === "folder:all" || scope === "view:v1";
     // The leak cleared on All profiles; the tests are not in yet, so Failed today stays.
     m.pruneHidden("folder:all", kinds("locationLeak"), kinds(), exists);
-    const first = JSON.parse(localStorage.getItem("shardx.signals.hidden") ?? "null");
+    const first = JSON.parse(localStorage.getItem("monet.signals.hidden") ?? "null");
     // With the tests in and the proxy passing, its hide goes too.
     m.pruneHidden("folder:all", kinds("locationLeak", "failedToday"), kinds(), exists);
-    const then = JSON.parse(localStorage.getItem("shardx.signals.hidden") ?? "null");
+    const then = JSON.parse(localStorage.getItem("monet.signals.hidden") ?? "null");
     return { first, then, back: m.isHidden({ kind: "locationLeak", subjects: ["direct:a"] }, "folder:all") };
   });
   expect(out).toEqual({
@@ -191,7 +191,7 @@ test("a hide goes when its card is no longer true in its scope, and with a scope
 
 test("a broken stored value hides nothing", async ({ page }) => {
   await page.goto("/e2e/kit/pills.html");
-  await page.evaluate(() => localStorage.setItem("shardx.signals.hidden", JSON.stringify({ locationLeak: ["a"], failedToday: { "folder:all": [1] }, bogus: { "folder:all": ["x"] } })));
+  await page.evaluate(() => localStorage.setItem("monet.signals.hidden", JSON.stringify({ locationLeak: ["a"], failedToday: { "folder:all": [1] }, bogus: { "folder:all": ["x"] } })));
   await appModule(page, "/src/entities/signals/hidden.ts", "__hidden");
   const out = await page.evaluate(() => {
     const m = (window as unknown as { __hidden: Hidden }).__hidden;

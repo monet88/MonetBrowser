@@ -77,7 +77,7 @@ export function mockLock(password: string, salt = Math.random().toString(36).sli
   return { v: 1, kdf: { alg: "argon2id", m_kib: 65536, t: 3, p: 1, salt }, key: `mock:${mockHash(`${salt}\n${password}`)}` };
 }
 
-/** The password of the protected profile `__shardxMockLocked` seeds (e2e/profile-password.spec.ts). */
+/** The password of the protected profile `__monetMockLocked` seeds (e2e/profile-password.spec.ts). */
 export const MOCK_LOCKED_PASSWORD = "vault-pass-1";
 
 export type MockTags = { tags: { id: string; name: string; color: string }[]; by_profile: Record<string, string[]> };
@@ -330,11 +330,11 @@ function metaOpen(p: StoredProfile, ua: string, sync: ProfileSync | undefined): 
 // Hosts are .example names and documentation-range addresses (RFC 5737), and
 // every secret is plainly fake (SEC-16).
 const PROXIES: ProxyEntry[] = [
-  { id: "px-us-1", name: "ProxyShard resi US", kind: "socks5", host: "relay-eu.shardx.example", port: 1080, username: "plan-premium_country-us_session-a1f9", password: "mock-pass-1", country: "US", notes: "Sticky session, premium tier" },
+  { id: "px-us-1", name: "Residential US", kind: "socks5", host: "relay-eu.monet.example", port: 1080, username: "plan-premium_country-us_session-a1f9", password: "mock-pass-1", country: "US", notes: "Sticky session, premium tier" },
   { id: "px-us-2", name: "DC New York", kind: "socks5", host: "203.0.113.18", port: 1080, username: "shard", password: "mock-pass-2", country: "US", notes: "" },
   { id: "px-de-1", name: "ISP Frankfurt", kind: "http", host: "198.51.100.7", port: 8080, username: "shard", password: "mock-pass-3", country: "DE", notes: "Unlimited ISP" },
   { id: "px-jp-1", name: "DC Tokyo", kind: "socks5", host: "203.0.113.90", port: 1080, username: "shard", password: "mock-pass-4", country: "JP", notes: "" },
-  { id: "px-mobile-1", name: "Mobile UK EE", kind: "socks5", host: "relay-ru.shardx.example", port: 1080, username: "plan-mobile_country-gb_session-77c0", password: "mock-pass-5", country: "GB", notes: "Rotates every 10 min" },
+  { id: "px-mobile-1", name: "Mobile UK EE", kind: "socks5", host: "relay-ru.monet.example", port: 1080, username: "plan-mobile_country-gb_session-77c0", password: "mock-pass-5", country: "GB", notes: "Rotates every 10 min" },
   { id: "px-dead", name: "Old datacenter (expired)", kind: "https", host: "192.0.2.66", port: 443, username: "", password: "", country: "NL", notes: "Order lapsed 2 weeks ago" },
   // Never tested (e2e/status-dots.spec.ts): no entry in the snapshot loop
   // below, so `proxyStatus` sees no history at all — the one seed proxy
@@ -366,8 +366,8 @@ function snapshot(p: ProxyEntry, minutesAgo: number, ok = true): ProxyTestSnapsh
     latitude: ok ? g[5] : 0,
     longitude: ok ? g[6] : 0,
     tcp_ms: ok ? 38 + base * 2 : null,
-    udp_ms: ok && p.kind === "socks5" && /proxyshard|shardx\./.test(p.host) ? 52 + base * 2 : null,
-    udp_error: ok && !(p.kind === "socks5" && /proxyshard|shardx\./.test(p.host)) ? "SOCKS5 UDP ASSOCIATE refused" : null,
+    udp_ms: ok && p.kind === "socks5" && /monet\./.test(p.host) ? 52 + base * 2 : null,
+    udp_error: ok && !(p.kind === "socks5" && /monet\./.test(p.host)) ? "SOCKS5 UDP ASSOCIATE refused" : null,
     geo_error: ok ? null : "connect timed out after 8000 ms",
     provider: "ip-api.com",
   };
@@ -450,10 +450,10 @@ const MODULES: ModuleInfo[] = [
 
 // ---- Assemble ---------------------------------------------------------------
 
-/** `window.__shardxMockProfiles = N`, set before load, adds N plain profiles
+/** `window.__monetMockProfiles = N`, set before load, adds N plain profiles
  *  ("Profile 0001" …) to try the list at scale. */
 function extraProfiles(): ProfileSeed[] {
-  const n = Number((window as { __shardxMockProfiles?: number }).__shardxMockProfiles ?? 0);
+  const n = Number((window as { __monetMockProfiles?: number }).__monetMockProfiles ?? 0);
   return Array.from({ length: n }, (_, k) => {
     const i = k + 1;
     return {
@@ -464,14 +464,14 @@ function extraProfiles(): ProfileSeed[] {
   });
 }
 
-/** `window.__shardxMockFolders = N`, set before load: N more profiles
+/** `window.__monetMockFolders = N`, set before load: N more profiles
  *  ("Folder profile 01" …), each in a Folder of its own ("Folder 01" …), to
- *  try the sidebar at scale. `window.__shardxMockPinned = M` pins the first M
+ *  try the sidebar at scale. `window.__monetMockPinned = M` pins the first M
  *  of them. */
 function extraFolderProfiles(): ProfileSeed[] {
-  const w = window as { __shardxMockFolders?: number; __shardxMockPinned?: number };
-  const n = Number(w.__shardxMockFolders ?? 0);
-  const pinned = Number(w.__shardxMockPinned ?? 0);
+  const w = window as { __monetMockFolders?: number; __monetMockPinned?: number };
+  const n = Number(w.__monetMockFolders ?? 0);
+  const pinned = Number(w.__monetMockPinned ?? 0);
   return Array.from({ length: n }, (_, k) => {
     const two = String(k + 1).padStart(2, "0");
     return {
@@ -482,13 +482,13 @@ function extraFolderProfiles(): ProfileSeed[] {
   });
 }
 
-/** `window.__shardxMockStatusProbes = true`, set before load: adds profiles
+/** `window.__monetMockStatusProbes = true`, set before load: adds profiles
  *  at exact ms offsets from now, one per bucket of the Status cell's
  *  relative-time formatter (e2e/profile-status.spec.ts) — `stamp`'s
  *  day-and-hour grain cannot hit "59 minutes ago" or "23 hours ago". Off by
  *  default, so every other test's profile list is untouched. */
 function statusProbes(): ProfileSeed[] {
-  if (!(window as { __shardxMockStatusProbes?: boolean }).__shardxMockStatusProbes) return [];
+  if (!(window as { __monetMockStatusProbes?: boolean }).__monetMockStatusProbes) return [];
   const DAY = 24 * 3600_000;
   const seeds: [id: string, name: string, msAgo: number][] = [
     ["probe-just-now", "Status probe just now", 59_000],
@@ -505,21 +505,21 @@ function statusProbes(): ProfileSeed[] {
   }));
 }
 
-/** `window.__shardxMockLocked = true`, set before load: adds "Bank vault", a profile
+/** `window.__monetMockLocked = true`, set before load: adds "Bank vault", a profile
  *  protected by `MOCK_LOCKED_PASSWORD` (#127). Off by default, so every other test's
  *  profile list is untouched. */
 function lockedProfiles(): ProfileSeed[] {
-  if (!(window as { __shardxMockLocked?: boolean }).__shardxMockLocked) return [];
+  if (!(window as { __monetMockLocked?: boolean }).__monetMockLocked) return [];
   return [{
     id: "lock-vault", name: "Bank vault", notes: "Online banking only", folder: "Shops", fp: "win11-rtx4070", proxy: "px-de-1",
     createdDaysAgo: 6, launchedDaysAgo: 1, runtimeHours: 3, launches: 4, trafficGB: 0.1, extensions: ["ublock"],
   }];
 }
 
-/** `window.__shardxMockProxies = N`, set before load, adds N plain proxies
+/** `window.__monetMockProxies = N`, set before load, adds N plain proxies
  *  ("Proxy 0001" …) to try the list at scale. */
 function extraProxies(): ProxyEntry[] {
-  const n = Number((window as { __shardxMockProxies?: number }).__shardxMockProxies ?? 0);
+  const n = Number((window as { __monetMockProxies?: number }).__monetMockProxies ?? 0);
   return Array.from({ length: n }, (_, k) => {
     const i = k + 1;
     return {
@@ -529,26 +529,26 @@ function extraProxies(): ProxyEntry[] {
   });
 }
 
-/** `window.__shardxMockTrash = N`, set before load, adds N plain Trash
+/** `window.__monetMockTrash = N`, set before load, adds N plain Trash
  *  entries ("Trashed 0001" …) to try the page at scale. */
 function extraTrash(): TrashEntry[] {
-  const n = Number((window as { __shardxMockTrash?: number }).__shardxMockTrash ?? 0);
+  const n = Number((window as { __monetMockTrash?: number }).__monetMockTrash ?? 0);
   return Array.from({ length: n }, (_, k) => ({
     id: `trash-bulk-${k + 1}`, name: `Trashed ${String(k + 1).padStart(4, "0")}`, folder: "",
     deleted_at: unix(1), expires_at: unix(-6), size_bytes: 20_000_000,
   }));
 }
 
-/** `window.__shardxMockEmpty = true`, set before load: a fresh install, with
+/** `window.__monetMockEmpty = true`, set before load: a fresh install, with
  *  no profiles, proxies, trash, bookmarks or extensions (the library stays). */
-const emptyInstall = () => !!(window as { __shardxMockEmpty?: boolean }).__shardxMockEmpty;
+const emptyInstall = () => !!(window as { __monetMockEmpty?: boolean }).__monetMockEmpty;
 
 export function seed(): MockState {
   const library = FP.map(fingerprint);
-  // `window.__shardxMockNoFingerprints = true`, set before load: an empty
+  // `window.__monetMockNoFingerprints = true`, set before load: an empty
   // fingerprint library (the empty state of the Fingerprints page). Profiles
   // still seed from the whole set, so they keep their stored fingerprints.
-  const noLibrary = !!(window as { __shardxMockNoFingerprints?: boolean }).__shardxMockNoFingerprints;
+  const noLibrary = !!(window as { __monetMockNoFingerprints?: boolean }).__monetMockNoFingerprints;
   const fingerprints = noLibrary ? [] : library;
   const empty = emptyInstall();
   const profiles: Record<string, StoredProfile> = {};
@@ -589,8 +589,8 @@ export function seed(): MockState {
       helper_triggers: [],
       camera_enabled: true,
       show_profile_name: true,
-      // `window.__shardxMockProfilePasswords = true`, set before load: the switch is on (#127).
-      profile_passwords: !!(window as { __shardxMockProfilePasswords?: boolean }).__shardxMockProfilePasswords,
+      // `window.__monetMockProfilePasswords = true`, set before load: the switch is on (#127).
+      profile_passwords: !!(window as { __monetMockProfilePasswords?: boolean }).__monetMockProfilePasswords,
       minimize_to_tray: false,
       extra_args: "",
       ext_update_check: true,

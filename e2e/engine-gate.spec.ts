@@ -7,10 +7,10 @@ const WINDOWS_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
 const knobs = (page: Page, k: Record<string, unknown>) => page.addInitScript((k) => { Object.assign(window, k); }, k);
 const setEngine = (page: Page, mode: string) =>
-  page.evaluate((m) => { (window as unknown as { __shardxMockEngine: string }).__shardxMockEngine = m; }, mode);
+  page.evaluate((m) => { (window as unknown as { __monetMockEngine: string }).__monetMockEngine = m; }, mode);
 
 test("a failed engine download says why and can be tried again", async ({ page }) => {
-  await knobs(page, { __shardxMockEngine: "offline" });
+  await knobs(page, { __monetMockEngine: "offline" });
   await openApp(page, { idle: false });
   await expect(page.getByRole("heading", { name: "Couldn’t download the browser engine" })).toBeVisible();
   await expect(page.getByText("Check your internet connection, then try again.")).toBeVisible();
@@ -23,16 +23,16 @@ test("a failed engine download says why and can be tried again", async ({ page }
 });
 
 test("Close window on a failed download closes the window", async ({ page }) => {
-  await knobs(page, { __shardxMockEngine: "offline" });
+  await knobs(page, { __monetMockEngine: "offline" });
   await openApp(page, { idle: false });
   await page.getByRole("button", { name: "Close window" }).click();
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __shardxMock: { windowCalls: string[] } }).__shardxMock.windowCalls))
+    .poll(() => page.evaluate(() => (window as unknown as { __monetMock: { windowCalls: string[] } }).__monetMock.windowCalls))
     .toContain("plugin:window|close");
 });
 
 test("an engine update says it is an update, with its progress in words", async ({ page }) => {
-  await knobs(page, { __shardxMockEngine: "update", __shardxMockEngineStepMs: 1500 });
+  await knobs(page, { __monetMockEngine: "update", __monetMockEngineStepMs: 1500 });
   await openApp(page, { idle: false });
   await expect(page.getByRole("heading", { name: "Updating the browser engine" })).toBeVisible();
   await expect(page.getByText(/^Browser engine, \d+\.\d of 19\.1\sMB$/)).toBeVisible({ timeout: 5000 });
@@ -43,7 +43,7 @@ test("an engine update says it is an update, with its progress in words", async 
 // it without a sideways jump (FEEL-40): the whole sidebar between 1024 and
 // 1280 px too (the width no longer folds it), and the rail when chosen.
 const gateThenSidebar = async (page: Page): Promise<[number, number]> => {
-  await knobs(page, { __shardxMockSlow: { runtime_status: 2000 } });
+  await knobs(page, { __monetMockSlow: { runtime_status: 2000 } });
   await openApp(page, { idle: false });
   const gate = page.locator("[data-gate-frame] > :first-child");
   await expect(gate).toBeVisible();
@@ -60,7 +60,7 @@ test("the startup frame is as wide as the sidebar that replaces it", async ({ pa
 
 test("the startup frame is as wide as the rail when the rail is chosen", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("shardx.sidebar", JSON.stringify({ v: 1, collapsed: {}, foldersOpen: false, rail: true }));
+    localStorage.setItem("monet.sidebar", JSON.stringify({ v: 1, collapsed: {}, foldersOpen: false, rail: true }));
   });
   expect(await gateThenSidebar(page)).toEqual([56, 56]);
 });
@@ -69,7 +69,7 @@ test.describe("on Windows", () => {
   test.use({ userAgent: WINDOWS_UA });
 
   test("the window controls show while the engine check runs", async ({ page }) => {
-    await knobs(page, { __shardxMockSlow: { runtime_status: 3000 } });
+    await knobs(page, { __monetMockSlow: { runtime_status: 3000 } });
     await openApp(page, { idle: false });
     await expect(page.locator("[data-gate-frame]")).toBeVisible();
     await expect(page.getByRole("button", { name: "Minimize" })).toBeVisible();
@@ -78,11 +78,11 @@ test.describe("on Windows", () => {
 });
 
 test("the profile list is asked for while the engine check runs, and the frame shows rows", async ({ page }) => {
-  await knobs(page, { __shardxMockSlow: { runtime_status: 3000 } });
+  await knobs(page, { __monetMockSlow: { runtime_status: 3000 } });
   await openApp(page, { idle: false });
   await expect(page.locator("[data-gate-frame]")).toBeVisible();
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls.profile_list ?? 0), { timeout: 1500 })
+    .poll(() => page.evaluate(() => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls.profile_list ?? 0), { timeout: 1500 })
     .toBeGreaterThan(0);
   await expect(page.locator("[data-gate-frame] [data-loading]")).toBeVisible();
   await expect(page.locator("main[data-section='profiles'] [role='row'][data-profile-id]").first()).toBeVisible({ timeout: 10_000 });
@@ -96,8 +96,8 @@ for (const fold of [null, "Continue"] as const) {
   test(`the list's first row lands where the frame's first placeholder row was${fold ? `, ${fold} folded` : ""}`, async ({ page }) => {
     await openApp(page);
     if (fold) await page.locator("[data-overview]").getByRole("button", { name: fold, exact: true }).click();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("shardx.overview.room"))).not.toBeNull();
-    await knobs(page, { __shardxMockSlow: { runtime_status: 3000 } });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("monet.overview.room"))).not.toBeNull();
+    await knobs(page, { __monetMockSlow: { runtime_status: 3000 } });
     await page.reload();
     const placeholder = page.locator("[data-gate-frame] [data-loading] > [aria-hidden]").first();
     await expect(placeholder).toBeVisible();

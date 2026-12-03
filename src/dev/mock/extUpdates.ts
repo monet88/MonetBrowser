@@ -1,14 +1,14 @@
 // Web Store updates of extensions (updates.rs), as the window sees them. Every
 // state can be reached with a knob on `window`, set before load or between steps:
-//   __shardxMockExtUpdates   { [entryId]: Partial<ExtensionUpdate> } records as a check left them (read once a load)
-//   __shardxMockExtStore     { [storeId]: Offer } what the Web Store offers now (else MetaMask 13.53.0, the rest as installed)
-//   __shardxMockExtCheck     "offline": a check reaches nobody
-//   __shardxMockExtStepMs    each progress step (120 ms)
-//   __shardxMockExtFail      { [entryId]: "text" } the next Update fails with it
-//   __shardxMockExtNotServed [entryId] the Web Store no longer serves the version it named
-//   __shardxMockExtLink      { [storeId]: LinkKnob } how linking by hand goes (files alike, "same", by default)
-//   __shardxMockExtSeparate  false: a copy beside one already there would get no id of its own
-//   __shardxMockExtImportSame an entry id: the next file import is that extension again
+//   __monetMockExtUpdates   { [entryId]: Partial<ExtensionUpdate> } records as a check left them (read once a load)
+//   __monetMockExtStore     { [storeId]: Offer } what the Web Store offers now (else MetaMask 13.53.0, the rest as installed)
+//   __monetMockExtCheck     "offline": a check reaches nobody
+//   __monetMockExtStepMs    each progress step (120 ms)
+//   __monetMockExtFail      { [entryId]: "text" } the next Update fails with it
+//   __monetMockExtNotServed [entryId] the Web Store no longer serves the version it named
+//   __monetMockExtLink      { [storeId]: LinkKnob } how linking by hand goes (files alike, "same", by default)
+//   __monetMockExtSeparate  false: a copy beside one already there would get no id of its own
+//   __monetMockExtImportSame an entry id: the next file import is that extension again
 import type { Ctx, Handler } from "./handlers";
 import type { MockState } from "./fixtures";
 import { sleep } from "./store";
@@ -32,15 +32,15 @@ type Offer = {
 };
 type LinkKnob = { kin?: "same" | "unsure" | "other" | "missing" | "key"; overlap?: number; name?: string; allowlisted?: boolean | null; flags?: ExtensionFlag[] };
 type Knobs = {
-  __shardxMockExtUpdates?: Record<string, Partial<ExtensionUpdate>>;
-  __shardxMockExtStore?: Record<string, Offer>;
-  __shardxMockExtCheck?: "offline";
-  __shardxMockExtStepMs?: number;
-  __shardxMockExtFail?: Record<string, string>;
-  __shardxMockExtNotServed?: string[];
-  __shardxMockExtLink?: Record<string, LinkKnob>;
-  __shardxMockExtSeparate?: boolean;
-  __shardxMockExtImportSame?: string;
+  __monetMockExtUpdates?: Record<string, Partial<ExtensionUpdate>>;
+  __monetMockExtStore?: Record<string, Offer>;
+  __monetMockExtCheck?: "offline";
+  __monetMockExtStepMs?: number;
+  __monetMockExtFail?: Record<string, string>;
+  __monetMockExtNotServed?: string[];
+  __monetMockExtLink?: Record<string, LinkKnob>;
+  __monetMockExtSeparate?: boolean;
+  __monetMockExtImportSame?: string;
 };
 const knobs = () => window as Knobs;
 
@@ -53,7 +53,7 @@ const BUSY = "this extension is being updated already";
 const BUILT_IN: Record<string, Offer> = {
   nkbihfbeogaeaoehlefnkodbefgpgknn: { version: "13.53.0", size: 29_515_399, name: "MetaMask" },
 };
-const offerOf = (storeId: string): Offer | undefined => knobs().__shardxMockExtStore?.[storeId] ?? BUILT_IN[storeId];
+const offerOf = (storeId: string): Offer | undefined => knobs().__monetMockExtStore?.[storeId] ?? BUILT_IN[storeId];
 
 const now = () => Math.floor(Date.now() / 1000);
 const storeId = (e: ExtensionEntry) => (e.source?.kind === "webstore" ? e.source.id : null);
@@ -84,7 +84,7 @@ function records(state: MockState): Record<string, ExtensionUpdate> {
   const all = (state.extUpdates ??= {});
   if (!seeded) {
     seeded = true;
-    for (const [id, over] of Object.entries(knobs().__shardxMockExtUpdates ?? {})) {
+    for (const [id, over] of Object.entries(knobs().__monetMockExtUpdates ?? {})) {
       const e = state.extensions.find((x) => x.id === id);
       if (e) all[id] = { ...base(e), ...over, id };
     }
@@ -125,7 +125,7 @@ const cancelled = new Set<string>();
 const working = new Set<string>();
 
 async function steps(ctx: Ctx, id: string, r: ExtensionUpdate, phases: UpdatePhase[], total: number) {
-  const ms = Number(knobs().__shardxMockExtStepMs ?? 120);
+  const ms = Number(knobs().__monetMockExtStepMs ?? 120);
   for (const phase of phases) {
     const parts = phase === "download" ? 4 : 1;
     for (let i = 1; i <= parts; i++) {
@@ -175,15 +175,15 @@ export function extProfileClosed(ctx: Ctx, profileId: string) {
 
 /** extensions.rs already_in_library, as the window reads it. */
 export function alreadyInLibrary(state: MockState, e: ExtensionEntry): string {
-  const separate = !teamInUse(state) && (knobs().__shardxMockExtSeparate ?? true);
+  const separate = !teamInUse(state) && (knobs().__monetMockExtSeparate ?? true);
   return `already_in_library ${JSON.stringify({ entry_id: e.id, installed: e.version, separate })}`;
 }
 
-/** The library entry a file import repeats (`__shardxMockExtImportSame`), once. */
+/** The library entry a file import repeats (`__monetMockExtImportSame`), once. */
 export function importSame(state: MockState): ExtensionEntry | undefined {
-  const id = knobs().__shardxMockExtImportSame;
+  const id = knobs().__monetMockExtImportSame;
   if (!id) return undefined;
-  delete knobs().__shardxMockExtImportSame;
+  delete knobs().__monetMockExtImportSame;
   return state.extensions.find((e) => e.id === id);
 }
 
@@ -192,8 +192,8 @@ export const extUpdateHandlers: Record<string, Handler> = {
   extension_updates: (_a, { state }) => (teamInUse(state) ? [] : Object.values(records(state))),
   extension_updates_check: async (_a, ctx) => {
     if (teamInUse(ctx.state)) return [];
-    await sleep(Number(knobs().__shardxMockExtStepMs ?? 120) * 3);
-    if (knobs().__shardxMockExtCheck === "offline") {
+    await sleep(Number(knobs().__monetMockExtStepMs ?? 120) * 3);
+    if (knobs().__monetMockExtCheck === "offline") {
       throw "could not reach the Web Store: error sending request for url (https://update.googleapis.com/service/update2/crx)";
     }
     const all = records(ctx.state);
@@ -210,14 +210,14 @@ export const extUpdateHandlers: Record<string, Handler> = {
     const asked = offerOf(storeId(e) ?? "");
     if (asked?.flags?.length) { r.flags = asked.flags; told(ctx, "extension-updates"); }
     if (r.flags.length) throw FLAGGED;
-    const fail = knobs().__shardxMockExtFail?.[e.id];
+    const fail = knobs().__monetMockExtFail?.[e.id];
     if (fail) {
-      delete knobs().__shardxMockExtFail![e.id];
+      delete knobs().__monetMockExtFail![e.id];
       Object.assign(r, { state: "failed", error: fail, progress: null });
       told(ctx, "extension-updates");
       throw fail;
     }
-    if (knobs().__shardxMockExtNotServed?.includes(e.id)) return { result: "not_served" };
+    if (knobs().__monetMockExtNotServed?.includes(e.id)) return { result: "not_served" };
     const o = offerOf(storeId(e) ?? "");
     r.latest ??= o && newer(o.version, e.version) ? o.version : null;
     if (!r.latest || !newer(r.latest, e.version)) { Object.assign(r, { state: "current", latest: null }); told(ctx, "extension-updates"); return { result: "current" }; }
@@ -290,11 +290,11 @@ export const extUpdateHandlers: Record<string, Handler> = {
     // The same item again is linked already: said so, as linked.
     if (storeId(e) === sid) return { result: "linked", source: e.source!, allowlisted: records(ctx.state)[e.id].allowlisted, update: records(ctx.state)[e.id] };
     if (storeId(e)) throw `it is linked to the Web Store item ${storeId(e)} already`;
-    const k = knobs().__shardxMockExtLink?.[sid] ?? {};
+    const k = knobs().__monetMockExtLink?.[sid] ?? {};
     const kin = k.kin ?? "same";
     // The store's current package is fetched and its files weighed (updates.rs
     // link), told as an update's download and verify are, under the entry's id.
-    const ms = Number(knobs().__shardxMockExtStepMs ?? 120);
+    const ms = Number(knobs().__monetMockExtStepMs ?? 120);
     const size = offerOf(sid)?.size ?? 12_400_000;
     const rec = records(ctx.state)[e.id];
     const was = rec.state;

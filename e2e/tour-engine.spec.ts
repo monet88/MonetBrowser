@@ -430,7 +430,7 @@ test("the title strip still drags the window while the tour runs", async ({ page
   await openApp(page);
   await startTour(page, [step("one", "profiles", null, "One"), step("two", "profiles", null, "Two")]);
   await expect(card(page)).toBeVisible();
-  const drags = () => page.evaluate(() => (window as unknown as { __shardxMock: { windowCalls: string[] } }).__shardxMock.windowCalls.filter((c) => c.includes("start_dragging")).length);
+  const drags = () => page.evaluate(() => (window as unknown as { __monetMock: { windowCalls: string[] } }).__monetMock.windowCalls.filter((c) => c.includes("start_dragging")).length);
   const before = await drags();
   // The page behind: nothing drags there.
   await page.mouse.move(300, 300);

@@ -74,7 +74,7 @@ test("light: the picker stays white", async ({ page }) => {
 // Review I1: the highlight (white 5%) lies under a chip's tint on the lighter
 // popover, so the chip's text takes more ink there (--label-chip-text-highlight).
 test("dark: a Folder chip on the highlighted menu row keeps 4.5:1 text", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.folderMeta", JSON.stringify({ Ads: { color: "blue", icon: "folder" } })));
+  await page.addInitScript(() => localStorage.setItem("monet.folderMeta", JSON.stringify({ Ads: { color: "blue", icon: "folder" } })));
   await openApp(page, { theme: "dark" });
   const folder = cellOf(page, "Sandbox", "folder");
   await folder.hover({ position: { x: 4, y: 18 } });

@@ -1,5 +1,5 @@
 // Personal sync as the backend runs it against a team server (entities/sync/model/types.ts). Test toggles:
-// __shardxMockSyncOffline and __shardxMockSyncError at any time; __shardxMockSync = "connected" before load.
+// __monetMockSyncOffline and __monetMockSyncError at any time; __monetMockSync = "connected" before load.
 import type { MockState, StoredProfile } from "./fixtures";
 import { metaOf, syncLink } from "./fixtures";
 import type { Ctx, Handler } from "./handlers";
@@ -40,7 +40,7 @@ export type MockSync = {
   held: Record<string, { picked: string[]; kinds: SyncKinds; remote: boolean; device_name?: string }>;
 };
 
-type Win = { __shardxMockSyncOffline?: boolean; __shardxMockSyncError?: string; __shardxMockSync?: string };
+type Win = { __monetMockSyncOffline?: boolean; __monetMockSyncError?: string; __monetMockSync?: string };
 const win = window as unknown as Win;
 
 let current: () => MockState = () => { throw new Error("sync mock not bound"); };
@@ -48,8 +48,8 @@ let emit: Ctx["emit"] = () => {};
 let save: () => void = () => {};
 let syncing = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let offline = !!win.__shardxMockSyncOffline;
-let failing: string | undefined = win.__shardxMockSyncError;
+let offline = !!win.__monetMockSyncOffline;
+let failing: string | undefined = win.__monetMockSyncError;
 /** The last failure's words: shown until a sync gets through. */
 let stuck: string | undefined = failing;
 /** Up by one on every change, as the backend's own counter. */
@@ -202,12 +202,12 @@ export function bindSync(getState: () => MockState, emitFn: Ctx["emit"], saveFn:
   save = saveFn;
   syncLink.of = (id) => profileSync(current(), id);
   const s = getState();
-  if (win.__shardxMockSync === "connected" && !s.sync?.connection) {
+  if (win.__monetMockSync === "connected" && !s.sync?.connection) {
     connectTo(s, { server: "http://sync.example.net:8787", teamId: "team-sync.example.net:8787", own: true, device_name: DEVICE }, "eyJhbGciOiJIUzI1NiJ9.mock.admin");
     syncOf(s).last_sync_at = nowSecs() - 120;
   }
   // A test flips these at any moment; the app hears it as the backend would say it.
-  Object.defineProperty(window, "__shardxMockSyncOffline", {
+  Object.defineProperty(window, "__monetMockSyncOffline", {
     configurable: true,
     get: () => offline,
     set: (v: unknown) => {
@@ -217,7 +217,7 @@ export function bindSync(getState: () => MockState, emitFn: Ctx["emit"], saveFn:
       announce();
     },
   });
-  Object.defineProperty(window, "__shardxMockSyncError", {
+  Object.defineProperty(window, "__monetMockSyncError", {
     configurable: true,
     get: () => failing,
     // Cleared, the cause is gone; the status keeps saying it until Retry gets through.

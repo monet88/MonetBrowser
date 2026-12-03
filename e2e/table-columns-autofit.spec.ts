@@ -12,7 +12,7 @@ const header = (page: Page, list: List) => grid(page, list).locator("[role='row'
 const colOf = (page: Page, list: List, id: string) => header(page, list).locator(`[data-col='${id}']`);
 const edge = (page: Page, list: List, id: string) => header(page, list).locator(`[data-col-edge='${id}']`);
 const width = (loc: Locator) => loc.evaluate((el) => el.getBoundingClientRect().width);
-const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.profiles.layout") ?? "null"));
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("monet.profiles.layout") ?? "null"));
 
 /** Each row's text in a column: its full width (px) and whether it shows whole. */
 const texts = (page: Page, list: List, id: string, text: string) =>
@@ -40,7 +40,7 @@ async function renameProfiles(page: Page, names: Record<string, string>) {
   }, names);
   // The mock saves its state a beat later: a reload must find the new names.
   await expect.poll(() => page.evaluate((names) => {
-    const s = JSON.parse(localStorage.getItem("shardx-mock-state") ?? "null") as { profiles?: Record<string, { name: string }> } | null;
+    const s = JSON.parse(localStorage.getItem("monet-mock-state") ?? "null") as { profiles?: Record<string, { name: string }> } | null;
     return Object.entries(names).every(([id, name]) => s?.profiles?.[id]?.name === name);
   }, names)).toBe(true);
 }
@@ -232,7 +232,7 @@ test("Proxies, short of room: the Test result's IP moves into the pill's tooltip
 // row still fills (owner, 2026-10-23): the column before it takes the rest.
 test("Profiles: a Notes width set by hand stays; the column before it takes the room left over", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 800 });
-  await page.addInitScript(() => localStorage.setItem("shardx.profiles.layout", JSON.stringify({ v: 2, order: ["name", "status", "folder", "tags", "proxy", "lastRun", "created", "runTime", "device", "extensions", "notes"], hidden: ["lastRun", "created", "runTime", "device", "extensions"], widths: { notes: 200 } })));
+  await page.addInitScript(() => localStorage.setItem("monet.profiles.layout", JSON.stringify({ v: 2, order: ["name", "status", "folder", "tags", "proxy", "lastRun", "created", "runTime", "device", "extensions", "notes"], hidden: ["lastRun", "created", "runTime", "device", "extensions"], widths: { notes: 200 } })));
   await openApp(page);
   await expect(colOf(page, "Profiles", "notes")).toBeVisible();
   expect(await width(colOf(page, "Profiles", "notes"))).toBe(200);
@@ -248,7 +248,7 @@ test("Profiles: a Notes width set by hand stays; the column before it takes the 
 // cells (p90 of 0 px) and cut the one row that has something. Only the
 // cells that show something are measured.
 test("Profiles: one profile's two tags show whole though no other profile has any", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1,
     tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }, { id: "t-ads", name: "Ads", color: "blue" }],
     byProfile: { f62a9d43: ["t-warm", "t-ads"] },
@@ -265,17 +265,17 @@ test("Profiles: one profile's two tags show whole though no other profile has an
 // smallest window the lists have no room to spare, so the rare long one is cut.
 test("at the smallest window, a cut Folder, Tag, Proxy address or Country shows whole on hover", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 680 });
-  const HOST = "residential-eu-west-long-hostname-eu1.shardx.example";
+  const HOST = "residential-eu-west-long-hostname-eu1.monet.example";
   const FOLDER = "Scrapers for the pricing team";
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1,
     tags: [{ id: "t-ads", name: "Ads", color: "blue" }, { id: "t-long", name: "Summer retargeting campaign for the second store", color: "orange" }, { id: "t-vip", name: "VIP", color: "green" }],
     byProfile: { f62a9d43: ["t-ads"], aed41005: ["t-long", "t-vip"] },
   })));
   await openApp(page);
-  type Mock = { __shardxMock: { state: { proxies: { id: string; host: string }[]; profiles: Record<string, { _meta: { folder: string } }> }; save: () => void } };
+  type Mock = { __monetMock: { state: { proxies: { id: string; host: string }[]; profiles: Record<string, { _meta: { folder: string } }> }; save: () => void } };
   await page.evaluate(({ HOST, FOLDER }) => {
-    const mock = (window as unknown as Mock).__shardxMock;
+    const mock = (window as unknown as Mock).__monetMock;
     mock.state.proxies.find((p) => p.id === "px-mobile-1")!.host = HOST;
     mock.state.profiles.e51f8c32._meta.folder = FOLDER;
     mock.save();

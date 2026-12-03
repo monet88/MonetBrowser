@@ -3,7 +3,7 @@ import { openApp, waitForIdle } from "./support/app";
 
 type Stored = { name: string; notes: string; _meta: Record<string, unknown> };
 type MockState = { profiles: Record<string, Stored>; order: string[]; trash: { id: string }[] };
-const mock = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { state: MockState } }).__shardxMock.state);
+const mock = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { state: MockState } }).__monetMock.state);
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 const undoToast = (page: Page) => page.locator("[data-toast]").filter({ has: page.getByRole("button", { name: "Undo" }) });
 
@@ -50,7 +50,7 @@ test("the row menu's Move to Trash asks nothing", async ({ page }) => {
 });
 
 const errors = (page: Page) => page.locator("[data-toast]").filter({ hasText: /failed|not found/i });
-const count = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { state: MockState } }).__shardxMock.state.order.length);
+const count = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { state: MockState } }).__monetMock.state.order.length);
 
 test("holding Delete moves one profile, not a run of them", async ({ page }) => {
   await openApp(page);
@@ -81,7 +81,7 @@ test("a double click on the bar's Move to Trash moves the selection once, with n
 
 test("a moved row leaves the list at once, before the backend is done", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { profile_delete: 3000 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { profile_delete: 3000 }; });
   await row(page, "Sandbox").locator("[data-cell='status']").click();
   await page.keyboard.press("Delete");
   await expect(row(page, "Sandbox")).toHaveCount(0, { timeout: 1000 });
@@ -93,6 +93,6 @@ test("a running profile is stopped before it goes to the Trash", async ({ page }
   await page.keyboard.press("Delete");
   await expect(row(page, "Amazon US seller")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() =>
-    (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls.process_kill ?? 0,
+    (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls.process_kill ?? 0,
   )).toBe(1);
 });

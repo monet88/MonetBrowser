@@ -141,17 +141,17 @@ const STATES: State[] = [
   },
   {
     name: "fresh-install",
-    before: (page) => setMock(page, { __shardxMockEmpty: true }),
+    before: (page) => setMock(page, { __monetMockEmpty: true }),
     open: async (page) => { await expect(page.getByRole("region", { name: "Get started" })).toBeVisible(); },
   },
   {
     name: "list-error",
-    before: (page) => setMock(page, { __shardxMockFail: { profile_list: 1 } }),
+    before: (page) => setMock(page, { __monetMockFail: { profile_list: 1 } }),
     open: async (page) => { await expect(page.getByText("Couldn’t load profiles")).toBeVisible(); },
   },
   {
     name: "rows-2000",
-    before: (page) => setMock(page, { __shardxMockProfiles: 2000 }),
+    before: (page) => setMock(page, { __monetMockProfiles: 2000 }),
     open: async (page) => {
       await page.getByRole("treegrid").evaluate((el) => { el.scrollTop = Math.round(el.scrollHeight / 2); });
       await expect(row(page, "Profile 1").first()).toBeVisible();
@@ -164,9 +164,9 @@ const STATES: State[] = [
   {
     name: "label-chips",
     before: (page) => page.addInitScript(() => {
-      localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "folder" } }));
+      localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "folder" } }));
       const ids = ["blue", "violet", "magenta", "red", "orange", "yellow", "green", "sky"];
-      localStorage.setItem("shardx.tags", JSON.stringify({
+      localStorage.setItem("monet.tags", JSON.stringify({
         version: 1,
         tags: ids.map((id) => ({ id: `t-${id}`, name: id, color: id })),
         byProfile: { aed41005: ids.map((id) => `t-${id}`) },
@@ -256,7 +256,7 @@ const zhOpen: Record<string, (page: Page) => Promise<void>> = {
 
 for (const s of SUBSET) {
   test(`state ${s.name}, Chinese`, { tag: "@visual" }, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+    await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
     await shoot(page, { ...s, open: zhOpen[s.name] }, "dark", `state-${s.name}-zh.png`);
   });
 }

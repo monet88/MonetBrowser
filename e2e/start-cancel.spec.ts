@@ -12,14 +12,14 @@ const row = (page: Page) => page.locator("[role='row'][data-profile-id]", { hasT
 const status = (page: Page) => row(page).locator("[data-cell='status']");
 const peek = (page: Page) => page.locator("aside[data-peek='profile']");
 const calls = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls[c] ?? 0, cmd);
+  page.evaluate((c) => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls[c] ?? 0, cmd);
 /** A failure toast: a cancelled start is a choice, not a failure. */
 const failureToasts = (page: Page) => page.locator("[data-toast]").filter({ hasText: /could not|couldn’t|failed/i });
 
 /** `launch` takes `ms` longer, and the backend answers `launch_cancel` as `cancel` says ("now", "late", or not at all). */
 const slowLaunch = (page: Page, ms: number, cancel?: "now" | "late") =>
   page.addInitScript(([ms, cancel]) => {
-    Object.assign(window, { __shardxMockSlow: { launch: ms }, __shardxMockLaunchCancel: cancel });
+    Object.assign(window, { __monetMockSlow: { launch: ms }, __monetMockLaunchCancel: cancel });
   }, [ms, cancel] as const);
 
 /** Opens the app and presses Start on the Etsy row: it is Starting from here until the launch returns.

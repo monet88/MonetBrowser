@@ -377,7 +377,7 @@ test("a list's last row draws no divider under it, whether it ends the tile or t
 });
 
 test("Profiles: scrolled to its end, the last row draws no divider under it", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockProfiles: 60 }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockProfiles: 60 }));
   await openApp(page, { theme: "light" });
   const box = page.getByRole("treegrid");
   await box.evaluate((el) => { el.scrollTop = el.scrollHeight; });

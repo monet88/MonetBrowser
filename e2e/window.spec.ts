@@ -6,7 +6,7 @@ const WINDOWS_UA =
 
 /** Window commands the app sent to the mock backend, e.g. "plugin:window|minimize". */
 function windowCalls(page: Page) {
-  return page.evaluate(() => (window as unknown as { __shardxMock: { windowCalls: string[] } }).__shardxMock.windowCalls);
+  return page.evaluate(() => (window as unknown as { __monetMock: { windowCalls: string[] } }).__monetMock.windowCalls);
 }
 
 /** Presses and releases the primary button at a point with no control under it. */
@@ -43,7 +43,7 @@ test("in the real macOS window a 38 px strip holds the traffic lights and the ma
   await page.addInitScript(() => { (window as unknown as { isTauri: boolean }).isTauri = true; });
   await openApp(page);
   const mark = page.locator("aside [data-brand]");
-  await expect(mark).toContainText("ShardBrowser");
+  await expect(mark).toContainText("MonetBrowser");
   const box = (await mark.boundingBox())!;
   // The panels start below a 38 px title strip that holds the lights
   // (trafficLightPosition 14,21); the mark is not pushed right of them.
@@ -135,7 +135,7 @@ test.describe("on Windows", () => {
 
   test("the engine download screen has window controls and drags the window", async ({ page }) => {
     await page.addInitScript(() => {
-      (window as unknown as { __shardxMockEngine: string }).__shardxMockEngine = "offline";
+      (window as unknown as { __monetMockEngine: string }).__monetMockEngine = "offline";
     });
     await openApp(page);
     await expect(page.getByRole("heading", { name: "Couldn’t download the browser engine" })).toBeVisible();

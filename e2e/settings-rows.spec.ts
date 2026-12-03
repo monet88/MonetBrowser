@@ -54,7 +54,7 @@ test("labels say what ON does (WRITE-24)", async ({ page }) => {
   await openApp(page, { section: "settings" });
   await expect(page.getByRole("switch", { name: "Keep running in the tray when the window closes" })).toBeVisible();
   await page.getByRole("tab", { name: "Profile defaults" }).click();
-  await expect(page.getByRole("switch", { name: "Use a ShardBrowser camera in profiles" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Use a MonetBrowser camera in profiles" })).toBeVisible();
   await expect(panel(page).locator("[data-setting='screen']")).toContainText("Screen size shown to sites");
 });
 
@@ -77,7 +77,7 @@ test("the API reference is one link away; nothing else links nowhere (plan rulin
 });
 
 test("a taken tag name is found on Save, and goes once the other tag is renamed away (PC-087)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1, tags: [{ id: "t1", name: "warm-up", color: "green" }, { id: "t2", name: "ads", color: "sky" }], byProfile: {},
   })));
   await openApp(page, { section: "settings" });

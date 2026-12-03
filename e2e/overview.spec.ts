@@ -7,7 +7,7 @@ import { boxOf } from "./support/geometry";
 // is true. Each section folds under its heading, as the sidebar's groups do.
 
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: {
       running: Record<string, unknown>;
       profiles: Record<string, { timezone: string; _meta: { proxy_id: string | null; last_launched_at: string | null } }>;
@@ -102,7 +102,7 @@ test("Continue takes 5, 3 or 1 columns by the list column's width, and a tile ne
   // Three profiles used, five columns: each tile a fifth of the row.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     for (const p of Object.values(m.state.profiles)) p._meta.last_launched_at = null;
     for (const [i, id] of ["aed41005", "c31d92f0", "e51f8c32"].entries()) {
       m.state.profiles[id]._meta.last_launched_at = `@${Math.floor(Date.now() / 1000) - 3600 * (i + 1)}`;
@@ -123,7 +123,7 @@ test("Continue takes 5, 3 or 1 columns by the list column's width, and a tile ne
 test("with fewer than two profiles ever used Continue shows its hint in place of the tiles", async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     for (const p of Object.values(m.state.profiles)) p._meta.last_launched_at = null;
     m.state.profiles["aed41005"]._meta.last_launched_at = `@${Math.floor(Date.now() / 1000) - 3600}`;
     m.state.running = {};
@@ -155,7 +155,7 @@ test("Location leak: the sentence's count agrees with the pill when every profil
   await openApp(page, { section: "bookmarks" });
   // FB Ads acc-02 loses its proxy too: two profiles on the card, both on the real IP.
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.profiles["c31d92f1"]._meta.proxy_id = null;
     m.save();
   });
@@ -184,7 +184,7 @@ test("Location leak (b): a hand-set timezone on another country's IP; Match prox
   await openApp(page, { section: "bookmarks" });
   // Sandbox gets a proxy, so only FB Ads acc-02's New York time on Tokyo's IP is left.
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.profiles["f62a9d43"]._meta.proxy_id = "px-us-2";
     m.save();
   });
@@ -199,11 +199,11 @@ test("Location leak (b): a hand-set timezone on another country's IP; Match prox
   await expect(leak).toHaveCount(0);
   // With nothing wrong, Problems to fix is not there at all.
   await expect(section(page, "needs")).toBeHidden();
-  expect(await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.profiles["c31d92f1"].timezone)).toBe("auto");
+  expect(await page.evaluate(() => (window as unknown as Mock).__monetMock.state.profiles["c31d92f1"].timezone)).toBe("auto");
 });
 
 test("Failed today: a start that fails says why in words, with Try again; the tile says Failed to start", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockLaunchFails: string[] }).__shardxMockLaunchFails = ["aed41005"]; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockLaunchFails: string[] }).__monetMockLaunchFails = ["aed41005"]; });
   await openApp(page);
   await tile(page, ETSY).getByRole("button", { name: "Start Etsy craft shop" }).click();
   const failed = card(page, "failedToday");
@@ -251,7 +251,7 @@ test("each section folds under its heading, stays folded after a restart, and th
 });
 
 test("the list's first paint has the overview's room: rows never move while the cards' reads come in; Reduce motion folds at once", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { proxy_last_test: 600 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { proxy_last_test: 600 }; });
   await openApp(page, { idle: false });
   const first = row(page, "Amazon US seller");
   await expect(first).toBeVisible();
@@ -265,14 +265,14 @@ test("the list's first paint has the overview's room: rows never move while the 
 });
 
 test("in a short window (1024 x 680 at 150%) Continue shows folded, Problems to fix and the saved fold stay, and a hand unfold holds until the window grows", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.interfaceSize", "150"));
+  await page.addInitScript(() => localStorage.setItem("monet.interfaceSize", "150"));
   await page.setViewportSize({ width: 1024, height: 680 });
   await openApp(page);
   const cont = heading(page, /^Continue$/);
   await expect(cont).toHaveAttribute("aria-expanded", "false");
   await expect(tiles(page).first()).toBeHidden();
   await expect(heading(page, /^Problems to fix/)).toHaveAttribute("aria-expanded", "true");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.profiles.layout") ?? "{}").folded?.continue ?? false)).toBe(false);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("monet.profiles.layout") ?? "{}").folded?.continue ?? false)).toBe(false);
   // Opened by hand, it stays open while the window is short, and after it grows.
   await cont.click();
   await expect(cont).toHaveAttribute("aria-expanded", "true");
@@ -283,12 +283,12 @@ test("in a short window (1024 x 680 at 150%) Continue shows folded, Problems to 
 });
 
 test("in a short window the first paint never holds Continue's room: the first row's top is the same at the first frame and settled (1024 x 680 at 150%)", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.interfaceSize", "150"));
+  await page.addInitScript(() => localStorage.setItem("monet.interfaceSize", "150"));
   await page.setViewportSize({ width: 1024, height: 680 });
   await openApp(page);
   await expect(heading(page, /^Continue$/)).toHaveAttribute("aria-expanded", "false");
   // A restart: the kept room and the kept verdict are the first paint's.
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { proxy_last_test: 600 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { proxy_last_test: 600 }; });
   await page.reload();
   const first = row(page, "Amazon US seller");
   await expect(first).toBeVisible();

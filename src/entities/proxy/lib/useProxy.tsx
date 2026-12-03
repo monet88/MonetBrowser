@@ -115,7 +115,7 @@ export const countActiveProxyFilters = (f: ProxyFilters) =>
 export type ProxySort = 'added' | 'name' | 'latency' | 'tested' | 'profiles';
 const SORTS: readonly ProxySort[] = ['added', 'name', 'latency', 'tested', 'profiles'];
 /** Saved, so the order comes back after a restart (owner, 2026-09-30). */
-const SORT_KEY = 'shardx.proxies.sort';
+const SORT_KEY = 'monet.proxies.sort';
 const loadSort = (): ProxySort => {
     try { const v = localStorage.getItem(SORT_KEY); return SORTS.find((s) => s === v) ?? 'added'; }
     catch { return 'added'; }

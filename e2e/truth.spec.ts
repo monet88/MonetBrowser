@@ -6,7 +6,7 @@ import { openApp, waitForIdle } from "./support/app";
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 
 test("while the list failed to load, the sidebar shows no counts", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_list: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_list: 1 }; });
   await openApp(page);
   await expect(page.getByText("Couldn’t load profiles")).toBeVisible();
   await expect(page.locator("aside [data-nav='profiles'] [data-total]")).toHaveCount(0);
@@ -49,8 +49,8 @@ test("the Trash says how many days are left, in words", async ({ page }) => {
 async function trashItemExpiresToday(page: Page) {
   await page.evaluate(() => {
     const m = (window as unknown as {
-      __shardxMock: { state: { trash: { expires_at: number }[] }; save: () => void };
-    }).__shardxMock;
+      __monetMock: { state: { trash: { expires_at: number }[] }; save: () => void };
+    }).__monetMock;
     m.state.trash[0].expires_at = Math.floor(Date.now() / 1000);
     m.save();
   });
@@ -86,7 +86,7 @@ test("the Trash's longest countdown badge stays fully visible", async ({ page })
 });
 
 test("in Chinese, the Trash's longest countdown badge stays fully visible", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page, { section: "trash" });
   await trashItemExpiresToday(page);
   await expectBadgeFits(page, "最后一天");
@@ -102,7 +102,7 @@ test.describe("at the minimum window size", () => {
   });
 
   test("in Chinese, the Trash's longest countdown badge stays fully visible", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+    await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
     await openApp(page, { section: "trash" });
     await trashItemExpiresToday(page);
     await expectBadgeFits(page, "最后一天");

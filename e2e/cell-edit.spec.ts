@@ -22,7 +22,7 @@ const TAGS = {
 };
 
 test("hovering an editable cell shows its edit button after its content, inside the cell, with a hover state; it opens the tag picker under the cell, not Peek", async ({ page }) => {
-  await seed(page, "shardx.tags", TAGS);
+  await seed(page, "monet.tags", TAGS);
   await openApp(page);
   const tags = cellOf(page, "Etsy craft shop", "tags");
   const edit = tags.getByRole("button", { name: "Edit tags for Etsy craft shop" });
@@ -111,7 +111,7 @@ test("picking a proxy in the Proxy cell toasts", async ({ page }) => {
 // Ruling 2: the cell's tag picker keeps applying at once; closing it after a
 // change says so once, and closing it unchanged says nothing.
 test("the tag picker toasts once when it closes with a change, never for an unchanged close", async ({ page }) => {
-  await seed(page, "shardx.tags", TAGS);
+  await seed(page, "monet.tags", TAGS);
   await openApp(page);
   const tags = cellOf(page, "Scraper pricing", "tags");
   await tags.hover({ position: { x: 4, y: 18 } });
@@ -154,7 +154,7 @@ test("the Notes edit button stays clickable while the row actions show (Review F
 });
 
 test("whatever column is last carries its button in the row actions; the one before it keeps its own, uncovered (Review Focus 5)", async ({ page }) => {
-  await seed(page, "shardx.profiles.layout", { v: 2, order: ["name", "status", "folder", "tags", "notes", "proxy"], hidden: [], widths: {} });
+  await seed(page, "monet.profiles.layout", { v: 2, order: ["name", "status", "folder", "tags", "notes", "proxy"], hidden: [], widths: {} });
   await openApp(page);
   const r = row(page, "Sandbox");
   await cellOf(page, "Sandbox", "proxy").hover({ position: { x: 4, y: 18 } });
@@ -169,7 +169,7 @@ test("whatever column is last carries its button in the row actions; the one bef
 
 test("a narrow column placed last never lets the row actions cover the button before it (Review Focus 5)", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
-  await seed(page, "shardx.profiles.layout", {
+  await seed(page, "monet.profiles.layout", {
     v: 2,
     order: ["name", "status", "folder", "tags", "proxy", "notes", "device", "lastRun", "created", "runTime", "extensions"],
     hidden: ["lastRun", "created", "runTime", "extensions"],
@@ -189,7 +189,7 @@ test("a narrow column placed last never lets the row actions cover the button be
 for (const viewport of [{ width: 1280, height: 800 }, { width: 1024, height: 680 }]) {
   test(`from the active row, Tab reaches the edit buttons, shown and reachable, before the row actions (${viewport.width}x${viewport.height})`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await seed(page, "shardx.tags", TAGS);
+    await seed(page, "monet.tags", TAGS);
     await openApp(page);
     // The row becomes the one the keys act on without opening Peek: a click
     // opens it (Pair 40), and at 1024 Peek lies over the list's end.
@@ -214,7 +214,7 @@ test("at 1024x680 an edit button waiting under the pinned Name comes clear when 
   await page.setViewportSize({ width: 1024, height: 680 });
   // Tags shows once a tag exists (Pair 27, F20): every column, as before.
   await seedATag(page);
-  await seed(page, "shardx.profiles.layout", {
+  await seed(page, "monet.profiles.layout", {
     v: 2,
     order: ["name", "status", "folder", "tags", "proxy", "lastRun", "created", "runTime", "device", "extensions", "notes"],
     hidden: [],
@@ -288,7 +288,7 @@ test.describe("fix round 1 (I4): a cell editor returns focus to its edit button 
   test("Notes: Esc", async ({ page }) => {
     // Notes is last by default (own("notes") is null there; its button
     // rides in the row actions' lead instead) — reorder so it keeps its own.
-    await seed(page, "shardx.profiles.layout", { v: 2, order: ["name", "status", "folder", "tags", "notes", "proxy"], hidden: [], widths: {} });
+    await seed(page, "monet.profiles.layout", { v: 2, order: ["name", "status", "folder", "tags", "notes", "proxy"], hidden: [], widths: {} });
     await openApp(page);
     const r = row(page, "Sandbox");
     const btn = cellOf(page, "Sandbox", "notes").getByRole("button", { name: "Edit notes for Sandbox" });
@@ -301,7 +301,7 @@ test.describe("fix round 1 (I4): a cell editor returns focus to its edit button 
 });
 
 test("in Chinese the buttons are named in Chinese", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   const folder = cellOf(page, "Sandbox", "folder");
   await folder.hover({ position: { x: 4, y: 18 } });

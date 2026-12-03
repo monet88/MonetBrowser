@@ -4,7 +4,7 @@ import { appModule, openApp } from "./support/app";
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 const pick = (page: Page, name: string) => row(page, name).locator("[data-cell='checkbox'] input").check({ force: true });
 const bar = (page: Page) => page.getByRole("toolbar", { name: /selected/ });
-const fail = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c; }, cmds);
+const fail = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c; }, cmds);
 
 test("selecting shows a bar at the bottom with the count", async ({ page }) => {
   await openApp(page);
@@ -105,16 +105,16 @@ test("Assign proxies binds the selection to one proxy, with sharing on", async (
 
 test("Regenerate fingerprint asks first, then gives each idle profile a new device", async ({ page }) => {
   await openApp(page);
-  const before = await page.evaluate(() => (window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } }).__shardxMock.state.profiles["f62a9d43"]._meta.gpu_preset_id);
+  const before = await page.evaluate(() => (window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } }).__monetMock.state.profiles["f62a9d43"]._meta.gpu_preset_id);
   await pick(page, "Sandbox");
   await bar(page).getByRole("button", { name: "More bulk actions" }).click();
   await page.getByRole("menuitem", { name: "Regenerate fingerprint" }).click();
   await page.getByRole("button", { name: "Regenerate" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } }).__shardxMock.state.profiles["f62a9d43"]._meta.gpu_preset_id)).not.toBe(before);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } }).__monetMock.state.profiles["f62a9d43"]._meta.gpu_preset_id)).not.toBe(before);
 });
 
 test("bulk actions act on selected rows that are scrolled out of view", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 300; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 300; });
   await openApp(page);
   await pick(page, "Sandbox");
   await page.getByRole("treegrid").evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -128,7 +128,7 @@ test("bulk Start reports once: progress, then how many started, and which failed
   await openApp(page);
   const rows = page.locator("[role='row'][data-profile-id]").filter({ hasNot: page.getByRole("button", { name: "Stop" }) });
   for (const i of [0, 1, 2]) await rows.nth(i).locator("[data-cell='checkbox'] input").check({ force: true });
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { launch: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { launch: 1 }; });
   await page.getByRole("toolbar", { name: /selected/ }).getByRole("button", { name: "Start" }).click();
   const result = page.locator("[data-toast]").filter({ hasText: "Started 2 of 3 profiles. 1 failed" });
   await expect(result).toBeVisible({ timeout: 10000 });
@@ -140,7 +140,7 @@ test("bulk Start reports once: progress, then how many started, and which failed
 
 test("a failed Start names the profile and closes after 8 s", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { launch: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { launch: 1 }; });
   const r = page.locator("[role='row'][data-profile-id]", { hasText: "Sandbox" });
   await r.hover();
   await r.getByRole("button", { name: "Start" }).click();

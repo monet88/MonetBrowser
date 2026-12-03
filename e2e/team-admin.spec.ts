@@ -18,22 +18,22 @@ test("the guide shows how to run the server either way and joins as admin, then 
   // Docker: the run line, then where its token is (the container's log).
   const commands = guide.locator("[data-command]");
   await expect(commands).toHaveCount(2);
-  await expect(commands.nth(0)).toContainText("ghcr.io/proxyshard/shardbrowser-team-server:latest");
-  await expect(commands.nth(0)).toContainText("SHARDBROWSER_TEAM_BIND=0.0.0.0:8787");
-  await expect(commands.nth(0)).not.toContainText("SHARDBROWSER_TEAM_NAME");
-  await expect(commands.nth(1)).toHaveText("docker logs shardbrowser-team");
+  await expect(commands.nth(0)).toContainText("ghcr.io/monet88/monetbrowser-team-server:latest");
+  await expect(commands.nth(0)).toContainText("MONET_TEAM_BIND=0.0.0.0:8787");
+  await expect(commands.nth(0)).not.toContainText("MONET_TEAM_NAME");
+  await expect(commands.nth(1)).toHaveText("docker logs monetbrowser-team");
   // The name typed goes in as one word.
   await guide.getByRole("textbox", { name: "Team name" }).fill("Ads crew");
-  await expect(commands.nth(0)).toContainText("-e SHARDBROWSER_TEAM_NAME='Ads crew'");
+  await expect(commands.nth(0)).toContainText("-e MONET_TEAM_NAME='Ads crew'");
   await expect(guide.getByRole("button", { name: "Copy the command: Docker", exact: true })).toBeVisible();
   // The downloaded program: a link to it, and the line for the server's shell.
   await guide.getByRole("radio", { name: "Downloaded program" }).click();
   await expect(guide.getByRole("button", { name: "Download from the releases page" })).toBeVisible();
   await guide.getByRole("radio", { name: "Windows" }).click();
   await expect(commands).toHaveCount(1);
-  await expect(commands.nth(0)).toContainText("$env:SHARDBROWSER_TEAM_NAME='Ads crew'; $env:SHARDBROWSER_TEAM_BIND='0.0.0.0:8787';");
+  await expect(commands.nth(0)).toContainText("$env:MONET_TEAM_NAME='Ads crew'; $env:MONET_TEAM_BIND='0.0.0.0:8787';");
   await guide.getByRole("radio", { name: "macOS, Linux" }).click();
-  await expect(commands.nth(0)).toContainText("SHARDBROWSER_TEAM_NAME='Ads crew' SHARDBROWSER_TEAM_BIND=0.0.0.0:8787 SHARDBROWSER_TEAM_DATA_DIR=");
+  await expect(commands.nth(0)).toContainText("MONET_TEAM_NAME='Ads crew' MONET_TEAM_BIND=0.0.0.0:8787 MONET_TEAM_DATA_DIR=");
   await expect(guide).toContainText("127.0.0.1:8787 by default");
   await expect(guide).toContainText("Plain http on an IP address works too");
 
@@ -78,7 +78,7 @@ test("Join a team takes a bare address as http, and the palette reaches every te
   await expect(join).toHaveCount(0);
   await expect(space(page)).toHaveText("Ads team");
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("shardx-mock-state") ?? "{}").teams?.[0]?.server))
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("monet-mock-state") ?? "{}").teams?.[0]?.server))
     .toBe("http://ads.example.net:8787");
 
   // Add team member, only for the admin: it opens the Team page and the dialog on it.
@@ -189,7 +189,7 @@ test("a new invite asks first, then shows a token that replaces the old one, whi
   await joinTeam(page, ADMIN_INVITE);
   await openTeamPage(page);
   await expect(memberRow(page, "m-lee").locator("[data-member-status]")).toHaveText("Active");
-  const reads = () => page.evaluate(() => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls.team_admin_overview);
+  const reads = () => page.evaluate(() => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls.team_admin_overview);
   const readsBefore = await reads();
   await rowMenu(page, memberRow(page, "m-lee"));
   await menu(page).getByRole("menuitem", { name: "New invite…" }).click();
@@ -239,7 +239,7 @@ test("a refused switch is said over the list in words to act on, not only in a t
   await openTeamPage(page);
   // The member went away on the server meanwhile.
   await page.evaluate((id) => {
-    const s = (window as unknown as { __shardxMock: { state: { teamServers: Record<string, { members: { id: string }[] }> } } }).__shardxMock.state.teamServers[id];
+    const s = (window as unknown as { __monetMock: { state: { teamServers: Record<string, { members: { id: string }[] }> } } }).__monetMock.state.teamServers[id];
     s.members = s.members.filter((m) => m.id !== "m-lee");
   }, ADMIN_TEAM);
   await rowMenu(page, memberRow(page, "m-lee"));
@@ -303,7 +303,7 @@ test("folders: a taken name is said under the field, the server's refusal in wor
   // A name taken on the server meanwhile: its refusal, translated, in the footer.
   await d.getByRole("textbox", { name: "Name" }).fill("Retargeting");
   await page.evaluate((id) => {
-    const s = (window as unknown as { __shardxMock: { state: { teamServers: Record<string, { folders: { name: string; color: string }[] }> } } }).__shardxMock.state.teamServers[id];
+    const s = (window as unknown as { __monetMock: { state: { teamServers: Record<string, { folders: { name: string; color: string }[] }> } } }).__monetMock.state.teamServers[id];
     s.folders.push({ name: "Retargeting", color: "" });
   }, ADMIN_TEAM);
   await create.click();
@@ -358,7 +358,7 @@ test("a folder that holds profiles cannot be deleted, and says why; an empty one
 
   // What the server still refuses, said in words: deleted profiles in its trash.
   await page.evaluate((id) => {
-    const s = (window as unknown as { __shardxMock: { state: { teamServers: Record<string, { trash?: { id: string; folder: string }[] }> } } }).__shardxMock.state.teamServers[id];
+    const s = (window as unknown as { __monetMock: { state: { teamServers: Record<string, { trash?: { id: string; folder: string }[] }> } } }).__monetMock.state.teamServers[id];
     s.trash = [{ id: "tp-old-1", folder: "Warm-up" }];
   }, ADMIN_TEAM);
   await rowMenu(page, folderRow(page, "Warm-up"));
@@ -369,7 +369,7 @@ test("a folder that holds profiles cannot be deleted, and says why; an empty one
   await ask.getByRole("button", { name: "Cancel" }).click();
 
   await page.evaluate((id) => {
-    const s = (window as unknown as { __shardxMock: { state: { teamServers: Record<string, { trash?: unknown[] }> } } }).__shardxMock.state.teamServers[id];
+    const s = (window as unknown as { __monetMock: { state: { teamServers: Record<string, { trash?: unknown[] }> } } }).__monetMock.state.teamServers[id];
     s.trash = [];
   }, ADMIN_TEAM);
   await rowMenu(page, folderRow(page, "Warm-up"));

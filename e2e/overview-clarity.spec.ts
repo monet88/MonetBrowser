@@ -7,7 +7,7 @@ import { openApp, reloadApp } from "./support/app";
 // instead of vanishing when fewer than two profiles were started.
 
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: { running: Record<string, unknown>; profiles: Record<string, { _meta: { last_launched_at: string | null } }> };
     save: () => void;
   };
@@ -19,7 +19,7 @@ const heading = (page: Page, name: RegExp) => overview(page).getByRole("button",
 /** Nothing started yet, or only the Etsy profile, an hour ago. */
 async function startedOnly(page: Page, ids: string[]) {
   await page.evaluate((used) => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     for (const p of Object.values(m.state.profiles)) p._meta.last_launched_at = null;
     for (const id of used) m.state.profiles[id]._meta.last_launched_at = `@${Math.floor(Date.now() / 1000) - 3600}`;
     m.state.running = {};

@@ -3,7 +3,7 @@ import { openApp } from "./support/app";
 import { openSearch } from "./support/search";
 
 const pinned = (page: Page, id: string) => page.locator(`aside [data-pinned='${id}']`);
-const running = (page: Page) => page.evaluate(() => Object.keys((window as unknown as { __shardxMock: { state: { running: Record<string, unknown> } } }).__shardxMock.state.running));
+const running = (page: Page) => page.evaluate(() => Object.keys((window as unknown as { __monetMock: { state: { running: Record<string, unknown> } } }).__monetMock.state.running));
 
 test("the sidebar lists pinned profiles with their status", async ({ page }) => {
   await openApp(page);

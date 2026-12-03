@@ -6,7 +6,7 @@ import { openApp } from "./support/app";
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 
 test("while a profile starts, its button keeps focus and says Cancel (enabled), and Stop takes its place once the launch returns", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { launch: 1500 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { launch: 1500 }; });
   await openApp(page);
   const r = row(page, "Sandbox");
   await r.locator("[data-cell='status']").click();
@@ -23,7 +23,7 @@ test("while a profile starts, its button keeps focus and says Cancel (enabled), 
 });
 
 test("a proxy row's Test spins and stays in view while it runs", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { proxy_full_test: 1500 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { proxy_full_test: 1500 }; });
   await openApp(page, { section: "proxies" });
   const r = page.locator("[role='row']", { hasText: "DC Tokyo" });
   await r.hover();
@@ -52,8 +52,8 @@ test("the Filters and Display buttons say, and show, when their panel is open", 
 
 test("the color choices in a list row are 21 px with 24 px targets", async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem("shardx.tags") === null) {
-      localStorage.setItem("shardx.tags", JSON.stringify({ version: 1, tags: [{ id: "t-vip", name: "VIP", color: "violet" }], byProfile: {} }));
+    if (localStorage.getItem("monet.tags") === null) {
+      localStorage.setItem("monet.tags", JSON.stringify({ version: 1, tags: [{ id: "t-vip", name: "VIP", color: "violet" }], byProfile: {} }));
     }
   });
   await openApp(page, { section: "settings" });

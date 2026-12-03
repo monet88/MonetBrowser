@@ -9,7 +9,7 @@ import { boxOf, type Box } from "./support/geometry";
 
 const peek = (page: Page) => page.locator("aside[data-peek]");
 const head = (grid: Locator, id: string) => grid.locator("[role='row'][aria-rowindex='1']").locator(`[data-col='${id}']`);
-const atSize = (page: Page, n: number) => page.addInitScript((v) => localStorage.setItem("shardx.interfaceSize", String(v)), n);
+const atSize = (page: Page, n: number) => page.addInitScript((v) => localStorage.setItem("monet.interfaceSize", String(v)), n);
 const noPageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 /** Whole inside the card, on screen (Playwright's `toBeVisible` also passes for a cell scrolled out of its card). */
 const within = (b: Box, card: Box) => b.x >= card.x - 1 && b.x + b.width <= card.x + card.width + 1;

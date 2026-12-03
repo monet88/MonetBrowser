@@ -5,7 +5,7 @@ import { openApp } from "./support/app";
 // palette's Recent rows with where they live (light, the owner's shots).
 
 test("Bookmarks zero state, light", { tag: "@visual" }, async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockEmpty: true }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockEmpty: true }));
   await openApp(page, { section: "bookmarks", theme: "light" });
   await expect(page.locator("main [data-empty-state]").getByRole("button", { name: "Add a bookmark" })).toBeVisible();
   await expect(page).toHaveScreenshot("empty-bookmarks-light.png");
@@ -14,7 +14,7 @@ test("Bookmarks zero state, light", { tag: "@visual" }, async ({ page }) => {
 test("palette with recents, light", { tag: "@visual" }, async ({ page }) => {
   await page.addInitScript(() => {
     const now = Date.now();
-    localStorage.setItem("shardx.palette.recent", JSON.stringify({
+    localStorage.setItem("monet.palette.recent", JSON.stringify({
       "proxy:px-de-1": { n: 4, last: now },
       "project:proj-pricing": { n: 3, last: now - 1000 },
       "profile:f62a9d43": { n: 2, last: now - 2000 },

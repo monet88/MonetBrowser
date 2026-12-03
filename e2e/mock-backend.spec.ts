@@ -7,7 +7,7 @@ type Internals = { invoke: (cmd: string, args?: Record<string, unknown>) => Prom
 type Mock = { state: Record<string, any> };
 const invoke = (page: Page, cmd: string, args: Record<string, unknown> = {}) =>
   page.evaluate(([cmd, args]) => (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__.invoke(cmd as string, args as Record<string, unknown>), [cmd, args] as const);
-const state = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: Mock }).__shardxMock.state);
+const state = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: Mock }).__monetMock.state);
 
 test("deleting a proxy leaves its profiles bound to the missing id, as the backend does", async ({ page }) => {
   await openApp(page);

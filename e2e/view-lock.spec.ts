@@ -18,7 +18,7 @@ const ALL_COLUMNS = { folder: true, tags: true, lastRun: true, notes: true };
 const NONE = { status: "all", country: "", proxy: "all", tag: "", lastRun: "any" };
 
 const seedViews = (page: Page, views: unknown[]) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.views") === null) localStorage.setItem("shardx.views", JSON.stringify({ version: 1, views: v }));
+  if (localStorage.getItem("monet.views") === null) localStorage.setItem("monet.views", JSON.stringify({ version: 1, views: v }));
 }, views);
 
 test("Running view shows \"View: Running\" with no remove button, and its Status filter is out of reach", async ({ page }) => {
@@ -82,7 +82,7 @@ test("Update view saves added filters into the view; they then belong to it, not
   await expect(chips(page)).toHaveCount(0);
   await expect(lock(page)).toHaveText("View: Idle ones");
   await expect.poll(() => names(page)).toHaveLength(5);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.views") ?? "null").views[0].query.filters);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("monet.views") ?? "null").views[0].query.filters);
   expect(saved).toMatchObject({ status: "idle", proxy: "bound" });
   // Leave and come back: the view still carries both, as one label.
   await sidebar(page).getByText("All profiles", { exact: true }).click();

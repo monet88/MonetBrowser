@@ -9,12 +9,12 @@ import { ADMIN_INVITE, joinTeam, space, toast } from "./support/team";
 
 type Project = { id: string; name: string; revision?: number };
 type M = {
-  __shardxMock: {
+  __monetMock: {
     state: { automation: Project[] };
     log: { cmd: string; args: { project?: Project } }[];
     teamProjectSaved: (id: string) => void;
   };
-  __shardxMockSlow?: Record<string, number>;
+  __monetMockSlow?: Record<string, number>;
 };
 
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Project name" });
@@ -23,8 +23,8 @@ const saveButton = (page: Page) => saveArea(page).getByRole("button", { name: "S
 const saved = (page: Page) => page.locator("[data-toast]").getByText("Project saved", { exact: true });
 /** The revisions each automation_save named, oldest first. */
 const sentRevisions = (page: Page) =>
-  page.evaluate(() => (window as unknown as M).__shardxMock.log.filter((x) => x.cmd === "automation_save").map((x) => x.args.project?.revision ?? null));
-const stored = (page: Page) => page.evaluate(() => (window as unknown as M).__shardxMock.state.automation.map((p) => ({ name: p.name, revision: p.revision })));
+  page.evaluate(() => (window as unknown as M).__monetMock.log.filter((x) => x.cmd === "automation_save").map((x) => x.args.project?.revision ?? null));
+const stored = (page: Page) => page.evaluate(() => (window as unknown as M).__monetMock.state.automation.map((p) => ({ name: p.name, revision: p.revision })));
 
 /** In the Ads team as its admin, the editor open on a new project named "Checkout", not yet saved. */
 async function newTeamProject(page: Page) {
@@ -55,7 +55,7 @@ test("two saves in a row of a team's project both go through", async ({ page }) 
 
 test("changes made while a save is out are saved next, from the revision that save made", async ({ page }) => {
   await newTeamProject(page);
-  await page.evaluate(() => { (window as unknown as M).__shardxMockSlow = { automation_save: 1200 }; });
+  await page.evaluate(() => { (window as unknown as M).__monetMockSlow = { automation_save: 1200 }; });
   await saveButton(page).click();
   // Typed while the save is out: a draft over what it stores.
   await nameField(page).fill("Checkout EU");
@@ -69,7 +69,7 @@ test("changes made while a save is out are saved next, from the revision that sa
 test("a save asked for while one is out waits its turn and goes from that one's revision", async ({ page }) => {
   await newTeamProject(page);
   await appModule(page, "/src/entities/automation/lib/useAutomation.tsx", "__automation");
-  await page.evaluate(() => { (window as unknown as M).__shardxMockSlow = { automation_save: 800 }; });
+  await page.evaluate(() => { (window as unknown as M).__monetMockSlow = { automation_save: 800 }; });
   const ok = await page.evaluate(async () => {
     const store = (window as unknown as { __automation: typeof import("../src/entities/automation/lib/useAutomation") }).__automation.useAutomation;
     const id = store.getState().openId!;
@@ -100,7 +100,7 @@ test("a step back after a save saves too", async ({ page }) => {
 test("a save over another member's save is refused, in plain words, and the changes stay", async ({ page }) => {
   await newTeamProject(page);
   await save(page);
-  await page.evaluate(() => { const m = (window as unknown as M).__shardxMock; m.teamProjectSaved(m.state.automation[0].id); });
+  await page.evaluate(() => { const m = (window as unknown as M).__monetMock; m.teamProjectSaved(m.state.automation[0].id); });
   await nameField(page).fill("Checkout EU");
   await saveButton(page).click();
   const failed = toast(page, "Couldn’t save “Checkout EU”");

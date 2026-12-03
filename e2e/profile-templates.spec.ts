@@ -17,7 +17,7 @@ type Template = {
   settings: Record<string, any>;
 };
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: { order: string[]; profiles: Record<string, Stored>; templates?: Template[] };
     save: () => void;
     emit: (event: string, payload?: unknown) => void;
@@ -27,16 +27,16 @@ type Mock = {
 const ADS = "c31d92f0";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const toastText = (page: Page, text: string) => page.locator("[data-toast]").getByText(text, { exact: true });
-const templates = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.templates ?? []);
+const templates = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.templates ?? []);
 const newest = (page: Page) => page.evaluate(() => {
-  const s = (window as unknown as Mock).__shardxMock.state;
+  const s = (window as unknown as Mock).__monetMock.state;
   return s.profiles[s.order[s.order.length - 1]];
 });
 
 /** FB Ads acc-01 with settings a template should carry, and noise seeds it must not. */
 async function tuneAds(page: Page) {
   await page.evaluate((id) => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     const p = m.state.profiles[id];
     p.webrtc = "tcp_only";
     p.noise.canvas = { enabled: true, seed: 77 };
@@ -76,7 +76,7 @@ test("New profile starts from the default template: its settings, a fresh finger
   await openApp(page);
   await tuneAds(page);
   await saveAdsAsTemplate(page, "Ads baseline");
-  const before = await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.order.length);
+  const before = await page.evaluate(() => (window as unknown as Mock).__monetMock.state.order.length);
 
   await page.getByRole("button", { name: "New profile" }).first().click();
   const d = dialog(page, "New profile");
@@ -86,7 +86,7 @@ test("New profile starts from the default template: its settings, a fresh finger
   await expect(d).toHaveCount(0);
   await waitForIdle(page);
 
-  expect(await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.order.length)).toBe(before + 1);
+  expect(await page.evaluate(() => (window as unknown as Mock).__monetMock.state.order.length)).toBe(before + 1);
   const made = await newest(page);
   expect(made.name).toMatch(/^Profile \d+$/);
   expect(made.notes).toBe("");
@@ -177,7 +177,7 @@ test("in a team, a member who may make profiles in one folder reads the team's t
   await expect(space(page)).toHaveText("Shops team");
   // The team's own template; this member may only make profiles in Ads, and not See the team.
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.templates = [{
       id: "pt-team", name: "Team baseline", source: { library: null, os: "Windows" },
       settings: { webrtc: "tcp_only", _meta: { proxy_id: null } }, folder: "Ads", tags: [], is_default: false,
@@ -198,7 +198,7 @@ test("in a team, a member who may make profiles in one folder reads the team's t
   // Using one asks only for Create where the profile lands.
   await page.goto("/?section=profiles");
   await waitForIdle(page);
-  const before = await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.order.length);
+  const before = await page.evaluate(() => (window as unknown as Mock).__monetMock.state.order.length);
   await page.getByRole("button", { name: "New profile" }).first().click();
   const d = dialog(page, "New profile");
   await pickOption(d, "Template", "Team baseline");
@@ -206,7 +206,7 @@ test("in a team, a member who may make profiles in one folder reads the team's t
   await d.getByRole("button", { name: "Create profile" }).click();
   await expect(d).toHaveCount(0);
   await waitForIdle(page);
-  expect(await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.order.length)).toBe(before + 1);
+  expect(await page.evaluate(() => (window as unknown as Mock).__monetMock.state.order.length)).toBe(before + 1);
   const made = await newest(page);
   expect(made.webrtc).toBe("tcp_only");
   expect(made._meta.folder).toBe("Ads");

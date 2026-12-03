@@ -10,8 +10,8 @@ export type Look<C extends string, I extends string> = { color: C | null; icon: 
 export type Known<C extends string, I extends string> = { colors: readonly C[]; icons: readonly I[] };
 
 /** Where builds before the backend kept them, handed over once. */
-export const LEGACY_META = "shardx.folderMeta";
-export const LEGACY_REGISTRY = "shardx-folders";
+export const LEGACY_META = "monet.folderMeta";
+export const LEGACY_REGISTRY = "monet.folders";
 
 // The first build stored hex values; they map onto the palette's ids.
 const LEGACY_HEX: Record<string, string> = {

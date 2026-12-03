@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { appModule, openApp, seed } from "./support/app";
 
 // Onboarding Task 5: page tips. The first visit to Proxies, Fingerprints,
-// Extensions, Bookmarks, Automation, ProxyShard, Settings or Trash plays that
+// Extensions, Bookmarks, Automation, Settings or Trash plays that
 // page's two or three steps once. Never over the welcome, a tour or a dialog,
 // not for pages the full tour showed, not after "Don't show tips".
 
@@ -17,7 +17,7 @@ type TourApi = {
 };
 type Win = { __tour: TourApi; __starts: string[] };
 
-const KEY = "shardx.onboarding";
+const KEY = "monet.onboarding";
 const card = (page: Page) => page.locator("[data-tour-card]");
 const scrim = (page: Page) => page.locator("[data-tour-scrim]");
 const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY);
@@ -272,7 +272,7 @@ test("Don't show tips holds after a restart", async ({ page }) => {
 
 test("no tip while a dialog is open", async ({ page }) => {
   // An update opens What's new at the start, on the page the tip belongs to.
-  await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+  await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
   await tipsOn(page);
   await openApp(page, { section: "proxies" });
   await recordStarts(page);
@@ -291,7 +291,7 @@ test("no tip while a dialog is open", async ({ page }) => {
 test("the welcome comes first; the tip follows once it is answered", async ({ page }) => {
   await openApp(page, { onboarding: "fresh", section: "proxies" });
   await recordStarts(page);
-  const welcome = page.getByRole("dialog", { name: "Welcome to ShardBrowser" });
+  const welcome = page.getByRole("dialog", { name: "Welcome to MonetBrowser" });
   await expect(welcome).toBeVisible();
   await quiet(page);
   expect(await starts(page)).toEqual([]);
@@ -305,7 +305,7 @@ test("a storage that cannot be written shows no welcome and no tips", async ({ p
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key === "shardx.onboarding") throw new DOMException("blocked", "QuotaExceededError");
+      if (key === "monet.onboarding") throw new DOMException("blocked", "QuotaExceededError");
       return set.call(this, key, value);
     };
   });

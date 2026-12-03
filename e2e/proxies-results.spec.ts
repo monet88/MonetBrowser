@@ -5,7 +5,7 @@ import { openApp } from "./support/app";
 const row = (page: Page, name: string) => page.locator("[role='row'][data-proxy-id]", { hasText: name });
 const bar = (page: Page) => page.getByRole("toolbar", { name: /selected/ });
 const failNext = (page: Page, cmds: Record<string, number>) =>
-  page.evaluate((c) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c; }, cmds);
+  page.evaluate((c) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c; }, cmds);
 
 test("a failed test shows the failure, not the last good result", async ({ page }) => {
   await openApp(page, { section: "proxies" });

@@ -14,8 +14,8 @@ type Onboarding = {
 };
 type WhatsNew = { useWhatsNew: { getState: () => { installKind: string | null } } };
 
-const KEY = "shardx.onboarding";
-const SEEN_KEY = "shardx-patchlog-seen-version";
+const KEY = "monet.onboarding";
+const SEEN_KEY = "monet.patchlog-seen-version";
 
 const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY);
 const onboarding = (page: Page) => page.evaluate(() => {
@@ -33,7 +33,7 @@ async function load(page: Page) {
 test("a version 1 record migrates and keeps its state", async ({ page }) => {
   await page.addInitScript(([k, s]) => {
     localStorage.setItem(k, JSON.stringify({ version: 1, state: "done", proxySkipped: true }));
-    localStorage.setItem(s, "2.0.3");
+    localStorage.setItem(s, "1.0.0");
   }, [KEY, SEEN_KEY]);
   await openApp(page);
   await load(page);
@@ -49,10 +49,10 @@ test("a version 1 record migrates and keeps its state", async ({ page }) => {
 test("a version 2 record without firstInstall reads as false and owes no welcome on a later start", async ({ page }) => {
   // Written by an earlier build of version 2 (no such field), an unfinished setup, the current version seen.
   // No profiles, so the setup stays unfinished (with profiles the checklist would finish it).
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
   await page.addInitScript(([k, s]) => {
     localStorage.setItem(k, JSON.stringify({ version: 2, state: "active", proxySkipped: false, welcomeDone: false, tour: "never", pagesSeen: [], tipsOff: false }));
-    localStorage.setItem(s, "2.0.3");
+    localStorage.setItem(s, "1.0.0");
   }, [KEY, SEEN_KEY]);
   await openApp(page);
   await load(page);
@@ -92,7 +92,7 @@ test("shouldWelcome is true on a fresh install", async ({ page }) => {
   await expect.poll(async () => (await onboarding(page)).firstInstall).toBe(true);
   expect((await stored(page)).firstInstall).toBe(true);
   // The gate records the version at once: the next start is no first install.
-  expect(await page.evaluate((s) => localStorage.getItem(s), SEEN_KEY)).toBe("2.0.3");
+  expect(await page.evaluate((s) => localStorage.getItem(s), SEEN_KEY)).toBe("1.0.0");
 });
 
 test("false for an existing user after an update", async ({ page }) => {

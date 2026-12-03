@@ -73,7 +73,7 @@ test("S starts the active row; M opens its picker; Delete moves it to the Trash"
 });
 
 test("the active row keeps focus after scrolling far away and back", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 300; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 300; });
   await openApp(page);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");

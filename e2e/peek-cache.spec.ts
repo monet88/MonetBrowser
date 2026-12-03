@@ -44,7 +44,7 @@ test("going back to a profile shows its form on the first frame", async ({ page 
   await expect(peek(page)).toHaveAttribute("aria-label", "Peek: FB Ads acc-02");
   await expect(peek(page).locator("[data-peek-section]").first()).toBeVisible();
   await waitForIdle(page);
-  await knob(page, "__shardxMockSlow", { profile_get: 2000 });
+  await knob(page, "__monetMockSlow", { profile_get: 2000 });
   const stop = await watchBlankFrames(page);
   await page.keyboard.press("ArrowUp");
   await expect(peek(page)).toHaveAttribute("aria-label", "Peek: Etsy craft shop");
@@ -57,7 +57,7 @@ test("going back to a profile shows its form on the first frame", async ({ page 
 test("the next row's form is ready before the arrow gets there", async ({ page }) => {
   await openApp(page);
   await openOn(page, "aed41005");
-  await knob(page, "__shardxMockSlow", { profile_get: 2000 });
+  await knob(page, "__monetMockSlow", { profile_get: 2000 });
   const stop = await watchBlankFrames(page);
   await page.keyboard.press("ArrowDown");
   await expect(peek(page)).toHaveAttribute("aria-label", "Peek: FB Ads acc-02");
@@ -73,7 +73,7 @@ test.describe("where requestIdleCallback does not exist (WKWebView)", () => {
   test("the next row's form is still ready", async ({ page }) => {
     await openApp(page);
     await openOn(page, "aed41005");
-    await knob(page, "__shardxMockSlow", { profile_get: 2000 });
+    await knob(page, "__monetMockSlow", { profile_get: 2000 });
     const stop = await watchBlankFrames(page);
     await page.keyboard.press("ArrowDown");
     await expect(peek(page)).toHaveAttribute("aria-label", "Peek: FB Ads acc-02");
@@ -108,7 +108,7 @@ test("coming back to a profile just saved in the form shows what was saved", asy
   await openOn(page, "aed41005");
   const form = await openEditForm(page, "Etsy craft shop", "Fingerprint");
   await pickOption(form, "Timezone", "Europe/Paris");
-  await knob(page, "__shardxMockSlow", { profile_save: 1500 });
+  await knob(page, "__monetMockSlow", { profile_save: 1500 });
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   await page.locator("[role='row'][data-profile-id]", { hasText: "FB Ads acc-02" }).locator("[data-cell='name']").click();

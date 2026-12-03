@@ -4,12 +4,12 @@ import { openApp, pressCreate } from "./support/app";
 // React runs a development effect twice; a production build runs it once.
 const EFFECT_RUNS = process.env.E2E_BUILT === "1" ? 1 : 2;
 
-const fail = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c; }, cmds);
+const fail = (page: Page, cmds: Record<string, number>) => page.addInitScript((c) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c; }, cmds);
 test("Profile Peek: a form that fails to load says so, Retry loads it, and the next profile loads", async ({ page }) => {
   // Armed once the page is idle: Profiles reads the timezones of the
   // profiles on tested proxies (the Location leak card) when it opens.
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_get: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_get: 1 }; });
   await page.locator("[role='row'][data-profile-id]", { hasText: "Sandbox" }).locator("[data-cell='name']").click();
   const peek = page.locator("aside[data-peek]");
   await expect(peek.getByText("Couldn’t load this profile")).toBeVisible();
@@ -41,7 +41,7 @@ test("Settings > API & MCP: API info that can't be read offers Retry", async ({ 
   await openApp(page, { section: "settings" });
   await page.getByRole("tab", { name: "API & MCP" }).click();
   await expect(page.getByText("Couldn’t load the API details")).toBeVisible();
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail.api_info = 0; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail.api_info = 0; });
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("Couldn’t load the API details")).toHaveCount(0);
   // The base URL is back (it sits in a read-only field under this label).
@@ -49,7 +49,7 @@ test("Settings > API & MCP: API info that can't be read offers Retry", async ({ 
 });
 
 test("Assign proxies with no proxies points to the Proxies page", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
   await openApp(page);
   await page.getByRole("button", { name: "Skip" }).click();
   await page.getByRole("region", { name: "Get started" }).getByRole("button", { name: "New profile" }).click();

@@ -5,10 +5,10 @@ import { openApp, row } from "./support/app";
 /// wedged engine): New profile must not wait on it (user report, launcher 2.1.0).
 
 const hang = (page: Page) => page.addInitScript(() => {
-  (window as unknown as { __shardxMockGpuCapsHang: boolean }).__shardxMockGpuCapsHang = true;
+  (window as unknown as { __monetMockGpuCapsHang: boolean }).__monetMockGpuCapsHang = true;
 });
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls[c] ?? 0, cmd);
-const count = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { state: { order: string[] } } }).__shardxMock.state.order.length);
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls[c] ?? 0, cmd);
+const count = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { state: { order: string[] } } }).__monetMock.state.order.length);
 
 test("New profile opens within 2 s while the GPU check hangs, and Create works", async ({ page }) => {
   await hang(page);

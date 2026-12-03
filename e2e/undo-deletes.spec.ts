@@ -4,7 +4,7 @@ import { appModule, openApp, storedTags } from "./support/app";
 // Ruling 18: a delete hides at once and offers Undo; the command runs when the toast goes.
 const row = (page: Page, name: string) => page.locator("[role='row'][data-proxy-id]", { hasText: name });
 const proxyExists = (page: Page, id: string) =>
-  page.evaluate((i) => (window as unknown as { __shardxMock: { state: { proxies: { id: string }[] } } }).__shardxMock.state.proxies.some((p) => p.id === i), id);
+  page.evaluate((i) => (window as unknown as { __monetMock: { state: { proxies: { id: string }[] } } }).__monetMock.state.proxies.some((p) => p.id === i), id);
 const undoToast = (page: Page) => page.locator("[data-toast]").filter({ has: page.getByRole("button", { name: "Undo" }) });
 const deleteFromMenu = async (page: Page, name: string) => {
   await row(page, name).click({ button: "right" });
@@ -97,7 +97,7 @@ test("bookmarks, extensions and fingerprints delete behind Undo, with no confirm
   // Delete key, so an imported one goes from its card's menu.
   await openApp(page, { section: "fingerprints" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { fingerprints: { id: string; label: string; builtin: boolean }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { fingerprints: { id: string; label: string; builtin: boolean }[] }; save: () => void } }).__monetMock;
     m.state.fingerprints.push({ ...m.state.fingerprints[0], id: "imported-1", label: "Imported macOS", builtin: false });
     m.save();
   });
@@ -113,7 +113,7 @@ test("bookmarks, extensions and fingerprints delete behind Undo, with no confirm
 });
 
 test("a tag in use deletes behind Undo and comes back with its profiles", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1, tags: [{ id: "t1", name: "warm-up", color: "green" }], byProfile: { aed41005: ["t1"], c31d92f0: ["t1"] },
   })));
   await openApp(page, { section: "settings" });
@@ -127,7 +127,7 @@ test("a tag in use deletes behind Undo and comes back with its profiles", async 
 });
 
 test("Undo of a tag whose name was taken since gives its profiles the tag that has the name", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1, tags: [{ id: "t1", name: "warm-up", color: "green" }], byProfile: { aed41005: ["t1"] },
   })));
   await openApp(page, { section: "settings" });

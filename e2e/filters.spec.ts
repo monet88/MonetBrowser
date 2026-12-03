@@ -54,10 +54,10 @@ test("the menu works from the keyboard: type, Enter, and Backspace to go back", 
 // prefix of the value, the code or any word, then letters mid-word. "us" is
 // in Australia, Belarus and Russia too, which sort before the US by code.
 test("a typed code picks its own value first; letters mid-word come last, and a count is never matched", async ({ page }) => {
-  type Mock = { __shardxMock: { state: { proxies: { id: string; name: string; country: string }[]; profiles: Record<string, { _meta: { proxy_id: string | null } }> }; save: () => void } };
+  type Mock = { __monetMock: { state: { proxies: { id: string; name: string; country: string }[]; profiles: Record<string, { _meta: { proxy_id: string | null } }> }; save: () => void } };
   await openApp(page);
   await page.evaluate(() => {
-    const mock = (window as unknown as Mock).__shardxMock;
+    const mock = (window as unknown as Mock).__monetMock;
     const base = mock.state.proxies[0];
     const add: [string, string, string][] = [["px-au", "AU", "aed41005"], ["px-by", "BY", "c31d92f1"], ["px-ru", "RU", "e51f8c32"]];
     for (const [id, country, profile] of add) {
@@ -115,9 +115,9 @@ test("Connection lists each proxy in use; the profiles on one proxy show as a ch
   await page.getByRole("option", { name: /^Connection/ }).click();
   await page.keyboard.type("resi");
   await expect(page.getByRole("option")).toHaveCount(1);
-  await expect(page.getByRole("option", { name: /^ProxyShard resi US/ })).toContainText("2");
+  await expect(page.getByRole("option", { name: /^Residential US/ })).toContainText("2");
   await page.keyboard.press("Enter");
-  await expect(chips(page)).toHaveText(["Connection: ProxyShard resi US"]);
+  await expect(chips(page)).toHaveText(["Connection: Residential US"]);
   await expect(rows(page)).toHaveText([/Amazon US seller/, /FB Ads acc-01/]);
 });
 
@@ -191,9 +191,9 @@ test("Bookmarks filter by Folder with the Fingerprints' tabs: the same segment, 
 // view shows its focus ring whole (owner: rings never cut off).
 test("many Folders: the Bookmarks tabs scroll inside their row, and a focused tab's ring shows whole", async ({ page }) => {
   await openApp(page, { section: "bookmarks" });
-  type Mock = { __shardxMock: { state: { profiles: Record<string, { _meta: { folder: string } }> }; save: () => void } };
+  type Mock = { __monetMock: { state: { profiles: Record<string, { _meta: { folder: string } }> }; save: () => void } };
   await page.evaluate(() => {
-    const mock = (window as unknown as Mock).__shardxMock;
+    const mock = (window as unknown as Mock).__monetMock;
     Object.values(mock.state.profiles).forEach((p, i) => { p._meta.folder = `Scrapers for the pricing team ${i + 1}`; });
     mock.save();
   });
@@ -234,15 +234,15 @@ test("a GPU vendor filter goes when no fingerprint of that vendor is left (PC-08
   await expect(page.locator("[data-fingerprint-id]")).toHaveCount(1);
   await appModule(page, "/src/entities/fingerprint/lib/useFingerprint.tsx", "__fp");
   type W = {
-    __shardxMock: { state: { fingerprints: { id: string }[] }; save: () => void };
+    __monetMock: { state: { fingerprints: { id: string }[] }; save: () => void };
     __fp: { useFingerprint: { getState: () => { reload: () => Promise<void> } } };
   };
   // Its one AMD fingerprint is removed elsewhere, and the library reloads.
   await page.evaluate(async () => {
     const w = window as unknown as W;
-    const list = w.__shardxMock.state.fingerprints;
+    const list = w.__monetMock.state.fingerprints;
     list.splice(list.findIndex((f) => f.id === "win10-rx6600"), 1);
-    w.__shardxMock.save();
+    w.__monetMock.save();
     await w.__fp.useFingerprint.getState().reload();
   });
   await expect(chips(page)).toHaveCount(0);
@@ -260,13 +260,13 @@ test("a Bookmarks Folder tab whose Folder is renamed in Profiles goes back to Al
   await expect(page.locator("main")).not.toContainText("Meta Business Suite");
   await appModule(page, "/src/entities/profile/lib/useProfile.tsx", "__prof");
   type W = {
-    __shardxMock: { state: { profiles: Record<string, { _meta: { folder: string } }> }; save: () => void };
+    __monetMock: { state: { profiles: Record<string, { _meta: { folder: string } }> }; save: () => void };
     __prof: { useProfile: { getState: () => { reload: () => Promise<void> } } };
   };
   await page.evaluate(async () => {
     const w = window as unknown as W;
-    for (const p of Object.values(w.__shardxMock.state.profiles)) if (p._meta.folder === "Shops") p._meta.folder = "Stores";
-    w.__shardxMock.save();
+    for (const p of Object.values(w.__monetMock.state.profiles)) if (p._meta.folder === "Shops") p._meta.folder = "Stores";
+    w.__monetMock.save();
     await w.__prof.useProfile.getState().reload();
   });
   await expect(folders.getByRole("radio", { name: "Shops" })).toHaveCount(0);
@@ -275,7 +275,7 @@ test("a Bookmarks Folder tab whose Folder is renamed in Profiles goes back to Al
 });
 
 // Pair 27, F20: the search finds IDs, hosts and IPs; Tags waits for the first tag.
-type MockProxies = { __shardxMock: { state: { proxies: { id: string; host: string }[]; snapshots: Record<string, { ip?: string }[]> } } };
+type MockProxies = { __monetMock: { state: { proxies: { id: string; host: string }[]; snapshots: Record<string, { ip?: string }[]> } } };
 
 test("search finds profiles by the start of their ID, from 4 characters (IFACE-13)", async ({ page }) => {
   await openApp(page);
@@ -287,7 +287,7 @@ test("search finds profiles by the start of their ID, from 4 characters (IFACE-1
 
 test("search finds profiles by their proxy's host (IFACE-13)", async ({ page }) => {
   await openApp(page);
-  const host = await page.evaluate(() => (window as unknown as MockProxies).__shardxMock.state.proxies.find((p) => p.id === "px-jp-1")!.host);
+  const host = await page.evaluate(() => (window as unknown as MockProxies).__monetMock.state.proxies.find((p) => p.id === "px-jp-1")!.host);
   await (await openSearch(page)).fill(host);
   await expect(rows(page)).toHaveText([/FB Ads acc-02/]);
 });
@@ -295,7 +295,7 @@ test("search finds profiles by their proxy's host (IFACE-13)", async ({ page }) 
 test("after Proxies was open, search finds profiles by their proxy's last IP (plan ruling 12)", async ({ page }) => {
   await openApp(page, { section: "proxies" });
   const ip = await page.evaluate(() => {
-    const snaps = (window as unknown as MockProxies).__shardxMock.state.snapshots["px-jp-1"];
+    const snaps = (window as unknown as MockProxies).__monetMock.state.snapshots["px-jp-1"];
     return snaps[snaps.length - 1].ip!;
   });
   await page.locator("aside [data-nav='profiles']").click();

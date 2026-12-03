@@ -1,5 +1,5 @@
 /** Profile rows on the move: a JSON list of ids. Folders and All Profiles accept it. */
-export const PROFILES_DRAG = "application/x-shardx-profiles";
+export const PROFILES_DRAG = "application/x-monet-profiles";
 
 /// Starts a drag of profiles: the ids as JSON, the same ids as text (Firefox
 /// starts no drag without text/plain, and some Chromium builds hide a custom

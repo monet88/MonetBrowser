@@ -9,13 +9,13 @@ const peek = (page: Page) => page.locator("aside[data-peek]");
 const noProxyCount = (page: Page) => page.locator("aside [data-view='builtin:no-proxy'] [data-count]");
 type Launch = { id: string; proxy_id: string | null };
 const launched = (page: Page) =>
-  page.evaluate(() => ((window as unknown as { __shardxMockLaunches?: Launch[] }).__shardxMockLaunches ?? []).map((l) => l.id));
+  page.evaluate(() => ((window as unknown as { __monetMockLaunches?: Launch[] }).__monetMockLaunches ?? []).map((l) => l.id));
 const boundTo = (page: Page, profileId: string) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } }).__shardxMock.state.profiles[id]._meta.proxy_id, profileId);
+  page.evaluate((id) => (window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } }).__monetMock.state.profiles[id]._meta.proxy_id, profileId);
 const isRunning = (page: Page, profileId: string) =>
-  page.evaluate((id) => !!(window as unknown as { __shardxMock: { state: { running: Record<string, unknown> } } }).__shardxMock.state.running[id], profileId);
+  page.evaluate((id) => !!(window as unknown as { __monetMock: { state: { running: Record<string, unknown> } } }).__monetMock.state.running[id], profileId);
 const failNext = (page: Page, cmds: Record<string, number>) =>
-  page.evaluate((c) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c; }, cmds);
+  page.evaluate((c) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c; }, cmds);
 
 /** Deletes a proxy behind the app's back (the API, another window), then reloads the app on the same data. */
 async function dropProxy(page: Page, id: string) {
@@ -209,7 +209,7 @@ test("the Settings switch stops the question", async ({ page }) => {
 });
 
 test("no question when there are no proxies at all", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
   await openApp(page, { askDirect: true });
   const checklist = page.getByRole("region", { name: "Get started" });
   await checklist.getByRole("button", { name: "Skip" }).click();

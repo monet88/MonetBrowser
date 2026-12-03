@@ -130,7 +130,7 @@ function cloneProfile(src: StoredProfile, name: string): StoredProfile {
 
 function testSnapshot(entry: ProxyEntry, previous?: ProxyTestSnapshot): ProxyTestSnapshot {
   const dead = !entry.host || entry.name.toLowerCase().includes("expired");
-  const isShard = entry.kind === "socks5" && /proxyshard|shardx\./.test(entry.host);
+  const isShard = entry.kind === "socks5" && /monet\./.test(entry.host);
   const base = 30 + Math.round(Math.random() * 120);
   return {
     // The backend stamps "@<unix seconds>", as it does everywhere.
@@ -262,19 +262,19 @@ function stopRun(state: MockState, id: string): void {
   if (runTimers[id]) { clearInterval(runTimers[id]); delete runTimers[id]; }
 }
 
-/** Set `window.__shardxMockEngine` to see the engine screen: "offline" fails
+/** Set `window.__monetMockEngine` to see the engine screen: "offline" fails
  *  with a network error; "missing" downloads the engine and the fingerprint
  *  library, as on a fresh install; "update" has an engine and offers a newer
  *  one. Read on every call, so a test can switch it between tries.
- *  `window.__shardxMockEngineStepMs` slows each progress step (150 ms). */
-const engineMode = () => (window as { __shardxMockEngine?: string }).__shardxMockEngine;
+ *  `window.__monetMockEngineStepMs` slows each progress step (150 ms). */
+const engineMode = () => (window as { __monetMockEngine?: string }).__monetMockEngine;
 const engineOffline = () => engineMode() === "offline";
 let chromixDownloaded = false;
 const chromixInstalled = () =>
   chromixDownloaded
-  || ((window as { __shardxMockChromixInstalled?: boolean }).__shardxMockChromixInstalled ?? (engineMode() !== "offline" && engineMode() !== "missing"));
+  || ((window as { __monetMockChromixInstalled?: boolean }).__monetMockChromixInstalled ?? (engineMode() !== "offline" && engineMode() !== "missing"));
 const defaultMockChromePath = (): string | null => {
-  const override = (window as { __shardxMockChromePath?: string | null }).__shardxMockChromePath;
+  const override = (window as { __monetMockChromePath?: string | null }).__monetMockChromePath;
   if (override !== undefined) return override;
   const plat = hostPlatform();
   if (plat === "Windows") return "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
@@ -284,12 +284,12 @@ const defaultMockChromePath = (): string | null => {
 const validateMockChrome = (path: string) => {
   const trimmed = path.trim();
   if (!trimmed) return { valid: false, path: trimmed, version: null, error: "Google Chrome executable path is empty." };
-  const invalidOverride = (window as { __shardxMockChromeInvalid?: string }).__shardxMockChromeInvalid;
+  const invalidOverride = (window as { __monetMockChromeInvalid?: string }).__monetMockChromeInvalid;
   if (invalidOverride) return { valid: false, path: trimmed, version: null, error: invalidOverride };
-  if (/invalid|not-chrome|missing|shardx|chromix/i.test(trimmed)) {
+  if (/invalid|not-chrome|missing|monet|chromix/i.test(trimmed)) {
     return { valid: false, path: trimmed, version: null, error: "Selected executable is not a valid Google Chrome binary." };
   }
-  const version = (window as { __shardxMockChromeVersion?: string }).__shardxMockChromeVersion ?? "131.0.6778.86";
+  const version = (window as { __monetMockChromeVersion?: string }).__monetMockChromeVersion ?? "131.0.6778.86";
   return { valid: true, path: trimmed, version, error: null };
 };
 const activeMockEngine = (state: MockState): "chromix" | "chrome" =>
@@ -307,33 +307,33 @@ const buildEngineStatus = (state: MockState) => {
     chrome_validation: chromeTarget ? validateMockChrome(chromeTarget) : null,
   };
 };
-const engineStepMs = () => Number((window as { __shardxMockEngineStepMs?: number }).__shardxMockEngineStepMs ?? 150);
+const engineStepMs = () => Number((window as { __monetMockEngineStepMs?: number }).__monetMockEngineStepMs ?? 150);
 
 /** An install that stops short (#122), as runtime.rs `engine_failed` reports it.
- *  `__shardxMockEngineFail`: each install stops at that stage (read on every call);
- *  `__shardxMockEngineBusy`: the browsers a busy stop counts (else the running profiles);
- *  `__shardxMockEngineError`: the stop an earlier start recorded (install-error.json);
- *  `__shardxMockEngineStaged`: an earlier try left the update unpacked;
- *  `__shardxMockEngineRemote`: the etag the update offers;
- *  `__shardxMockEngineManifestLost`: the status after a stop could not read the manifest (it drops the stop);
- *  `__shardxMockEngineManifestDown`: an install cannot read the manifest at all, so tries nothing;
- *  `__shardxMockEngineBusyKind`: "starting" (a profile starts) or "untracked" (one left from before). */
+ *  `__monetMockEngineFail`: each install stops at that stage (read on every call);
+ *  `__monetMockEngineBusy`: the browsers a busy stop counts (else the running profiles);
+ *  `__monetMockEngineError`: the stop an earlier start recorded (install-error.json);
+ *  `__monetMockEngineStaged`: an earlier try left the update unpacked;
+ *  `__monetMockEngineRemote`: the etag the update offers;
+ *  `__monetMockEngineManifestLost`: the status after a stop could not read the manifest (it drops the stop);
+ *  `__monetMockEngineManifestDown`: an install cannot read the manifest at all, so tries nothing;
+ *  `__monetMockEngineBusyKind`: "starting" (a profile starts) or "untracked" (one left from before). */
 type EngineStage = "download" | "space" | "extract" | "verify" | "busy" | "swap";
 type EngineError = { stage: EngineStage; message: string; running_browsers: number; starting: number; engine_kept: boolean; target: string | null; at_ms: number };
 type EngineKnobs = {
-  __shardxMockEngineFail?: EngineStage; __shardxMockEngineBusy?: number; __shardxMockEngineError?: EngineError; __shardxMockEngineStaged?: boolean;
-  __shardxMockEngineRemote?: string; __shardxMockEngineManifestLost?: boolean; __shardxMockEngineManifestDown?: boolean;
-  __shardxMockEngineBusyKind?: "starting" | "untracked";
+  __monetMockEngineFail?: EngineStage; __monetMockEngineBusy?: number; __monetMockEngineError?: EngineError; __monetMockEngineStaged?: boolean;
+  __monetMockEngineRemote?: string; __monetMockEngineManifestLost?: boolean; __monetMockEngineManifestDown?: boolean;
+  __monetMockEngineBusyKind?: "starting" | "untracked";
 };
 const engineKnobs = () => window as EngineKnobs;
 let engineError: EngineError | null | undefined;
 let engineStaged: boolean | undefined;
-const lastEngineError = () => (engineError === undefined ? (engineError = engineKnobs().__shardxMockEngineError ?? null) : engineError);
-const engineIsStaged = () => (engineStaged === undefined ? (engineStaged = !!engineKnobs().__shardxMockEngineStaged) : engineStaged);
-const remoteEtag = () => (engineMode() === "update" ? engineKnobs().__shardxMockEngineRemote ?? "a91c3e07" : "e2f22d25");
+const lastEngineError = () => (engineError === undefined ? (engineError = engineKnobs().__monetMockEngineError ?? null) : engineError);
+const engineIsStaged = () => (engineStaged === undefined ? (engineStaged = !!engineKnobs().__monetMockEngineStaged) : engineStaged);
+const remoteEtag = () => (engineMode() === "update" ? engineKnobs().__monetMockEngineRemote ?? "a91c3e07" : "e2f22d25");
 /** swap.rs `busy`, by the browsers it found. */
 const busyMessage = (n: number) => {
-  const kind = engineKnobs().__shardxMockEngineBusyKind;
+  const kind = engineKnobs().__monetMockEngineBusyKind;
   if (kind === "starting") return "The engine update is ready, but a profile is starting. Wait for it, close the profiles that are running, and try again.";
   const said = n === 1 ? "The engine update is ready, but 1 profile is still running on the current engine. Close it and try again."
     : n > 1 ? `The engine update is ready, but ${n} profiles are still running on the current engine. Close them and try again.`
@@ -431,7 +431,7 @@ export const handlers: Record<string, Handler> = {
     const label = "chromix-v157.0.8103.78.zip";
     const step = (phase: "download" | "extract", received: number, percent: number) =>
       ctx.emit("runtime:progress", { label, phase, received, total: 2e7, percent });
-    const fail = engineKnobs().__shardxMockEngineFail;
+    const fail = engineKnobs().__monetMockEngineFail;
     if (engineOffline()) {
       step("download", 0, 0);
       const err = { stage: "download" as const, message: "Downloading the engine failed (error sending request).", running_browsers: 0, starting: 0, engine_kept: true, target: null, at_ms: Date.now() };
@@ -467,12 +467,12 @@ export const handlers: Record<string, Handler> = {
       if (!kept) throw message;
       const status = handlers.runtime_status({}, ctx) as Record<string, unknown>;
       // The manifest unread: no update offered, so the stop is filtered out (runtime.rs).
-      return engineKnobs().__shardxMockEngineManifestLost
+      return engineKnobs().__monetMockEngineManifestLost
         ? { ...status, remote_browser_etag: null, remote_browser_sha256: null, update_available: false, install_error: null, update_staged: false }
         : status;
     };
     // The manifest unread: nothing is tried, yet runtime:done comes (runtime.rs).
-    if (engineKnobs().__shardxMockEngineManifestDown) {
+    if (engineKnobs().__monetMockEngineManifestDown) {
       ctx.emit("runtime:done");
       return { ...(handlers.runtime_status({}, ctx) as Record<string, unknown>), remote_browser_etag: null, remote_browser_sha256: null, update_available: false, install_error: null, update_staged: false };
     }
@@ -480,7 +480,7 @@ export const handlers: Record<string, Handler> = {
       step("download", 0, 0);
       return stop("download", "Downloading the engine failed (error sending request for url (https://github.com/xiaozhou26/Chromix/releases/download/chromix-mac-arm64.zip)). The engine you have was not touched.");
     }
-    const fail = engineKnobs().__shardxMockEngineFail;
+    const fail = engineKnobs().__monetMockEngineFail;
     if (engineIsStaged()) step("extract", 0, 100);
     else {
       if (fail === "space") return stop("space", ENGINE_STOPS.space);
@@ -494,9 +494,9 @@ export const handlers: Record<string, Handler> = {
     }
     if (fail === "busy") {
       // Refused only while something runs (or starts) from the engine, as swap.rs is.
-      const knob = engineKnobs().__shardxMockEngineBusy;
+      const knob = engineKnobs().__monetMockEngineBusy;
       const n = knob ?? Object.keys(ctx.state.running).length;
-      const starting = engineKnobs().__shardxMockEngineBusyKind === "starting";
+      const starting = engineKnobs().__monetMockEngineBusyKind === "starting";
       if (knob !== undefined || n > 0 || starting) return stop("busy", busyMessage(n), starting ? 0 : n, starting ? 1 : 0);
     }
     if (fail === "swap") return stop("swap", ENGINE_STOPS.swap);
@@ -507,38 +507,38 @@ export const handlers: Record<string, Handler> = {
     return handlers.runtime_status({}, ctx);
   },
   launcher_update_check: () => ({ current: "1.0.0", latest: "1.0.0", update_available: false, release_url: "https://github.com/monet88/MonetBrowser/releases/latest" }),
-  // `window.__shardxMockLauncherOffer = { current, version, installable, release_url }` stands in for a newer
-  // launcher; the download counts up, and Apply leaves `window.__shardxMockLauncherApplied` set.
-  launcher_update_offer: () => (window as { __shardxMockLauncherOffer?: unknown }).__shardxMockLauncherOffer ?? null,
+  // `window.__monetMockLauncherOffer = { current, version, installable, release_url }` stands in for a newer
+  // launcher; the download counts up, and Apply leaves `window.__monetMockLauncherApplied` set.
+  launcher_update_offer: () => (window as { __monetMockLauncherOffer?: unknown }).__monetMockLauncherOffer ?? null,
   launcher_update_download: async (_a, ctx) => {
     const total = 4e7;
     for (let received = 1e7; received <= total; received += 1e7) {
       await sleep(150);
       ctx.emit("launcher-update://progress", { received, total });
     }
-    return (window as { __shardxMockLauncherOffer?: { version: string } }).__shardxMockLauncherOffer?.version ?? "";
+    return (window as { __monetMockLauncherOffer?: { version: string } }).__monetMockLauncherOffer?.version ?? "";
   },
-  launcher_update_apply: () => { (window as { __shardxMockLauncherApplied?: boolean }).__shardxMockLauncherApplied = true; return null; },
+  launcher_update_apply: () => { (window as { __monetMockLauncherApplied?: boolean }).__monetMockLauncherApplied = true; return null; },
   host_platform: () => hostPlatform(),
-  // `window.__shardxMockHostScreen = [w, h, dpr]` (or null: no monitor) stands in for the real one.
+  // `window.__monetMockHostScreen = [w, h, dpr]` (or null: no monitor) stands in for the real one.
   host_screen: () => {
-    const w = window as { __shardxMockHostScreen?: [number, number, number] | null };
-    return w.__shardxMockHostScreen !== undefined ? w.__shardxMockHostScreen : [window.screen.width, window.screen.height, window.devicePixelRatio];
+    const w = window as { __monetMockHostScreen?: [number, number, number] | null };
+    return w.__monetMockHostScreen !== undefined ? w.__monetMockHostScreen : [window.screen.width, window.screen.height, window.devicePixelRatio];
   },
   read_text_file: () => "",
-  // The window's answer to a quit request (B48); recorded in __shardxMock.calls.
+  // The window's answer to a quit request (B48); recorded in __monetMock.calls.
   app_quit_asking: () => null,
   app_quit_confirmed: () => null,
   app_quit_cancelled: () => null,
   clipboard_write: ({ text }) => {
     // Recorded for tests: headless browsers refuse the real clipboard.
-    (window as { __shardxMockClipboard?: string }).__shardxMockClipboard = String(text ?? "");
+    (window as { __monetMockClipboard?: string }).__monetMockClipboard = String(text ?? "");
     void navigator.clipboard?.writeText(String(text ?? "")).catch(() => {});
     return null;
   },
   clipboard_read: async () => {
     // What a test (or an earlier clipboard_write) put there: headless browsers refuse the real clipboard.
-    const held = (window as { __shardxMockClipboard?: string }).__shardxMockClipboard;
+    const held = (window as { __monetMockClipboard?: string }).__monetMockClipboard;
     if (held !== undefined) return held;
     try { return await navigator.clipboard.readText(); } catch { return ""; }
   },
@@ -547,7 +547,7 @@ export const handlers: Record<string, Handler> = {
   settings_get: (_a, { state }) => state.settings,
   settings_save: ({ value }, ctx) => {
     // Recorded for tests: what the settings page sent.
-    ((window as { __shardxMockSettingsSaves?: unknown[] }).__shardxMockSettingsSaves ??= []).push(value);
+    ((window as { __monetMockSettingsSaves?: unknown[] }).__monetMockSettingsSaves ??= []).push(value);
     // As the backend (lib.rs:1804-1808): an incoming signing key wins; a
     // missing or empty one keeps the key on disk.
     const keep = ctx.state.settings.api_secret;
@@ -556,8 +556,8 @@ export const handlers: Record<string, Handler> = {
     ctx.save();
     return null;
   },
-  // A test sets `__shardxMockSettingsLoadError` to show the load-error card.
-  settings_load_error: () => (window as { __shardxMockSettingsLoadError?: string }).__shardxMockSettingsLoadError ?? null,
+  // A test sets `__monetMockSettingsLoadError` to show the load-error card.
+  settings_load_error: () => (window as { __monetMockSettingsLoadError?: string }).__monetMockSettingsLoadError ?? null,
   api_info: (_a, { state }) => state.api,
   api_regenerate_token: (_a, ctx) => {
     // As the backend: a new signing key on disk, and a token signed with it.
@@ -613,8 +613,8 @@ export const handlers: Record<string, Handler> = {
   // A protected profile's answer is a stub: its name and the open part of `_meta` (#127).
   profile_get: ({ id }, { state }) => { const p = profile(state, id); return p._meta.lock ? stubOf(p) : p; },
   profile_save: ({ payload, password }, ctx) => {
-    // `window.__shardxMockSaveFails = true` makes saves fail as a full disk would.
-    if ((window as { __shardxMockSaveFails?: boolean }).__shardxMockSaveFails) throw "No space left on device (os error 28)";
+    // `window.__monetMockSaveFails = true` makes saves fail as a full disk would.
+    if ((window as { __monetMockSaveFails?: boolean }).__monetMockSaveFails) throw "No space left on device (os error 28)";
     const { state } = ctx;
     const incoming = payload as StoredProfile;
     const id: string = incoming?._meta?.id || newId();
@@ -729,8 +729,8 @@ export const handlers: Record<string, Handler> = {
     const sends = openSessions(ctx.state).some((s) => s.profile_id === id);
     const ok = stopProcess(ctx.state, profileId); ctx.save();
     // A team profile's session goes back to its team as its browser closes;
-    // `window.__shardxMockSessionSaveMs` keeps it on its way that long (listed, a start refused).
-    const saveMs = (window as { __shardxMockSessionSaveMs?: number }).__shardxMockSessionSaveMs;
+    // `window.__monetMockSessionSaveMs` keeps it on its way that long (listed, a start refused).
+    const saveMs = (window as { __monetMockSessionSaveMs?: number }).__monetMockSessionSaveMs;
     if (ok) syncTouched(ctx.state, [id]);
     if (ok && saveMs && sends) {
       (ctx.state.saving ??= {})[id] = true;
@@ -748,7 +748,7 @@ export const handlers: Record<string, Handler> = {
     if (offline) throw offline;
     // A start under way (launch.rs Starting), or a closed team profile whose session is still sent (open.rs claim).
     if (starting.has(String(profileId)) || ctx.state.saving?.[String(profileId)]) throw TEAM_REFUSALS.busy;
-    const resendMs = (window as { __shardxMockSessionSaveMs?: number }).__shardxMockSessionSaveMs ?? 1500;
+    const resendMs = (window as { __monetMockSessionSaveMs?: number }).__monetMockSessionSaveMs ?? 1500;
     if (resendUnsent(ctx.state, String(profileId), ctx.emit, ctx.save, resendMs)) { ctx.save(); throw TEAM_REFUSALS.busy; }
     // A protected one opens with its password first (#127).
     await launchCheck(ctx.state, profileId, password);
@@ -785,12 +785,12 @@ export const handlers: Record<string, Handler> = {
       }
     }
     // What the engine starts with is read now, as the backend does: recorded for tests.
-    const w = window as { __shardxMockLaunches?: { id: string; proxy_id: string | null }[]; __shardxMockStartPayloads?: { id: string; extensions: string[]; bookmarks: string[] }[] };
-    (w.__shardxMockLaunches ??= []).push({ id: String(profileId), proxy_id: meta.proxy_id });
+    const w = window as { __monetMockLaunches?: { id: string; proxy_id: string | null }[]; __monetMockStartPayloads?: { id: string; extensions: string[]; bookmarks: string[] }[] };
+    (w.__monetMockLaunches ??= []).push({ id: String(profileId), proxy_id: meta.proxy_id });
     // Its extensions and the team's bookmarks come with the start (items.rs, ?profile=), whatever the member's lists show.
-    (w.__shardxMockStartPayloads ??= []).push({ id: String(profileId), extensions: [...meta.extensions], bookmarks: ctx.state.bookmarks.map((b) => b.id) });
+    (w.__monetMockStartPayloads ??= []).push({ id: String(profileId), extensions: [...meta.extensions], bookmarks: ctx.state.bookmarks.map((b) => b.id) });
     // `launch_cancel` (below, B49) ends the launch with a "cancelled" error, at any moment of it.
-    const cancels = (window as { __shardxMockLaunchCancelled?: string[] }).__shardxMockLaunchCancelled ??= [];
+    const cancels = (window as { __monetMockLaunchCancelled?: string[] }).__monetMockLaunchCancelled ??= [];
     const cancelled = () => {
       const at = cancels.indexOf(String(profileId));
       if (at < 0) return false;
@@ -804,8 +804,8 @@ export const handlers: Record<string, Handler> = {
         await sleep(50);
         if (cancelled()) throw "Launch cancelled";
       }
-      // `window.__shardxMockLaunchFails = [ids]`, set before load, makes those launches fail.
-      if (((window as { __shardxMockLaunchFails?: string[] }).__shardxMockLaunchFails ?? []).includes(String(profileId))) {
+      // `window.__monetMockLaunchFails = [ids]`, set before load, makes those launches fail.
+      if (((window as { __monetMockLaunchFails?: string[] }).__monetMockLaunchFails ?? []).includes(String(profileId))) {
         throw "Engine could not start: port in use";
       }
       const pid = startProcess(ctx.state, profileId); ctx.save(); return pid;
@@ -813,17 +813,17 @@ export const handlers: Record<string, Handler> = {
       starting.delete(String(profileId));
     }
   },
-  // Backend B49. `window.__shardxMockLaunchCancel` picks how the backend answers: unset, it has no
+  // Backend B49. `window.__monetMockLaunchCancel` picks how the backend answers: unset, it has no
   // such command (Tauri rejects an unknown one, as the real backend does today); "now", it ends the
   // pending launch; "late", it answers only once the launch has gone through (too late to end it).
   launch_cancel: async ({ profileId }, ctx) => {
-    const mode = (window as { __shardxMockLaunchCancel?: string }).__shardxMockLaunchCancel;
+    const mode = (window as { __monetMockLaunchCancel?: string }).__monetMockLaunchCancel;
     if (!mode) throw "Command launch_cancel not found";
     if (mode === "late") {
       while (!ctx.state.running[String(profileId)]) await sleep(20);
       return null;
     }
-    ((window as { __shardxMockLaunchCancelled?: string[] }).__shardxMockLaunchCancelled ??= []).push(String(profileId));
+    ((window as { __monetMockLaunchCancelled?: string[] }).__monetMockLaunchCancelled ??= []).push(String(profileId));
     return null;
   },
   helper_profiles: () => [],
@@ -1008,13 +1008,13 @@ export const handlers: Record<string, Handler> = {
     return null;
   },
   proxy_full_test: async ({ entry }, ctx) => {
-    // `window.__shardxMockTestMs = ms` sets how long a test takes (tests of many results).
-    const testMs = (window as { __shardxMockTestMs?: number }).__shardxMockTestMs;
+    // `window.__monetMockTestMs = ms` sets how long a test takes (tests of many results).
+    const testMs = (window as { __monetMockTestMs?: number }).__monetMockTestMs;
     await sleep(testMs ?? 600 + Math.random() * 900);
     const e = entry as ProxyEntry;
     // What each test ran against, for tests.
-    const w = window as { __shardxMockTests?: { id: string; host: string }[] };
-    (w.__shardxMockTests ??= []).push({ id: e.id, host: e.host });
+    const w = window as { __monetMockTests?: { id: string; host: string }[] };
+    (w.__monetMockTests ??= []).push({ id: e.id, host: e.host });
     const hist = ctx.state.snapshots[e.id] ?? [];
     const snap = testSnapshot(e, hist[hist.length - 1]);
     if (e.id) { ctx.state.snapshots[e.id] = [...hist, snap].slice(-20); ctx.save(); }
@@ -1266,7 +1266,7 @@ export const handlers: Record<string, Handler> = {
   automation_fleet_window: () => null,
   automation_tls_fingerprints: () => ["chrome_152", "chrome_131", "chrome_120", "firefox_128", "safari_17"],
   automation_modules: (_a, { state }) => state.modules,
-  automation_module_permissions: ({ id }) => ({ asks: { modules: [], flows: (window as { __shardxMockAsks?: { flows: string[] } }).__shardxMockAsks?.flows ?? ["*"], vars: ["rows", "sheet"], reason: `${id} needs to read the run variables it appends` }, granted: { decided_for: id, call_modules: moduleGrants[id]?.modules ?? [], call_flows: moduleGrants[id]?.flows ?? [] } }),
+  automation_module_permissions: ({ id }) => ({ asks: { modules: [], flows: (window as { __monetMockAsks?: { flows: string[] } }).__monetMockAsks?.flows ?? ["*"], vars: ["rows", "sheet"], reason: `${id} needs to read the run variables it appends` }, granted: { decided_for: id, call_modules: moduleGrants[id]?.modules ?? [], call_flows: moduleGrants[id]?.flows ?? [] } }),
   automation_module_grant: ({ id, modules, flows }) => { moduleGrants[id] = { modules: modules as string[], flows: flows as string[] }; return null; },
   automation_module_install: ({ path }, ctx) => { const m: ModuleInfo = { id: `mod-${newId().slice(0, 4)}`, name: String(path).split("/").pop()?.replace(/\.wasm$/, "") || "module", path: String(path), error: "", blocks: [{ kind: "custom.step", label: "Custom step", about: "From an installed module.", params: [{ name: "input", label: "Input", kind: "text" }] }] }; ctx.state.modules.push(m); ctx.save(); return m; },
   automation_module_remove: ({ id }, ctx) => { ctx.state.modules = ctx.state.modules.filter((m) => m.id !== id); ctx.save(); return null; },
@@ -1281,10 +1281,10 @@ export const handlers: Record<string, Handler> = {
   "plugin:app|tauri_version": () => "2.5.0",
   "plugin:dialog|open": ({ options }) => {
     const o = options ?? {};
-    const single = (window as { __shardxMockOpenFile?: string | null }).__shardxMockOpenFile;
+    const single = (window as { __monetMockOpenFile?: string | null }).__monetMockOpenFile;
     if (single !== undefined && !o.multiple && !o.directory) return single;
-    // `window.__shardxMockOpenFiles = [paths]`: what a multi-file pick answers.
-    const picked = (window as { __shardxMockOpenFiles?: string[] }).__shardxMockOpenFiles;
+    // `window.__monetMockOpenFiles = [paths]`: what a multi-file pick answers.
+    const picked = (window as { __monetMockOpenFiles?: string[] }).__monetMockOpenFiles;
     if (picked && o.multiple && !o.directory) return picked;
     if (o.directory) return o.multiple ? ["/Users/you/Desktop/MonetBrowser-data"] : "/Users/you/Desktop/MonetBrowser-data";
     const file = o.filters?.[0]?.extensions?.[0] ? `export.${o.filters[0].extensions[0]}` : "profile.json";
