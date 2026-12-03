@@ -1,5 +1,4 @@
 import { useDeferredValue, useMemo } from "react";
-import { t } from "../../../shared/i18n";
 import type { ProxyEntry } from "../../proxy";
 import { applyProfileFilters, emptyFilters, folderNamesOf, makeProfileFilter, type ProfileFilters } from "./listing";
 import type { ProfileMeta } from "../model/types";
@@ -289,25 +288,4 @@ export function useProfileColumnsApi(): ColumnsApi<ProfileColumnId> {
     const ui = useProfileUi.getState();
     return { defs: PROFILE_COLUMNS, set, widths, setSet: ui.setColumns, setWidth: ui.setColumnWidth, reset: ui.resetColumns };
   }, [set, widths]);
-}
-
-/// Why these profiles cannot launch as one synced group, or "" when they can:
-/// a group is all mobile or all desktop. A press is a tap on a phone and a
-/// click on a desktop: one stream cannot drive both.
-function mixedReason(picked: readonly { mobile?: boolean }[]): string {
-  const m = picked.filter((p) => p.mobile).length;
-  return m > 0 && m < picked.length ? t("selectors.syncMixedSelection", { m, d: picked.length - m }) : "";
-}
-
-/// The same for any profiles, read now: the hook below and the commands share it.
-export function syncBlockReason(ids: string[]): string {
-  const wanted = new Set(ids);
-  return mixedReason(useProfile.getState().profiles.filter((p) => wanted.has(p.id)));
-}
-
-/// Why "Launch synced" is unavailable for the current selection; "" means it is fine.
-export function useSyncBlockReason(): string {
-  const profiles = useProfile((s) => s.profiles);
-  const selected = useProfileUi((s) => s.selected);
-  return useMemo(() => mixedReason(profiles.filter((p) => selected.has(p.id))), [profiles, selected]);
 }

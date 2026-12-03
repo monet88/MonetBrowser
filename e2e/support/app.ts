@@ -66,7 +66,7 @@ export async function openApp(
   // unknown section opens Profiles. A window with no launcher page has no
   // title and waits for idle only, as before: a panel window
   // (addressed by hash) and the engine screen (`__shardxMockEngine`).
-  const launcherPage = path === "/" && !/[?&](syncPanel|helperPanel|fleet)=/.test(hash)
+  const launcherPage = path === "/" && !/[?&](helperPanel|fleet)=/.test(hash)
     && !(await page.evaluate(() => !!(window as { __shardxMockEngine?: string }).__shardxMockEngine));
   if (idle) {
     // The first load of a page's own chunk: a busy machine (three browsers) can
@@ -137,7 +137,7 @@ export async function reloadApp(page: Page) {
   // As in openApp: the mock is up before the launcher's own chunk (Pair 59),
   // so a launcher window waits for its page's title before the idle wait.
   const url = new URL(page.url());
-  const launcherPage = url.pathname === "/" && !/[?&](syncPanel|helperPanel|fleet)=/.test(url.hash)
+  const launcherPage = url.pathname === "/" && !/[?&](helperPanel|fleet)=/.test(url.hash)
     && !(await page.evaluate(() => !!(window as { __shardxMockEngine?: string }).__shardxMockEngine));
   if (launcherPage) await expect(page.locator("main [data-page-title]")).toBeAttached();
   await waitForIdle(page);

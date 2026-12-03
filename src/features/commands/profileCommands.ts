@@ -1,7 +1,7 @@
 import { t } from "../../shared/i18n";
 import {
   AddIcon, ChangePasswordIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, CopyIcon, DeleteIcon, DownloadIcon, EditIcon, FolderIcon, FolderMinusIconApp, IdCardIcon,
-  PasswordIcon, PeekIcon, PinIconApp, PlayIcon, RegenerateIcon, RemovePasswordIcon, RenameIcon, RouteIcon, StopIcon, SyncIcon, SyncedIcon, SyncOffIcon, TagIcon,
+  PasswordIcon, PeekIcon, PinIconApp, PlayIcon, RegenerateIcon, RemovePasswordIcon, RenameIcon, RouteIcon, StopIcon, SyncedIcon, SyncOffIcon, TagIcon,
   TemplateIcon, UnpinIconApp, UploadIcon,
 } from "../../shared/icons";
 import { syncConnected, useSync } from "../../entities/sync";
@@ -12,7 +12,7 @@ import { toast } from "../../shared/model/toast";
 import { useNav } from "../../shared/model/navigation";
 import { defineCommands, type Command, type RunFrom, type Subject } from "../../shared/commands";
 import {
-  cloneRefusal, findView, folderNamesOf, isProtected, isTeamRow, lockedRefusal, moveRefusal, profileRefusal, resolveId, selectVisible, setContinueByHand, settingsRefusal, startRefusal, syncBlockReason,
+  cloneRefusal, findView, folderNamesOf, isProtected, isTeamRow, lockedRefusal, moveRefusal, profileRefusal, resolveId, selectVisible, setContinueByHand, settingsRefusal, startRefusal,
   useOverviewFolds, useProfile, useProfileUi, viewFolds, type ProfileMeta, type ProfileRight,
 } from "../../entities/profile";
 import { createAnywhereRefusal, inTeam, teamRefusal } from "../../entities/space";
@@ -403,17 +403,6 @@ export const PROFILE_COMMANDS: readonly Command[] = [
     when: oneLocked,
     disabled: stopFirst,
     run: async (s) => { const p = metas(s)[0]; if (p) await removePassword(p); },
-  },
-  {
-    ...LIST, id: "profile.launchSynced", scope: "selection", group: "run", icon: SyncIcon,
-    label: () => t("commands.launchSynced"),
-    surfaces: ["bulkMore", "palette"],
-    when: (s) => s.ids.length >= 2,
-    disabled: (s) => syncBlockReason(s.ids) || metas(s).map((p) => startRefusal(p, true)).find((r) => r !== null)
-      // A protected one starts only on its own: fewer than two left is no group.
-      || (metas(s).filter((p) => !isProtected(p)).length < 2 ? allLocked({ ids: metas(s).filter(isProtected).map((p) => p.id) }) : null),
-    // A cancel is not a failure; the store's own toast names one (M2).
-    run: async (s) => { await data().launchSynced(s.ids); },
   },
   {
     ...LIST, id: "profile.export", scope: "selection", group: "copy", icon: CopyIcon,

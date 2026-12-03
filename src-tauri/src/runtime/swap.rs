@@ -54,29 +54,6 @@ pub struct Layout {
 }
 
 impl Layout {
-    pub fn host(base: PathBuf, key: &str) -> Layout {
-        #[cfg(target_os = "macos")]
-        let (root, binary, marker) = (
-            "ShardX-Mac-arm64",
-            "ShardX.app/Contents/MacOS/ShardX",
-            Marker::MacFramework("ShardX"),
-        );
-        #[cfg(target_os = "windows")]
-        let (root, binary, marker) = ("ShardX-Windows", "chrome.exe", Marker::WinManifest);
-        #[cfg(target_os = "linux")]
-        let (root, binary, marker) = ("ShardX-Linux", "chrome", Marker::None);
-        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-        let (root, binary, marker) = ("ShardX-Engine", "shardx", Marker::None);
-        Layout {
-            base,
-            engine: crate::engine::BrowserEngine::ShardX,
-            root: root.into(),
-            zip_top: root.into(),
-            key: key.into(),
-            binary: binary.into(),
-            marker,
-        }
-    }
 
     pub fn chromix(base: PathBuf, key: &str) -> Layout {
         #[cfg(target_os = "macos")]
@@ -302,19 +279,7 @@ impl Ops {
             holders: Box::new(move |live| {
                 let mut h = os::holders(live, &binary);
                 // Profiles started on this engine count even where the scan cannot see them.
-                let use_bundled = if engine == crate::engine::BrowserEngine::ShardX {
-                    crate::settings::load()
-                        .ok()
-                        .and_then(|s| s.browser_path)
-                        .is_none_or(|p| !std::path::Path::new(&p).exists())
-                } else {
-                    true
-                };
-                let tracked = if use_bundled {
-                    crate::process::Tracker::shared().running_count_for(engine)
-                } else {
-                    0
-                };
+                let tracked = crate::process::Tracker::shared().running_count_for(engine);
                 h.untracked = h.browsers.saturating_sub(tracked);
                 h.browsers = h.browsers.max(tracked);
                 h

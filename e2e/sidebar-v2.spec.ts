@@ -174,7 +174,9 @@ test("All profiles shows its total, which reads running/total only while somethi
   await all.locator("[data-running-of]").hover();
   await expect(page.getByRole("tooltip")).toHaveText("8 profiles, 2 running");
   await expect(page.locator("aside [data-group='folders'] [data-running]")).toHaveCount(0);
-  await mockInvoke(page, "sync_stop", { group: "" });
+  for (const id of await mockRunning(page)) {
+    await mockInvoke(page, "process_kill", { profileId: id });
+  }
   await expect(all.locator("[data-running-of]")).toHaveCount(0);
   await expect(all).toHaveAccessibleName("All profiles 8 profiles");
   await all.locator("[data-total]").hover();
@@ -232,7 +234,10 @@ test("the / and the total hold still when the running count gains a digit (owner
   const before = await place();
   const ids = await page.locator("[role='row'][data-profile-id]").evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.profileId!));
   expect(ids).toHaveLength(12);
-  await mockInvoke(page, "sync_launch", { profileIds: ids, group: "" });
+  const already = await mockRunning(page);
+  await Promise.all(
+    ids.filter((id) => !already.includes(id)).map((profileId) => mockInvoke(page, "launch", { profileId })),
+  );
   await expect(count).toHaveText("12/12");
   expect(await place()).toEqual(before);
 });

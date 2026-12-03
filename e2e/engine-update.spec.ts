@@ -213,7 +213,7 @@ test("Copy details puts the backend's own words on the clipboard", async ({ page
   await open(page);
   await banner(page).getByRole("button", { name: "Copy details" }).click();
   await expect.poll(() => page.evaluate(() => (window as { __shardxMockClipboard?: string }).__shardxMockClipboard))
-    .toMatch(/^The unpacked engine update is missing ShardX\.app\/Contents\/MacOS\/ShardX/);
+    .toMatch(/^The unpacked engine update is missing Chromium\.app\/Contents\/MacOS\/Chromium/);
 });
 
 test("a language change rebuilds the app without starting the update again", async ({ page }) => {

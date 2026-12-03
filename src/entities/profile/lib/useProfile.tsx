@@ -21,7 +21,7 @@ import type { ProfileMeta, ProfileForm } from "../model/types";
 import {
   profileList, profileGet, profileSave, profileDelete, profileClone,
   profileSetPin, profileSetFolder, profileBindProxy, profileImport,
-  processList, processKill, launch, launchCancel, syncLaunch, profileUnlock,
+  processList, processKill, launch, launchCancel, profileUnlock,
   folderAdd, folderDelete, folderRename, cookiesExportToFile, cookiesImport, enrichPicksForPreset,
 } from "../model/api";
 import { fromStored, toStored } from "../model/form";
@@ -223,8 +223,6 @@ export type ProfileStore = {
   /// Folders kept even while no profile is in them (the backend's
   /// folders.rs; the folders of the profiles add to it).
   folderRegistry: string[];
-  /** Group currently being synchronised, or null. */
-  syncGroup: string | null;
 
   init: () => Promise<void>;
   reload: () => Promise<void>;
@@ -295,8 +293,6 @@ export type ProfileStore = {
 
   /** Starts the profiles one by one; returns the ids that did not start. */
   launchMany: (ids: string[]) => Promise<string[]>;
-  /** Launches the profiles as one synchronised group; false when it failed. */
-  launchSynced: (ids: string[]) => Promise<boolean>;
   /** Stops the running ones; returns the ids that did not stop. */
   stopMany: (ids: string[]) => Promise<string[]>;
   /** Moves the profiles to the Trash at once and shows one Undo toast for
@@ -669,7 +665,6 @@ export const useProfile = create<ProfileStore>((set, get) => ({
   failReasons: {},
   arrived: {},
   folderRegistry: [],
-  syncGroup: null,
 
   init: async () => {
     if (get().status === "loading" || get().status === "ready") return;
@@ -1311,56 +1306,6 @@ export const useProfile = create<ProfileStore>((set, get) => ({
     // PC-060, PC-095: the new row comes into view, or the list says it hides it.
     uiBridge.created?.(meta.id);
     return { meta, failed };
-  },
-
-  launchSynced: async (given) => {
-    const ids = await realIds(given);
-    const byId = new Map(get().profiles.map((p) => [p.id, p]));
-    const proxies = get().proxies;
-    // Fix round 1, item 1: a proxy-missing profile must never reach
-    // sync_launch — it would run on this computer's own IP alongside the
-    // rest of the fleet. Same notice and fix as launchMany, then the sync
-    // goes ahead with whoever is left.
-    const missing = ids.filter((id) => { const p = byId.get(id); return !!p && proxyMissing(p, proxies); });
-    if (missing.length > 0) {
-      toast.err(
-        missing.length === 1
-          ? t("useProfile.proxyMissingStart", { name: byId.get(missing[0])!.name })
-          : t("useProfile.proxyMissingStartMany", { n: missing.length }),
-        { action: { label: missing.length === 1 ? t("useProfile.assignProxy") : t("useProfile.assignProxies"), run: () => onAssign?.(missing) } },
-      );
-    }
-    // Open on another computer: never in this fleet; nor a team's it may not start.
-    const leased = sayLeased(ids.map((id) => byId.get(id)).filter((p): p is ProfileMeta => !!p && !missing.includes(p.id)));
-    const left = ids.filter((id) => !missing.includes(id) && !leased.includes(id));
-    // A protected one starts only on its own, with its password.
-    const mayStart = new Set(allowed(get, left, (p, many) => startRefusal(p, many) ?? lockedRefusal(p), (name) => t("useProfile.startFailed", { name })));
-    const held = [...leased, ...left.filter((id) => !mayStart.has(id))];
-    // An id the list doesn't know can't be checked, so it doesn't go either.
-    const startable = ids
-      .map((id) => byId.get(id))
-      .filter((p): p is ProfileMeta => !!p && !missing.includes(p.id) && !held.includes(p.id));
-    // Task 11 fix round 1, item 1 (critical): a synced launch is still a
-    // launch — a no-proxy profile joining the fleet on this computer's own
-    // IP asks first too, same rule as launchMany. Cancel (or Assign, which
-    // only fires with one profile left) drops the whole group: two fleets
-    // starting apart, one held back by the question, is not "synchronised".
-    const choice = await confirmDirect(get, startable);
-    if (choice === "assign") { onAssign?.(startable.map((p) => p.id)); return false; }
-    if (choice === "cancel") return false;
-    const ok = (choice === "skip" ? startable.filter((p) => p.proxy_id || isProtected(p)) : startable).map((p) => p.id);
-    if (ok.length < 2) return false; // nothing left to synchronise
-    // Per launch, not fixed: two fleets must not share session files.
-    const group = `fleet-${Date.now().toString(36)}`;
-    try {
-      const name = await syncLaunch(ok, group);
-      set({ syncGroup: name });
-      toast.ok(t("useProfile.synchronisingProfiles", { n: ok.length }));
-      return true;
-    } catch (e) {
-      toast.fail({ title: t("useProfile.startInSyncFailed", { n: ok.length }), detail: e });
-      return false;
-    }
   },
 
   launchMany: async (ids) => {

@@ -222,8 +222,6 @@ export function teamDoor(state: MockState, cmd: string, args: Record<string, unk
     }
     case "launch":
       return onProfile(args.profileId, "start") ?? lease(args.profileId);
-    case "sync_launch":
-      return null;
     case "automation_launch":
       return onProfile(args.profileId, "start", "cookies") ?? lease(args.profileId);
     // The CDP pass kept with a running profile, judged at each use (space/mod.rs cdp_pass).

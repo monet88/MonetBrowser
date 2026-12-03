@@ -399,8 +399,7 @@ test("with two rows selected, the first group acts on them (O7, IFACE-10)", asyn
   const first = palette(page).getByRole("group").first();
   await expect(first).toHaveAttribute("aria-label", "2 selected");
   for (const name of ["Start", "Stop", "Move to folder", "Edit tags", "Assign proxies", "Move to Trash"]) {
-    // "Start" is a prefix of "Start in sync" (G2), which the group also lists.
-    await expect(first.getByRole("option", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?! in sync)`) })).toBeVisible();
+    await expect(first.getByRole("option", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toBeVisible();
   }
   await expect(first.getByRole("option", { name: /^Move to Trash/ }).locator("kbd")).toHaveText(["⌫"]);
   await first.getByRole("option", { name: "Start", exact: true }).click();

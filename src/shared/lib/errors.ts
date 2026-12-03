@@ -122,7 +122,6 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   // Chromix / Google Chrome engine refusals, migration, and mixed-version cutover.
   [/\bthis profile was moved to chromix\b|\b426 upgrade required\b|\bupdate shardbrowser on this computer to open it\b/i, "errors.sessionMovedToChromix"],
   [/\bthis session was saved for another browser engine\b/i, "errors.sessionWrongEngine"],
-  [/\b(?:start in sync|sync_launch|synchroni[sz]ed launch)\b.*\b(?:chromix|chrome|not supported|not available|refused)\b|\bcannot start profiles in sync\b/i, "errors.syncLaunchUnsupported"],
   [/\bgoogle chrome cannot be installed by shardbrowser\b|\bgoogle chrome is not a managed runtime binary\b/i, "errors.chromeInstallUnsupported"],
   [/\b(?:google )?chrome\b.*\b(?:team profile|team space|not offered for a team)\b|\bteam profiles?\b.*\b(?:google )?chrome\b/i, "errors.chromeTeamRefused"],
   [/\b(?:google )?chrome\b.*\b(?:synced|sync is on|unsynced|cannot be packed|cannot be uploaded)\b|\bsynced profiles?\b.*\b(?:google )?chrome\b/i, "errors.chromeSyncRefused"],
@@ -133,7 +132,7 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bgoogle chrome discovery is unsupported on this platform\b/i, "errors.engineNoPlatform"],
   [/\b(?:google )?chrome\b.*\b(?:cannot honor|does not support|unsupported)\b/i, "errors.chromeCapabilityRefused"],
   [
-    /\b(?:google )?chrome\b.*\b(?:not valid|invalid|failed validation|not a valid|not a file|windows \.exe executable|has no version metadata)\b|\b(?:selected executable is not (?:a valid )?(?:google )?chrome|executable is not google chrome|belongs to shardx or chromix|executable carries no windows version resource|failed to read windows version resource|executable has no stringfileinfo metadata|not a valid windows executable|not a macos mach-o executable|not a valid linux elf executable|info\.plist|unexpected --version output.*google chrome|unreadable google chrome version|(?:failed to (?:run|read)|failed waiting for|timed out running) chrome --version|chrome --version exited with status)\b|\bbundle identifier is .* expected 'com\.google\.chrome'/i,
+    /\b(?:google )?chrome\b.*\b(?:not valid|invalid|failed validation|not a valid|not a file|windows \.exe executable|has no version metadata)\b|\b(?:selected executable is not (?:a valid )?(?:google )?chrome|executable is not google chrome|belongs to (?:shardx or )?chromix|executable carries no windows version resource|failed to read windows version resource|executable has no stringfileinfo metadata|not a valid windows executable|not a macos mach-o executable|not a valid linux elf executable|info\.plist|unexpected --version output.*google chrome|unreadable google chrome version|(?:failed to (?:run|read)|failed waiting for|timed out running) chrome --version|chrome --version exited with status)\b|\bbundle identifier is .* expected 'com\.google\.chrome'/i,
     "errors.chromeInvalid",
   ],
   [/\b(?:google )?chrome\b.*\b(?:not found|not installed|missing|cannot be found|does not exist|path is empty)\b|\bno google chrome executable\b/i, "errors.chromeMissing"],
@@ -188,7 +187,6 @@ const CODES: Readonly<Record<string, string>> = {
   automation_step_unsupported: "errors.automationStepUnsupported",
   session_moved_to_chromix: "errors.sessionMovedToChromix",
   session_wrong_engine: "errors.sessionWrongEngine",
-  sync_launch_unsupported: "errors.syncLaunchUnsupported",
 };
 
 /** The backend's own words, or undefined when there are none to show. */

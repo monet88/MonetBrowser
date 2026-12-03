@@ -8,9 +8,9 @@ use std::sync::Mutex;
 pub struct Settings {
     /// Absolute path to the ShardX executable (legacy ShardX mode only).
     pub browser_path: Option<String>,
-    /// Computer-local browser engine selection ("chromix" | "chrome" | "shardx").
+    /// Computer-local browser engine selection ("chromix" | "chrome").
     /// Stored in `local_root()/engine.json`; never written to `settings.json`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_legacy_engine")]
     pub browser_engine: Option<crate::engine::BrowserEngine>,
     /// Computer-local path to Google Chrome executable when Chrome mode is selected.
     /// Stored in `local_root()/engine.json`; never written to `settings.json`.
@@ -176,9 +176,23 @@ pub fn engine_local_path() -> Result<std::path::PathBuf> {
     Ok(store::local_root()?.join("engine.json"))
 }
 
+fn deserialize_legacy_engine<'de, D>(
+    de: D,
+) -> std::result::Result<Option<crate::engine::BrowserEngine>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw: Option<String> = Option::deserialize(de)?;
+    Ok(match raw.as_deref() {
+        Some("chromix") => Some(crate::engine::BrowserEngine::Chromix),
+        Some("chrome") => Some(crate::engine::BrowserEngine::Chrome),
+        _ => None,
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct EngineLocalPrefs {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_legacy_engine")]
     browser_engine: Option<crate::engine::BrowserEngine>,
     #[serde(default)]
     chrome_path: Option<String>,
@@ -435,6 +449,21 @@ mod tests {
 
         let reloaded = load().unwrap();
         assert_eq!(reloaded.browser_engine, Some(BrowserEngine::Chrome));
+        assert_eq!(reloaded.chrome_path.as_deref(), Some("C:\\Chrome\\chrome.exe"));
+    }
+
+    #[test]
+    fn legacy_shardx_engine_falls_back_to_none_without_dropping_chrome_path() {
+        let _root = store::test_root("settings-legacy-shardx");
+        let engine_path = engine_local_path().unwrap();
+        fs::create_dir_all(engine_path.parent().unwrap()).unwrap();
+        fs::write(
+            &engine_path,
+            r#"{"browser_engine":"shardx","chrome_path":"C:\\Chrome\\chrome.exe"}"#,
+        )
+        .unwrap();
+        let reloaded = load().unwrap();
+        assert_eq!(reloaded.browser_engine, None);
         assert_eq!(reloaded.chrome_path.as_deref(), Some("C:\\Chrome\\chrome.exe"));
     }
 }

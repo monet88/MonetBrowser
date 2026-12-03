@@ -44,7 +44,6 @@ const FP_ID: &str = "live-mac";
 
 fn live_engine_kind() -> crate::engine::BrowserEngine {
     match std::env::var(ENV_ENGINE_KIND).as_deref() {
-        Ok("shardx") => crate::engine::BrowserEngine::ShardX,
         Ok("chrome") => crate::engine::BrowserEngine::Chrome,
         _ => crate::engine::BrowserEngine::Chromix,
     }
@@ -53,11 +52,7 @@ fn live_engine_kind() -> crate::engine::BrowserEngine {
 /// The executable inside an app bundle, or the path as given.
 fn engine_binary(p: &Path) -> PathBuf {
     if p.extension().is_some_and(|e| e == "app") {
-        let chromix = p.join("Contents").join("MacOS").join("Chromium");
-        if chromix.is_file() {
-            return chromix;
-        }
-        p.join("Contents").join("MacOS").join("ShardX")
+        p.join("Contents").join("MacOS").join("Chromium")
     } else {
         p.to_path_buf()
     }
@@ -159,15 +154,11 @@ mod device {
     }
 
     /// The app's setup, the parts a launcher without a window runs.
-    async fn setup(name: &str, engine: &Path, fp: &Path) -> Result<Value, String> {
+    async fn setup(name: &str, _engine: &Path, fp: &Path) -> Result<Value, String> {
         let kind = live_engine_kind();
         let mut st = crate::settings_get()?;
         st.browser_engine = Some(kind);
-        st.browser_path = if kind == crate::engine::BrowserEngine::ShardX {
-            Some(engine.display().to_string())
-        } else {
-            None
-        };
+        st.browser_path = None;
         crate::settings_save(st)?;
         let text = if fp.is_file() {
             std::fs::read_to_string(fp).map_err(|e| format!("{}: {e}", fp.display()))?
@@ -303,7 +294,7 @@ mod device {
             "launch_bus" => {
                 let id = s(&a, "id");
                 let b = crate::bus().await?;
-                let o = crate::launch::launch_profile_synced(&id, true, false, None, b.port, &b.token)
+                let o = crate::launch::launch_profile_with_bus(&id, true, false, b.port, &b.token)
                     .await
                     .map_err(|e| e.to_string())?;
                 Ok(json!({ "pid": o.pid, "ws": o.cdp.map(|c| c.web_socket_debugger_url), "cdp_error": o.cdp_error }))
@@ -511,7 +502,6 @@ mod harness {
 
     pub fn udd_dir_for(data_root: &Path, kind: crate::engine::BrowserEngine, id: &str) -> PathBuf {
         let dir = match kind {
-            crate::engine::BrowserEngine::ShardX => "user-data",
             crate::engine::BrowserEngine::Chromix => "user-data-chromix",
             crate::engine::BrowserEngine::Chrome => "user-data-chrome",
         };
@@ -2106,34 +2096,18 @@ async fn d1(w: &mut World) -> R {
     let id = p["id"].as_str().unwrap_or_default().to_string();
     let udd = harness::udd_dir_for(&w.a.as_ref().unwrap().data(), w.engine_kind, &id);
     let base = w.site_url("");
-    let is_shardx = w.engine_kind == crate::engine::BrowserEngine::ShardX;
-    let mut bus_quit = (false, false);
-    let mut cases: Vec<(&str, &str, u64)> = vec![
+    let cases: Vec<(&str, &str, u64)> = vec![
         ("m0", "Stop (the launcher's)", 0u64),
         ("m1", "SIGINT/Term", 0),
         ("m2", "CDP Browser.close", 0),
         ("m3", "Stop (the launcher's) after 35 s", 35),
     ];
-    if is_shardx {
-        cases.push(("m4", "Stop of a bus start", 0));
-    }
     for (k, how, wait) in cases {
-        let l = w.a().call(if k == "m4" { "launch_bus" } else { "launch" }, json!({ "id": id })).await?;
+        let l = w.a().call("launch", json!({ "id": id })).await?;
         let ws = l["ws"].as_str().ok_or("no CDP")?.to_string();
         let pid = l["pid"].as_u64().unwrap_or(0) as u32;
         w.set_in_browser(&ws, &base, k, "1").await?;
         tokio::time::sleep(Duration::from_secs(wait)).await;
-        if k == "m4" {
-            let t = Instant::now();
-            while !bus_quit.0 && t.elapsed() < Duration::from_secs(15) {
-                bus_quit.0 = w.a().call("bus_quits", json!({ "id": id })).await?.as_bool().unwrap_or(false);
-                if !bus_quit.0 {
-                    tokio::time::sleep(Duration::from_millis(200)).await;
-                }
-            }
-            w.report.note(format!("bus start: the engine offered the quit: {} (after {:?})", bus_quit.0, t.elapsed()));
-        }
-        let log_before = w.a.as_ref().unwrap().log(&w.logs).len();
         let since = w.a().call("now", json!({})).await?.as_u64().unwrap_or(0);
         let t0 = Instant::now();
         match k {
@@ -2160,23 +2134,11 @@ async fn d1(w: &mut World) -> R {
         let on_disk = cookies_on_disk(&udd, "127.0.0.1");
         let kept = on_disk.iter().any(|c| c == &format!("srv_{k}"));
         w.report.note(format!("{how}: closed in {took:?}; srv_{k} on disk: {kept}; store holds {on_disk:?}"));
-        if k == "m4" {
-            let log = w.a.as_ref().unwrap().log(&w.logs);
-            let asked: Vec<&str> = log.get(log_before..).unwrap_or("").lines().filter(|l| l.contains("[tracker]") && l.contains("asked")).collect();
-            bus_quit.1 = asked.iter().any(|l| l.contains("asked to close by the bus quit"));
-            w.report.note(format!("Stop of the bus start, the launcher's log: {asked:?}"));
-        }
     }
     let row = |s: &str| w.report.rows.last().map(|r| r.evidence.iter().any(|e| e.starts_with(s) && e.contains("on disk: true"))).unwrap_or(false);
-    let (stop, int, close, late, bus) = (row("Stop (the launcher's): "), row("SIGINT/Term"), row("CDP Browser.close"), row("Stop (the launcher's) after"), row("Stop of a bus start"));
+    let (stop, int, close, late) = (row("Stop (the launcher's): "), row("SIGINT/Term"), row("CDP Browser.close"), row("Stop (the launcher's) after"));
     w.report.check(stop, "a cookie set just before the launcher's Stop is on disk after it");
     w.report.check(int && close && late, format!("SIGINT/Term kept it: {int}; Browser.close kept it: {close}; Stop after 35 s kept it: {late}"));
-    if is_shardx {
-        w.report.check(
-            bus_quit.0 && bus_quit.1 && bus,
-            format!("a bus start: the engine offered the quit: {}; Stop took it: {}; the cookie on disk: {bus}", bus_quit.0, bus_quit.1),
-        );
-    }
     Ok(())
 }
 
@@ -2936,7 +2898,7 @@ mod win_qual {
                 .as_ref()
                 .is_err_and(|e| {
                     let s = e.to_string();
-                    s.contains("not Google Chrome") || s.contains("belongs to ShardX or Chromix")
+                    s.contains("not Google Chrome") || s.contains("belongs to Chromix")
                 }),
             format!("Chrome rejects Chromix binary as invalid Chrome: {:?}", r_chromix_as_chrome.err()),
         );
@@ -3179,7 +3141,7 @@ mod win_qual {
         // ---- W5: Verified-copy ShardX 158 -> Chromix 157 migration, failure recovery & rollback ----
         report.begin("W5", "Verified-copy ShardX 158 -> Chromix 157 migration (cookies, logins, storage, extension, protected), failure recovery, rollback");
         let p3 = create_local_profile("WinQual ShardX158").await.unwrap();
-        let p3_sx = crate::store::user_data_dir_for(&p3, BrowserEngine::ShardX).unwrap();
+        let p3_sx = crate::store::legacy_user_data_dir(&p3).unwrap();
         std::fs::create_dir_all(p3_sx.join("Default/Local Storage/leveldb")).unwrap();
         std::fs::create_dir_all(p3_sx.join("Default/Extensions/liveext/1.0")).unwrap();
         std::fs::write(p3_sx.join("Default/Preferences"), br#"{"profile":{"name":"sx158"}}"#).unwrap();
@@ -3246,7 +3208,7 @@ mod win_qual {
 
         // Protected ShardX 158 -> Chromix 157 migration:
         let p4 = create_local_profile("WinQual Prot158").await.unwrap();
-        let p4_sx = crate::store::user_data_dir_for(&p4, BrowserEngine::ShardX).unwrap();
+        let p4_sx = crate::store::legacy_user_data_dir(&p4).unwrap();
         std::fs::create_dir_all(p4_sx.join("Default")).unwrap();
         crate::space::local::cookies::import(&p4_sx, &[Cookie {
             domain: "127.0.0.1".into(),
@@ -3261,14 +3223,14 @@ mod win_qual {
         crate::profile_protect(p4.clone(), "eight-plus-chars".into()).await.unwrap();
         crate::profile_migration::ensure_chromix_migrated(&p4, Some("eight-plus-chars")).unwrap();
         report.check(
-            crate::space::local::protect::data_path_for(&p4, BrowserEngine::ShardX).unwrap().is_file()
+            crate::space::local::protect::legacy_data_path(&p4).unwrap().is_file()
                 && crate::space::local::protect::data_path_for(&p4, BrowserEngine::Chromix).unwrap().is_file(),
-            "protected ShardX fixture migrated to protected/<id>.chromix.data with .data intact",
+            "protected legacy fixture migrated to protected/<id>.chromix.data with .data intact",
         );
 
-        // Corrupt ShardX SQLite failure recovery:
+        // Corrupt legacy SQLite failure recovery:
         let p5 = create_local_profile("WinQual Corrupt158").await.unwrap();
-        let p5_sx = crate::store::user_data_dir_for(&p5, BrowserEngine::ShardX).unwrap();
+        let p5_sx = crate::store::legacy_user_data_dir(&p5).unwrap();
         std::fs::create_dir_all(p5_sx.join("Default")).unwrap();
         std::fs::write(p5_sx.join("Default/History"), b"corrupt-sqlite").unwrap();
         let fail_mig = crate::launch::launch_profile(&p5, true, false).await;
@@ -3279,7 +3241,7 @@ mod win_qual {
             format!("corrupt migration refused cleanly without creating Chromix UDD: {:?}", fail_mig.err()),
         );
 
-        // Rollback verification on P3: clear engine selection back to default (ShardX), confirm ShardX and Chromix dirs remain separate.
+        // Isolation verification on P3: clear engine override back to default (Chromix), confirm legacy and Chromix dirs remain separate.
         set_engine(None, None, None).await.unwrap();
         let p3_cx = crate::store::user_data_dir_for(&p3, BrowserEngine::Chromix).unwrap();
         let p3_sx_conn = rusqlite::Connection::open_with_flags(
@@ -3456,9 +3418,7 @@ mod win_qual {
         // have Device B attempt Chromix launch, verify migration aborts cleanly, releases the lease, and keeps rev=1 untouched.
         dev_a.call("switch", json!({ "team": team_id })).await.unwrap();
         dev_b.call("switch", json!({ "team": team_id })).await.unwrap();
-        dev_a.call("set_engine", json!({ "engine": "shardx" })).await.unwrap();
         let pt_abort_row = dev_a.call("create_profile", json!({ "name": "W6 Abort Recovery", "folder": "Qual" })).await.unwrap();
-        dev_a.call("set_engine", json!({ "engine": "chromix" })).await.unwrap();
         let pt_abort = pt_abort_row["id"].as_str().unwrap().to_string();
         let mut corrupt_zip_bytes = Vec::new();
         {

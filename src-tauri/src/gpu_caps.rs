@@ -267,11 +267,8 @@ fn flight() -> &'static Flight {
 /// for the run (an Err at once, so the UI stops waiting); `force` re-asks.
 pub async fn probe(force: bool) -> Result<HostGlCaps> {
     let managed = crate::engine::active_managed_engine();
-    let engine = match managed {
-        crate::engine::BrowserEngine::Chromix => runtime::engine_version_for(managed)
-            .unwrap_or_else(|| runtime::CHROMIX_VERSION.to_string()),
-        _ => runtime::engine_version().unwrap_or_default(),
-    };
+    let engine = runtime::engine_version_for(managed)
+        .unwrap_or_else(|| runtime::CHROMIX_VERSION.to_string());
     let Some(binary) = runtime::binary_for_engine(managed).ok().filter(|b| b.exists()) else {
         // Not remembered: the engine may finish installing later in this run.
         return cached_for(&engine)

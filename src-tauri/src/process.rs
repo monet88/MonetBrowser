@@ -143,7 +143,7 @@ impl Tracker {
             udd,
             exit,
             extensions,
-            crate::engine::BrowserEngine::ShardX,
+            crate::engine::BrowserEngine::Chromix,
             None,
         )
     }

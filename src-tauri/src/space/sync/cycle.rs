@@ -502,9 +502,9 @@ pub(super) fn conflict_copy_for(
         let src_and_dst = if from.join("Default").exists() {
             Some((from, crate::store::user_data_dir_for(&copy, engine)?))
         } else if engine == crate::engine::BrowserEngine::Chromix {
-            let sx = crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)?;
-            if sx.join("Default").exists() {
-                Some((sx, crate::store::user_data_dir_for(&copy, crate::engine::BrowserEngine::ShardX)?))
+            let legacy = crate::store::legacy_user_data_dir_path(id)?;
+            if legacy.join("Default").exists() {
+                Some((legacy, crate::store::legacy_user_data_dir(&copy)?))
             } else {
                 None
             }
@@ -545,8 +545,7 @@ fn has_data(id: &str) -> bool {
         return true;
     }
     engine == crate::engine::BrowserEngine::Chromix
-        && crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)
-            .is_ok_and(|d| d.join("Default").exists())
+        && crate::store::legacy_user_data_dir_path(id).is_ok_and(|d| d.join("Default").exists())
 }
 
 async fn profiles(c: &TeamClient, rows: &[ProfileRow], p: &mut Patch, told: &mut Told) -> Result<(), Stop> {
@@ -782,82 +781,63 @@ async fn sessions() -> Result<(), Stop> {
         if !here || !b.syncs(id) || b.rec("profile", id).is_none() || crate::process::Tracker::shared().is_running(id) {
             continue;
         }
-        let engine = if active == crate::engine::BrowserEngine::Chromix {
-            if crate::store::user_data_dir_path_for(id, active).is_ok_and(|d| d.join("Default").exists()) {
-                active
-            } else if crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)
-                .is_ok_and(|d| d.join("Default").exists())
-            {
-                crate::engine::BrowserEngine::ShardX
-            } else {
+        let has_chromix =
+            crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::Chromix)
+                .is_ok_and(|d| d.join("Default").exists());
+        if !has_chromix {
+            let has_legacy = crate::store::legacy_user_data_dir_path(id)
+                .is_ok_and(|d| d.join("Default").exists());
+            if !has_legacy {
                 continue;
             }
-        } else {
-            active
-        };
-        let Ok(udd) = local::profile::user_data_dir_for(id, engine) else { continue };
-        let name = local::profile::load_raw(id).map(|s| remote::name_of(&s)).unwrap_or_default();
-        match super::super::open::upload_own_for(&place.team_id, id, &name, udd, s.rev, engine).await {
-            Ok(super::super::open::Outcome::UpgradeRequired(_))
-                if active == crate::engine::BrowserEngine::Chromix
-                    && engine == crate::engine::BrowserEngine::ShardX =>
-            {
-                eprintln!("[sync] {id}: server requires format 2; migrating local ShardX data for Chromix upload");
-                let mig_id = id.to_string();
-                let mig_res = tokio::task::spawn_blocking(move || {
-                    crate::profile_migration::ensure_chromix_migrated(&mig_id, None)
-                })
-                .await
-                .map_err(|e| anyhow::anyhow!("migration task panicked: {e}"))
-                .and_then(|r| r);
-                match mig_res {
-                    Ok(()) => {
-                        if let Ok(chromix_udd) =
-                            local::profile::user_data_dir_for(id, crate::engine::BrowserEngine::Chromix)
-                        {
-                            match super::super::open::upload_own_for(
-                                &place.team_id,
-                                id,
-                                &name,
-                                chromix_udd,
-                                s.rev,
-                                crate::engine::BrowserEngine::Chromix,
-                            )
-                            .await
-                            {
-                                Ok(outcome) => eprintln!("[sync] {id}: migrated session {outcome:?}"),
-                                Err(e) => match super::super::error::find(&e) {
-                                    Some(super::super::error::CmdError::Offline(why)) => {
-                                        return Err(TeamError::Offline(why.clone()).into());
-                                    }
-                                    _ => eprintln!("[sync] {id}: migrated session not sent now: {e:#}"),
-                                },
-                            }
+            eprintln!("[sync] {id}: migrating legacy profile data for Chromix upload");
+            let mig_id = id.to_string();
+            let mig_res = tokio::task::spawn_blocking(move || {
+                crate::profile_migration::ensure_chromix_migrated(&mig_id, None)
+            })
+            .await
+            .map_err(|e| anyhow::anyhow!("migration task panicked: {e}"))
+            .and_then(|r| r);
+            if let Err(e) = mig_res {
+                eprintln!("[sync] {id}: migration before sync upload failed: {e:#}");
+                let msg = format!("{e:#}");
+                let permanent = msg.contains(local::cookies::V20_ABE_ERROR)
+                    || msg.contains("App-Bound Encryption")
+                    || msg.contains("SQLite integrity check failed")
+                    || msg.contains("missing the cookies table");
+                if permanent {
+                    crate::notify_warning(format!(
+                        "{}: this profile was moved to Chromix, and its local data could not be converted ({msg}).",
+                        local::profile::load_raw(id).map(|p| remote::name_of(&p)).unwrap_or_default()
+                    ));
+                    let _ = book::change(|b| {
+                        if let Some(sess) = b.sessions.get_mut(id) {
+                            sess.dirty = false;
                         }
-                    }
-                    Err(e) => {
-                        eprintln!("[sync] {id}: migration before sync upload failed: {e:#}");
-                        let msg = format!("{e:#}");
-                        let permanent = msg.contains(local::cookies::V20_ABE_ERROR)
-                            || msg.contains("App-Bound Encryption")
-                            || msg.contains("SQLite integrity check failed")
-                            || msg.contains("missing the cookies table");
-                        if permanent {
-                            crate::notify_warning(format!(
-                                "{name}: this profile was moved to Chromix, and its local data could not be converted ({msg})."
-                            ));
-                            let _ = book::change(|b| {
-                                if let Some(sess) = b.sessions.get_mut(id) {
-                                    sess.dirty = false;
-                                }
-                            });
-                        }
-                    }
+                    });
                 }
+                continue;
             }
+        }
+        let Ok(udd) = local::profile::user_data_dir_for(id, crate::engine::BrowserEngine::Chromix) else {
+            continue;
+        };
+        let name = local::profile::load_raw(id).map(|s| remote::name_of(&s)).unwrap_or_default();
+        match super::super::open::upload_own_for(
+            &place.team_id,
+            id,
+            &name,
+            udd,
+            s.rev,
+            crate::engine::BrowserEngine::Chromix,
+        )
+        .await
+        {
             Ok(outcome) => eprintln!("[sync] {id}: session {outcome:?}"),
             Err(e) => match super::super::error::find(&e) {
-                Some(super::super::error::CmdError::Offline(why)) => return Err(TeamError::Offline(why.clone()).into()),
+                Some(super::super::error::CmdError::Offline(why)) => {
+                    return Err(TeamError::Offline(why.clone()).into());
+                }
                 _ => eprintln!("[sync] {id}: session not sent now: {e:#}"),
             },
         }

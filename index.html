@@ -20,7 +20,7 @@
         // Should the app's code never run, the window shows anyway.
         try {
           var tauri = window.__TAURI_INTERNALS__;
-          if (tauri && !/[?&](syncPanel|helperPanel|fleet)=/.test(location.hash)) {
+          if (tauri && !/[?&](helperPanel|fleet)=/.test(location.hash)) {
             setTimeout(function () {
               tauri.invoke("plugin:window|show", { label: "main" }).catch(function () {});
             }, 4000);

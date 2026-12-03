@@ -114,7 +114,7 @@
      widths still read the rem: Tailwind's container
      sizes (the Tooltip's `max-w-xs`, the Modal's default `max-w-lg`,
      ConfirmHost's `max-w-md`), ExtensionPicker's `max-w-[13rem]`,
-     SyncPanel's `max-w-[9rem]` and the dialogs'
+     and the dialogs'
      `max-w-[calc(var(--viewport-w)-2rem)]`. UI text is 13/20 (O1, TYPE-02);
      the type roles set everything else. */
   html {

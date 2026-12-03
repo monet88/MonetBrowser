@@ -12,12 +12,9 @@ use std::sync::OnceLock;
 use tauri::{Emitter, Manager, Window};
 use tokio::io::AsyncWriteExt;
 
-mod caps;
 mod os;
 mod swap;
 
-// A launch asks the engine binary whether it still needs --disable-extensions-except.
-pub(crate) use caps::loads_extensions_alone as engine_loads_extensions_alone;
 // Extension updates measure the same disk before unpacking.
 pub(crate) use os::free_bytes;
 
@@ -34,8 +31,6 @@ const MANIFEST_URL: &str =
 /// check, while waiting costs the operator a launcher that looks stuck.
 const MANIFEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
 const LAUNCHER_RELEASE_REPO: &str = "ProxyShard/ShardBrowser";
-/// Chromium version baked into the current ShardX bundle (used for Mac Framework path).
-pub const CHROMIUM_VERSION: &str = "158.0.8127.36";
 /// Pinned Chromix Chromium version.
 pub const CHROMIX_VERSION: &str = "157.0.8103.78";
 const BUNDLED_MANIFEST_JSON: &str = include_str!("../../runtime.json");
@@ -48,12 +43,8 @@ fn active_managed_engine() -> BrowserEngine {
     crate::engine::active_managed_engine()
 }
 
-pub fn chromium_version_for(engine: BrowserEngine) -> &'static str {
-    match engine {
-        BrowserEngine::Chromix => CHROMIX_VERSION,
-        BrowserEngine::ShardX => CHROMIUM_VERSION,
-        BrowserEngine::Chrome => chromium_version_for(crate::engine::default_engine()),
-    }
+pub fn chromium_version_for(_engine: BrowserEngine) -> &'static str {
+    CHROMIX_VERSION
 }
 
 pub fn active_chromium_version() -> &'static str {
@@ -69,33 +60,6 @@ pub struct ArchiveSpec {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct PlatformSpec {
     pub browser: ArchiveSpec,
-}
-
-/// Archives required for this host; None on unsupported platforms.
-pub fn host_spec() -> Option<PlatformSpec> {
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    return Some(PlatformSpec {
-        browser: ArchiveSpec {
-            key: "ShardX-Mac-arm64.zip".into(),
-            label: "ShardBrowser engine (macOS arm64)".into(),
-        },
-    });
-    #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-    return Some(PlatformSpec {
-        browser: ArchiveSpec {
-            key: "ShardX-Windows.zip".into(),
-            label: "ShardBrowser engine (Windows x64)".into(),
-        },
-    });
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    return Some(PlatformSpec {
-        browser: ArchiveSpec {
-            key: "ShardX-Linux.zip".into(),
-            label: "ShardBrowser engine (Linux x64)".into(),
-        },
-    });
-    #[allow(unreachable_code)]
-    None
 }
 
 fn chromix_platform_key() -> Option<&'static str> {
@@ -126,7 +90,6 @@ fn chromix_label() -> &'static str {
 
 fn host_spec_for(engine: BrowserEngine, remote: Option<&ChromixManifest>) -> Option<PlatformSpec> {
     match engine {
-        BrowserEngine::ShardX => host_spec(),
         BrowserEngine::Chromix => {
             let cm = remote.cloned().or_else(bundled_chromix_manifest)?;
             let ps = chromix_platform_spec(&cm)?;
@@ -153,7 +116,7 @@ pub fn runtime_dir() -> Result<PathBuf> {
         .join("runtime"))
 }
 
-/// Live executable path for a managed engine (`ShardX` or `Chromix`).
+/// Live executable path for the managed engine (`Chromix`).
 pub fn binary_for_engine(engine: BrowserEngine) -> Result<PathBuf> {
     if engine == BrowserEngine::Chrome {
         anyhow::bail!("Google Chrome is not a managed runtime binary");
@@ -170,73 +133,20 @@ fn manifest_path() -> Result<PathBuf> {
     Ok(runtime_dir()?.join("manifest.json"))
 }
 
-/// Top-level dir (under runtime_dir) the engine archive extracts into. Replaced
-/// whole on an update (swap.rs), so no file of the previous version lingers.
-fn engine_root_dir() -> &'static str {
-    #[cfg(target_os = "macos")]
-    return "ShardX-Mac-arm64";
-    #[cfg(target_os = "windows")]
-    return "ShardX-Windows";
-    #[cfg(target_os = "linux")]
-    return "ShardX-Linux";
-    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-    return "ShardX-Engine";
-}
-
 // Bundled fingerprint library (cross-platform); seeds fingerprints dir on first run.
 const FINGERPRINTS_ARCHIVE_KEY: &str = "ShardX-Fingerprints.zip";
 const FINGERPRINTS_TOP_DIR: &str = "shardx-fingerprints";
 
-/// An engine descriptor profiles are migrated to.
-#[derive(Serialize, Deserialize, Clone, Debug, Default)]
-struct EngineTarget {
-    chromium_version: String,
-    grease_brand: Option<String>,
-    grease_version: Option<String>,
-    tls: Option<serde_json::Value>,
-    /// What a phone profile reports instead (see `RemoteManifest`).
-    #[serde(default)]
-    android_chromium_version: Option<String>,
-    /// What a desktop profile reports, by the OS it claims (see `RemoteManifest`).
-    #[serde(default)]
-    desktop_chromium_versions: Option<DesktopVersions>,
-}
-
 /// The Chrome build each desktop OS is being shipped, keyed as `navigator.platform` names it
 /// ("macOS", "Windows", "Linux"). Google can ship one major under several builds: 158 went
 /// out as 158.0.8127.37 for macOS and Windows and 158.0.8127.36 for Linux.
+#[cfg(test)]
 type DesktopVersions = std::collections::BTreeMap<String, String>;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 struct Manifest {
-    browser_etag: Option<String>,
     widevine_etag: Option<String>,
     fingerprints_etag: Option<String>,
-    /// Chromium version the *already-created* profiles were last migrated to.
-    /// Lets us bump saved profiles' UA + client_hints when the engine updates,
-    /// independent of the fingerprint-library seed.
-    #[serde(default)]
-    applied_chromium_version: Option<String>,
-    /// Signature (`<version>|<grease_brand>|<grease_version>`) of the engine
-    /// descriptor the profiles/fingerprints were last migrated against. Migration
-    /// re-runs whenever this changes — so adding grease (or any future field) to
-    /// the manifest auto-triggers a re-migration even for users already on the
-    /// current `applied_chromium_version`. No bump-the-constant ceremony.
-    #[serde(default)]
-    applied_signature: Option<String>,
-    /// What the profiles were last migrated to, kept for protected ones: migrated when unlocked (#127).
-    #[serde(default)]
-    applied_target: Option<EngineTarget>,
-    /// Build stamp of the archive currently extracted; the fallback for
-    /// archives that carry no `shardx-build` file.
-    #[serde(default)]
-    installed_engine_build: Option<String>,
-    /// Chromium version of the engine binary currently extracted on disk.
-    /// The engine update is detected by comparing THIS to the manifest's
-    /// `chromium_version` — robust where the etag check failed (e.g. a user who
-    /// updated the app but whose stored etag already matched).
-    #[serde(default)]
-    installed_chromium_version: Option<String>,
     /// Verified SHA-256 hex digest of the installed Chromix archive.
     #[serde(default)]
     chromix_sha256: Option<String>,
@@ -286,7 +196,6 @@ fn installed_engine_version_for(engine: BrowserEngine) -> Option<String> {
 fn layout_for_spec(engine: BrowserEngine, spec: &PlatformSpec) -> Option<swap::Layout> {
     let base = runtime_dir().ok()?;
     match engine {
-        BrowserEngine::ShardX => Some(swap::Layout::host(base, &spec.browser.key)),
         BrowserEngine::Chromix => Some(swap::Layout::chromix(base, &spec.browser.key)),
         BrowserEngine::Chrome => None,
     }
@@ -329,7 +238,7 @@ pub const UPDATING: &str = "The ShardBrowser engine is being updated. Try again 
 /// between the two renames of an update, or its record saved if it died just
 /// after; leftovers removed in the background.
 pub fn recover_at_start() {
-    let layouts: Vec<(BrowserEngine, swap::Layout)> = [BrowserEngine::ShardX, BrowserEngine::Chromix]
+    let layouts: Vec<(BrowserEngine, swap::Layout)> = [BrowserEngine::Chromix]
         .into_iter()
         .filter_map(|e| layout_for(e).map(|l| (e, l)))
         .collect();
@@ -371,19 +280,10 @@ fn recover_swap(layout: &swap::Layout, engine: BrowserEngine) {
 
 /// The engine a swap put in, as the manifest keeps it.
 fn apply_record_for(engine: BrowserEngine, m: &mut Manifest, r: &swap::Record) {
-    match engine {
-        BrowserEngine::Chromix => {
-            m.chromix_sha256 = Some(r.etag.clone());
-            if r.version.is_some() {
-                m.chromix_version = r.version.clone();
-            }
-        }
-        BrowserEngine::ShardX | BrowserEngine::Chrome => {
-            m.browser_etag = Some(r.etag.clone());
-            if r.version.is_some() {
-                m.installed_chromium_version = r.version.clone();
-            }
-            m.installed_engine_build = r.build.clone();
+    if engine == BrowserEngine::Chromix {
+        m.chromix_sha256 = Some(r.etag.clone());
+        if r.version.is_some() {
+            m.chromix_version = r.version.clone();
         }
     }
 }
@@ -483,18 +383,6 @@ mod gate_tests {
 /// from a previous version (a leftover `<old>.manifest` made Windows re-download
 /// forever). On-disk detection is the fallback for legacy installs that predate
 /// `installed_chromium_version`.
-/// Build stamp on disk: `<engine>/shardx-build` when the archive ships one,
-/// else what was recorded at install time.
-fn installed_engine_build(local: &Manifest) -> Option<String> {
-    let from_disk = runtime_dir()
-        .ok()
-        .map(|base| base.join(engine_root_dir()).join("shardx-build"))
-        .and_then(|p| fs::read_to_string(p).ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    from_disk.or_else(|| local.installed_engine_build.clone())
-}
-
 /// The managed engine build on disk for `engine`.
 pub fn engine_version_for(engine: BrowserEngine) -> Option<String> {
     effective_installed_version_for(engine, &load_manifest())
@@ -506,18 +394,11 @@ pub fn engine_version() -> Option<String> {
     engine_version_for(active_managed_engine())
 }
 
-fn effective_installed_version_for(engine: BrowserEngine, local: &Manifest) -> Option<String> {
-    match engine {
-        BrowserEngine::Chromix => local
-            .chromix_version
-            .clone()
-            .or_else(|| installed_engine_version_for(BrowserEngine::Chromix)),
-        BrowserEngine::ShardX => local
-            .installed_chromium_version
-            .clone()
-            .or_else(|| installed_engine_version_for(BrowserEngine::ShardX)),
-        BrowserEngine::Chrome => effective_installed_version_for(crate::engine::default_engine(), local),
-    }
+fn effective_installed_version_for(_engine: BrowserEngine, local: &Manifest) -> Option<String> {
+    local
+        .chromix_version
+        .clone()
+        .or_else(|| installed_engine_version_for(BrowserEngine::Chromix))
 }
 
 fn load_manifest() -> Manifest {
@@ -581,33 +462,6 @@ pub struct RuntimeStatus {
 #[derive(Default)]
 struct RemoteManifest {
     archives: std::collections::HashMap<String, String>,
-    chromium_version: Option<String>,
-    /// GREASE brand/version the engine emits in `sec-ch-ua`. Not derivable from
-    /// the version number (it rotates per major release), so it travels in the
-    /// manifest as data — migration writes it into every profile/fingerprint.
-    grease_brand: Option<String>,
-    grease_version: Option<String>,
-    /// TLS ClientHello shape for this engine build — currently
-    /// `signature_algorithms` / `cipher_suites`.  Travels as data for the same
-    /// reason GREASE does: it changes with the Chromium major (152 added the
-    /// ML-DSA post-quantum signature schemes 0x0904-0x0906) and cannot be
-    /// derived from the version number.  A profile still advertising the
-    /// previous release's list under the new user agent is a JA4 mismatch a
-    /// detector reads straight out of `ja4_r`.
-    tls: Option<serde_json::Value>,
-    /// Which build of the engine archive this is, apart from its Chromium
-    /// version. Not the manifest-wide `revision`, which also moves for a TLS
-    /// or GREASE edit — those want a migration, not a fresh download.
-    engine_build: Option<String>,
-    /// Lowest launcher version this engine build can be driven by; absent means
-    /// any. An older launcher gets a browser it cannot configure.
-    min_launcher_version: Option<String>,
-    /// The Chrome for Android build of the same major, which phone profiles
-    /// report: Android ships its own build numbers, and a phone with a desktop one is a build no phone has.
-    android_chromium_version: Option<String>,
-    /// The build each desktop OS reports, when it is not `chromium_version`, which stays the
-    /// engine's own version: it is what an installed engine is compared to.
-    desktop_chromium_versions: Option<DesktopVersions>,
     /// Pinned Chromix release metadata (falling back to bundled `runtime.json`).
     chromix: Option<ChromixManifest>,
 }
@@ -649,7 +503,6 @@ async fn fetch_manifest_at(url: &str, budget: std::time::Duration) -> RemoteMani
                     .collect()
             })
             .unwrap_or_default();
-        let str_field = |k: &str| v.get(k).and_then(|s| s.as_str()).map(String::from);
         let chromix = v
             .get("chromix")
             .and_then(|c| serde_json::from_value::<ChromixManifest>(c.clone()).ok())
@@ -657,27 +510,6 @@ async fn fetch_manifest_at(url: &str, budget: std::time::Duration) -> RemoteMani
             .or_else(bundled_chromix_manifest);
         Some(RemoteManifest {
             archives,
-            chromium_version: str_field("chromium_version"),
-            grease_brand: str_field("grease_brand"),
-            grease_version: str_field("grease_version"),
-            android_chromium_version: str_field("android_chromium_version"),
-            desktop_chromium_versions: v
-                .get("desktop_chromium_versions")
-                .and_then(|m| m.as_object())
-                .map(|o| {
-                    o.iter()
-                        .filter_map(|(k, val)| val.as_str().map(|s| (k.clone(), s.to_string())))
-                        .collect::<DesktopVersions>()
-                })
-                .filter(|m| !m.is_empty()),
-            tls: v.get("tls").filter(|t| t.is_object()).cloned(),
-            // Written as a number or a string; both mean the same thing.
-            engine_build: v.get("engine_build").and_then(|b| match b {
-                serde_json::Value::String(s) => Some(s.clone()),
-                serde_json::Value::Number(n) => Some(n.to_string()),
-                _ => None,
-            }),
-            min_launcher_version: str_field("min_launcher_version"),
             chromix,
         })
     }
@@ -705,7 +537,7 @@ mod manifest_fetch_tests {
         held.abort();
 
         assert!(m.archives.is_empty(), "a silent server must not yield archives");
-        assert!(m.chromium_version.is_none());
+        assert!(m.chromix.is_none());
         assert!(waited < budget * 10, "the fetch waited {waited:?} on a silent server");
     }
 }
@@ -717,6 +549,7 @@ mod manifest_fetch_tests {
 /// `grease_version` / `grease_full_version` (from the manifest, since GREASE
 /// can't be derived from the version number). Leaves platform_version,
 /// architecture, webgl, etc. intact. Returns the number of files changed.
+#[cfg(test)]
 fn migrate_dir_to(
     dir: &Path,
     chromium_version: &str,
@@ -747,6 +580,7 @@ fn migrate_dir_to(
 }
 
 /// One profile's config brought to the engine descriptor; whether it changed.
+#[cfg(test)]
 fn migrate_value(
     cfg: &mut serde_json::Value,
     chromium_version: &str,
@@ -856,6 +690,7 @@ const CHROME_BRAND: &str = "Google Chrome";
 
 /// Names the brand on a phone profile that names none: Android templates lacked it, and the
 /// brand list then held only "Chromium" and GREASE. A brand the profile names stays.
+#[cfg(test)]
 fn add_chrome_brand(cfg: &mut serde_json::Value) -> bool {
     if !cfg.as_object().is_some_and(crate::space::profile::claims_mobile) {
         return false;
@@ -877,6 +712,7 @@ const APPLE_M2_WEBGPU_ADDED: &[&str] = &["atomic-vec2u-min-max"];
 
 /// Adds `APPLE_WEBGPU_ADDED` (and from M2 on `APPLE_M2_WEBGPU_ADDED`) to an Apple M-series
 /// `webgpu.features`; touches nothing else. An absent or empty list means "the host's own".
+#[cfg(test)]
 fn add_apple_webgpu_features(cfg: &mut serde_json::Value) -> bool {
     let generation: Option<u32> = cfg
         .pointer("/webgl/renderer")
@@ -1093,42 +929,10 @@ mod apple_webgpu_tests {
 /// copied across by name, and only where the profile carries none of its own. A
 /// fingerprint the operator brought in themselves has no library entry under
 /// that name and is left exactly as it is, save a phone's fixes (#131), which need no template.
-fn adopt_library_fields(dir: &Path) -> Result<usize> {
-    // No early out on an empty library: a phone's fixes need none.
-    let lib = library_by_key();
-    let mut n = 0usize;
-    for ent in fs::read_dir(dir)?.flatten() {
-        let p = ent.path();
-        if p.extension().and_then(|s| s.to_str()) != Some("json") {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&p) else { continue };
-        let Ok(mut cfg) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
-        // Sealed: matched by its name alone it would gain readable keys; done when it is unlocked.
-        if cfg.pointer("/_meta/lock").is_some() {
-            continue;
-        }
-        if adopt_value(&mut cfg, &lib)
-            && fs::write(&p, serde_json::to_string_pretty(&cfg).unwrap_or(text)).is_ok()
-        {
-            n += 1;
-        }
-    }
-    Ok(n)
-}
-
-fn library_by_key() -> std::collections::HashMap<String, serde_json::Value> {
-    let mut lib = std::collections::HashMap::new();
-    for e in crate::fingerprints::list_all().unwrap_or_default() {
-        // By library id first: it survives the operator renaming the profile,
-        // which the name does not.
-        lib.insert(e.id, e.payload.clone());
-        lib.entry(e.label).or_insert(e.payload);
-    }
-    lib
-}
+// (dead shardx library adoption / migration helpers removed)
 
 /// The library's newer keys put into one profile's config; whether it changed.
+#[cfg(test)]
 fn adopt_value(cfg: &mut serde_json::Value, lib: &std::collections::HashMap<String, serde_json::Value>) -> bool {
     {
         let key = cfg
@@ -1190,6 +994,7 @@ fn adopt_value(cfg: &mut serde_json::Value, lib: &std::collections::HashMap<Stri
 
 /// The battery the library pinned on every desktop template until 18.11: plugged in and full,
 /// the one state a machine without a battery reports.
+#[cfg(test)]
 fn is_desktop_battery(b: Option<&serde_json::Value>) -> bool {
     let Some(b) = b.and_then(|v| v.as_object()) else { return false };
     let num = |k: &str| b.get(k).and_then(|v| v.as_f64());
@@ -1198,8 +1003,7 @@ fn is_desktop_battery(b: Option<&serde_json::Value>) -> bool {
         && num("charging_time") == Some(0.0)
 }
 
-/// A laptop profile still carrying that battery takes the template's `{"laptop": true}`; the
-/// engine then picks its own state from the profile's seed.
+#[cfg(test)]
 fn adopt_laptop_battery(cfg: &mut serde_json::Value, src: &serde_json::Value) -> bool {
     let laptop = src.pointer("/battery/laptop").and_then(|v| v.as_bool()) == Some(true);
     if !laptop || !is_desktop_battery(cfg.get("battery")) {
@@ -1211,6 +1015,7 @@ fn adopt_laptop_battery(cfg: &mut serde_json::Value, src: &serde_json::Value) ->
 
 /// MacBook Air 15" templates claimed 1680x1050, which that panel does not offer by default;
 /// they now claim 1710x1112. A profile with the old size moves, its window with it.
+#[cfg(test)]
 fn adopt_air15_screen(cfg: &mut serde_json::Value, src: &serde_json::Value) -> bool {
     let size = |v: &serde_json::Value| {
         (v.pointer("/screen/width").and_then(|x| x.as_i64()), v.pointer("/screen/height").and_then(|x| x.as_i64()))
@@ -1254,6 +1059,7 @@ pub(crate) fn retired_successor(id: &str) -> Option<&'static str> {
 
 /// Linux templates claimed Vulkan until 20.11, which Chrome on Linux never reports (it draws through GLX):
 /// such a profile, or one from a retired template, takes the template's whole WebGL block.
+#[cfg(test)]
 fn adopt_linux_gl_webgl(cfg: &mut serde_json::Value, src: &serde_json::Value, successor: Option<&str>) -> bool {
     let renderer = |v: &serde_json::Value| v.pointer("/webgl/renderer").and_then(|x| x.as_str()).unwrap_or("").to_string();
     let (have, want) = (renderer(cfg), renderer(src));
@@ -1297,6 +1103,7 @@ fn adopt_linux_gl_webgl(cfg: &mut serde_json::Value, src: &serde_json::Value, su
 
 /// WebGL extensions and getParameter answers the template gained for the same GPU (Chrome 158
 /// added WEBGL_shader_pixel_local_storage and its two limits): added, never removed or changed.
+#[cfg(test)]
 fn adopt_webgl_extensions(cfg: &mut serde_json::Value, src: &serde_json::Value) -> bool {
     if cfg.pointer("/webgl/renderer").is_none() || cfg.pointer("/webgl/renderer") != src.pointer("/webgl/renderer") {
         return false;
@@ -1340,6 +1147,7 @@ const PHONE_GL_MAKERS: &[&str] = &["Qualcomm", "ARM"];
 /// workers scale past twice it, which a 2-core claim on any modern computer
 /// does. The library's 2-core Windows templates were raised to 4 (the low-end
 /// Pentium, Celeron and APU machines they describe run 4 threads).
+#[cfg(test)]
 fn adopt_desktop_min_cores(cfg: &mut serde_json::Value) -> bool {
     if cfg.as_object().is_some_and(crate::space::profile::claims_mobile) {
         return false;
@@ -1353,8 +1161,7 @@ fn adopt_desktop_min_cores(cfg: &mut serde_json::Value) -> bool {
     }
 }
 
-/// A phone's bare WebGL vendor/renderer in the ANGLE form Chrome on Android reports (#131):
-/// "Qualcomm" / "Adreno (TM) 619" become "Google Inc. (Qualcomm)" / "ANGLE (Qualcomm, Adreno (TM) 619, OpenGL ES 3.2)".
+#[cfg(test)]
 fn adopt_phone_angle_webgl(cfg: &mut serde_json::Value) -> bool {
     if !cfg.as_object().is_some_and(crate::space::profile::claims_mobile) {
         return false;
@@ -1383,6 +1190,7 @@ fn adopt_phone_angle_webgl(cfg: &mut serde_json::Value) -> bool {
 /// A phone's platform_version that is no Android release (a desktop's, carried over by a template
 /// pick before #131) becomes its template's, else that of a template of the same model; else it
 /// stays. Never the user agent's: Chrome 158 on Android always says "Android 10" there.
+#[cfg(test)]
 fn adopt_phone_platform_version(
     cfg: &mut serde_json::Value,
     src: Option<&serde_json::Value>,
@@ -1653,171 +1461,19 @@ mod adopt_tests {
     }
 }
 
-/// Migrate both the saved profiles AND the fingerprint library (bundled +
-/// user-added) to `chromium_version`. Bundled templates are already at the new
-/// version after the seed; user-added fingerprints get their UA + client_hints
-/// bumped here (their custom fields are preserved).
-fn migrate_all_to(
-    chromium_version: &str,
-    grease_brand: Option<&str>,
-    grease_version: Option<&str>,
-    tls: Option<&serde_json::Value>,
-    android_version: Option<&str>,
-    desktop_versions: Option<&DesktopVersions>,
-) -> usize {
-    let mut n = 0;
-    if let Ok(d) = crate::store::profiles_dir() {
-        n += migrate_dir_to(&d, chromium_version, grease_brand, grease_version, tls, android_version, desktop_versions)
-            .unwrap_or(0);
-        n += adopt_library_fields(&d).unwrap_or(0);
-    }
-    if let Ok(d) = crate::store::fingerprints_dir() {
-        n += migrate_dir_to(&d, chromium_version, grease_brand, grease_version, tls, android_version, desktop_versions)
-            .unwrap_or(0);
-    }
-    n
-}
-
-/// A protected profile's config, unlocked for a start, brought to the engine its file could not be
-/// migrated to while sealed. Whether it changed; the caller seals it again.
-pub fn migrate_unlocked(cfg: &mut serde_json::Value) -> bool {
-    if active_engine_safe() != BrowserEngine::ShardX {
-        return false;
-    }
-    let Some(t) = load_manifest().applied_target else { return false };
-    let moved = migrate_value(
-        cfg,
-        &t.chromium_version,
-        t.grease_brand.as_deref(),
-        t.grease_version.as_deref(),
-        t.tls.as_ref(),
-        t.android_chromium_version.as_deref(),
-        t.desktop_chromium_versions.as_ref(),
-    );
-    let adopted = adopt_value(cfg, &library_by_key());
-    moved || adopted
-}
-
-/// Raised when `migrate_dir_to` or `adopt_value` learns a new fix, so a launcher update reruns
-/// it once even on a manifest it has already applied. 6: laptop battery, Air 15" screen, WebGL
-/// extensions the template gained. 7: a phone's WebGL in the ANGLE form, its platform_version an
-/// Android release (#131). 9: Linux WebGL in the GLX form Chrome 158 reports, Cedar retired.
-const MIGRATION_REV: u32 = 9;
-
-/// What a migration was applied for; the install path and the start share it.
-fn migration_signature(target: &str, m: &RemoteManifest) -> String {
-    let mut sig = format!(
-        "{target}|{}|{}|{}|{}|m{MIGRATION_REV}",
-        m.grease_brand.as_deref().unwrap_or(""),
-        m.grease_version.as_deref().unwrap_or(""),
-        m.tls.as_ref().map(|t| t.to_string()).unwrap_or_default(),
-        m.engine_build.as_deref().unwrap_or(""),
-    );
-    // Appended only when set, so a manifest without it keeps the signature it had.
-    if let Some(a) = m.android_chromium_version.as_deref() {
-        sig.push_str(&format!("|a{a}"));
-    }
-    if let Some(d) = m.desktop_chromium_versions.as_ref() {
-        let joined: Vec<String> = d.iter().map(|(os, v)| format!("{os}={v}")).collect();
-        sig.push_str(&format!("|d{}", joined.join(",")));
-    }
-    sig
-}
-
-/// Startup hook: migrate saved profiles + the fingerprint library (bundled +
-/// user-added) to the manifest's engine descriptor when not already done. One
-/// GitHub-manifest GET (never S3). Guarded by `migration_signature`, so a change
-/// to any manifest field it covers, or to `MIGRATION_REV`, re-triggers migration
-/// even for users already on the current version. Also covers users whose
-/// engine auto-updated via the etag path without an explicit install.
-pub async fn ensure_profiles_migrated() {
-    if active_engine_safe() != BrowserEngine::ShardX {
-        return;
-    }
-    let m = fetch_manifest().await;
-    let Some(target) = m.chromium_version.clone() else { return };
-    // TLS is part of the signature: without it a manifest that changes only
-    // the ClientHello shape would be a no-op for anyone already on this
-    // version, and their profiles would keep the previous release's JA4.
-    // engine_build is in the signature too: a release that keeps the Chromium
-    // version but changes what the engine does would otherwise migrate nobody.
-    let sig = migration_signature(&target, &m);
-    let mut local = load_manifest();
-    if local.applied_signature.as_deref() == Some(sig.as_str()) {
-        return;
-    }
-    // An engine still on another version (an update not in yet, or one that
-    // failed): its profiles keep its version; the install migrates after the swap.
-    let on_disk = binary_for_engine(BrowserEngine::ShardX).is_ok_and(|p| p.exists());
-    if on_disk
-        && effective_installed_version_for(BrowserEngine::ShardX, &local)
-            .is_some_and(|v| v != target)
-    {
-        return;
-    }
-    let n = migrate_all_to(
-        &target,
-        m.grease_brand.as_deref(),
-        m.grease_version.as_deref(),
-        m.tls.as_ref(),
-        m.android_chromium_version.as_deref(),
-        m.desktop_chromium_versions.as_ref(),
-    );
-    if n > 0 {
-        eprintln!("[runtime] migrated {n} profile/fingerprint file(s) to {sig}");
-    }
-    local.applied_target = Some(EngineTarget {
-        chromium_version: target.clone(),
-        grease_brand: m.grease_brand.clone(),
-        grease_version: m.grease_version.clone(),
-        tls: m.tls.clone(),
-        android_chromium_version: m.android_chromium_version.clone(),
-        desktop_chromium_versions: m.desktop_chromium_versions.clone(),
-    });
-    local.applied_chromium_version = Some(target);
-    local.applied_signature = Some(sig);
-    let _ = save_manifest(&local);
-}
-
-/// Dotted-numeric comparison. Non-numeric parts compare as 0, which is what
-/// makes "2.0.2-rc1" sort with "2.0.2" rather than below every release.
-fn version_lt(a: &str, b: &str) -> bool {
-    let part = |s: &str| -> Vec<u32> {
-        s.split(['.', '-', '+'])
-            .map(|p| p.parse::<u32>().unwrap_or(0))
-            .collect()
-    };
-    let (va, vb) = (part(a), part(b));
-    for i in 0..va.len().max(vb.len()) {
-        let (x, y) = (va.get(i).copied().unwrap_or(0), vb.get(i).copied().unwrap_or(0));
-        if x != y {
-            return x < y;
-        }
-    }
-    false
-}
-
 /// This launcher's own version, as published.
 fn launcher_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// Whether this launcher is new enough for the engine build the manifest
-/// describes.
-fn engine_needs_newer_launcher(m: &RemoteManifest) -> bool {
-    m.min_launcher_version
-        .as_deref()
-        .is_some_and(|min| version_lt(launcher_version(), min))
-}
-
-/// Whether the published engine differs from the one on disk: Chromium version,
-/// `engine_build`, or the archive hash. Any one of them is enough, and an
-/// unknown local value is not a mismatch.
+/// Whether the published Chromix engine differs from the one on disk: version
+/// or archive hash. Any one of them is enough, and an unknown local value is
+/// not a mismatch.
 fn engine_outdated_for(
     engine: BrowserEngine,
     local: &Manifest,
     remote: &RemoteManifest,
-    browser_key: &str,
+    _browser_key: &str,
 ) -> bool {
     match engine {
         BrowserEngine::Chromix => {
@@ -1835,21 +1491,6 @@ fn engine_outdated_for(
                 .as_deref()
                 .is_some_and(|h| !h.is_empty() && !h.eq_ignore_ascii_case(&ps.sha256));
             version_moved || hash_moved
-        }
-        BrowserEngine::ShardX => {
-            let version_moved = remote.chromium_version.as_deref().is_some_and(|rv| {
-                effective_installed_version_for(BrowserEngine::ShardX, local).as_deref() != Some(rv)
-            });
-            let differs = |have: Option<String>, want: Option<&str>| match (have, want) {
-                (Some(h), Some(w)) => !h.is_empty() && h != w,
-                _ => false,
-            };
-            let build_moved = differs(installed_engine_build(local), remote.engine_build.as_deref());
-            let hash_moved = differs(
-                local.browser_etag.clone(),
-                remote.archives.get(browser_key).map(|s| s.as_str()),
-            );
-            version_moved || build_moved || hash_moved
         }
         BrowserEngine::Chrome => false,
     }
@@ -1902,20 +1543,13 @@ fn status_from_manifest(
             .as_ref()
             .and_then(chromix_platform_spec)
             .map(|p| p.sha256.clone()),
-        BrowserEngine::ShardX if !offline => spec
-            .as_ref()
-            .and_then(|s| manifest.archives.get(&s.browser.key).cloned()),
         _ => None,
     };
     let installed_browser_etag = match engine {
         BrowserEngine::Chromix => m.chromix_sha256.clone(),
-        BrowserEngine::ShardX => m.browser_etag.clone(),
         BrowserEngine::Chrome => None,
     };
-    let needs_newer_launcher = match engine {
-        BrowserEngine::ShardX if !offline => engine_needs_newer_launcher(&manifest),
-        _ => false,
-    };
+    let needs_newer_launcher = false;
     let update_available = !offline
         && installed
         && !needs_newer_launcher
@@ -1939,11 +1573,7 @@ fn status_from_manifest(
         spec,
         fingerprints_installed,
         needs_newer_launcher,
-        min_launcher_version: if engine == BrowserEngine::ShardX {
-            manifest.min_launcher_version
-        } else {
-            None
-        },
+        min_launcher_version: None,
         launcher_version: launcher_version().to_string(),
         install_error,
         update_staged,
@@ -1977,40 +1607,23 @@ pub async fn runtime_status() -> Result<RuntimeStatus, String> {
         })
         .await;
     }
-    let installed = is_engine_installed(engine);
-    let mut m = load_manifest();
+    let m = load_manifest();
     let manifest = fetch_manifest().await;
-
-    // An engine installed before build stamps has none recorded, and unknown is
-    // never a mismatch — so adopt one once, or the first bump never lands.
-    if engine == BrowserEngine::ShardX
-        && installed
-        && manifest.engine_build.is_some()
-        && installed_engine_build(&m).is_none()
-    {
-        let mut adopt = m.clone();
-        adopt.installed_engine_build = manifest.engine_build.clone();
-        if save_manifest(&adopt).is_ok() {
-            m = adopt;
-        }
-    }
 
     Ok(status_from_manifest(engine, m, manifest, false))
 }
 
 #[derive(Clone, Debug)]
 enum DownloadSource {
-    ShardX { key: String },
     Chromix { url: String, sha256: String, size: u64 },
 }
 
 fn download_source_for(
     engine: BrowserEngine,
-    spec: &ArchiveSpec,
+    _spec: &ArchiveSpec,
     manifest: &RemoteManifest,
 ) -> Result<DownloadSource, swap::Failure> {
     match engine {
-        BrowserEngine::ShardX => Ok(DownloadSource::ShardX { key: spec.key.clone() }),
         BrowserEngine::Chromix => {
             let cm = manifest
                 .chromix
@@ -2073,15 +1686,6 @@ async fn install_engine_core(
     let layout = layout_for_spec(engine, &spec)
         .ok_or_else(|| InstallErr::Fatal("Host platform has no managed engine layout".into()))?;
 
-    // Refused rather than installed: this build could not configure it.
-    if engine == BrowserEngine::ShardX && engine_needs_newer_launcher(&manifest) {
-        return Err(InstallErr::Fatal(format!(
-            "This engine build needs ShardBrowser Launcher {} or newer — you are on {}. Update the launcher first.",
-            manifest.min_launcher_version.as_deref().unwrap_or("?"),
-            launcher_version(),
-        )));
-    }
-
     let one = install_lock().lock().await;
     // The engine as it was, should an earlier update have been cut short, and
     // the record read after that.
@@ -2092,19 +1696,6 @@ async fn install_engine_core(
     // Manifest unreachable → don't force a re-download when already installed.
     let need_browser =
         force || !installed_now || engine_outdated_for(engine, &local, &manifest, &spec.browser.key);
-    let bundled_chromix = bundled_chromix_manifest();
-    let target_ver = match engine {
-        BrowserEngine::Chromix => manifest
-            .chromix
-            .as_ref()
-            .or(bundled_chromix.as_ref())
-            .map(|c| c.version.clone())
-            .unwrap_or_else(|| CHROMIX_VERSION.to_string()),
-        BrowserEngine::ShardX | BrowserEngine::Chrome => manifest
-            .chromium_version
-            .clone()
-            .unwrap_or_else(|| CHROMIUM_VERSION.to_string()),
-    };
     if need_browser {
         match swap_install_engine(app, engine, &spec.browser, &layout, &manifest, force).await {
             Ok(record) => {
@@ -2132,12 +1723,7 @@ async fn install_engine_core(
     }
     // The previous tree goes in the background, and a staged one nothing needs
     // (not knowable offline); what stays (a Windows lock) is swept at the next start.
-    let reachable = match engine {
-        BrowserEngine::Chromix => manifest.chromix.is_some(),
-        BrowserEngine::ShardX | BrowserEngine::Chrome => {
-            manifest.chromium_version.is_some() || !manifest.archives.is_empty()
-        }
-    };
+    let reachable = manifest.chromix.is_some();
     let stale = !need_browser && reachable && layout.staging().exists();
     if need_browser || stale {
         let l = layout.clone();
@@ -2163,63 +1749,18 @@ async fn install_engine_core(
     let widevine_etag: Option<String> = local.widevine_etag.clone();
 
     // Fingerprint seed: overwrites bundled templates, leaves user-added files;
-    // skipped when the etag matches. User-added FP get version-migrated below.
+    // skipped when the etag matches.
     let fp_remote = manifest.archives.get(FINGERPRINTS_ARCHIVE_KEY).map(|s| s.as_str());
     let fp_etag = install_fingerprints(app, force, local.fingerprints_etag.as_deref(), fp_remote)
         .await
         .map_err(|e| InstallErr::Fatal(e.to_string()))?
         .or(local.fingerprints_etag.clone());
 
-    let mut migrated_shardx: Option<(String, String, EngineTarget)> = None;
-    // Only ShardX (158) migrates saved ShardX profiles/fingerprints; Chromix (157)
-    // and Chrome must never stamp 158 UA/ClientHints/TLS onto saved profiles.
-    if engine == BrowserEngine::ShardX && active_engine_safe() == BrowserEngine::ShardX {
-        let sig = migration_signature(&target_ver, &manifest);
-        if local.applied_signature.as_deref() != Some(sig.as_str()) {
-            let tv = target_ver.clone();
-            let gb = manifest.grease_brand.clone();
-            let gv = manifest.grease_version.clone();
-            let tls = manifest.tls.clone();
-            let acv = manifest.android_chromium_version.clone();
-            let dcv = manifest.desktop_chromium_versions.clone();
-            let n = tokio::task::spawn_blocking(move || {
-                migrate_all_to(
-                    &tv,
-                    gb.as_deref(),
-                    gv.as_deref(),
-                    tls.as_ref(),
-                    acv.as_deref(),
-                    dcv.as_ref(),
-                )
-            })
-            .await
-            .map_err(|e| InstallErr::Fatal(e.to_string()))?;
-            if n > 0 {
-                eprintln!("[runtime] migrated {n} profile/fingerprint file(s) to {sig}");
-            }
-        }
-        let target = EngineTarget {
-            chromium_version: target_ver.clone(),
-            grease_brand: manifest.grease_brand.clone(),
-            grease_version: manifest.grease_version.clone(),
-            tls: manifest.tls.clone(),
-            android_chromium_version: manifest.android_chromium_version.clone(),
-            desktop_chromium_versions: manifest.desktop_chromium_versions.clone(),
-        };
-        migrated_shardx = Some((target_ver, sig, target));
-    }
-
     {
         let _one = install_lock().lock().await;
         let mut latest = load_manifest();
         latest.widevine_etag = widevine_etag;
         latest.fingerprints_etag = fp_etag;
-        if let Some((ver, sig, target)) = migrated_shardx {
-            latest.applied_chromium_version = Some(ver.clone());
-            latest.applied_signature = Some(sig);
-            latest.applied_target = Some(target);
-            latest.installed_chromium_version = latest.installed_chromium_version.clone().or(Some(ver));
-        }
         save_manifest(&latest).map_err(|e| InstallErr::Fatal(e.to_string()))?;
     }
 
@@ -2239,7 +1780,7 @@ pub async fn runtime_install(window: Window, force: bool) -> Result<RuntimeStatu
     }
 }
 
-/// On-demand managed engine installer (`Chromix` or `ShardX`).
+/// On-demand managed engine installer (`Chromix`).
 pub async fn install_engine(app: &tauri::AppHandle, engine: BrowserEngine) -> Result<()> {
     install_engine_core(Some(app), engine, false, false)
         .await
@@ -2251,7 +1792,7 @@ fn record_engine_failure(
     engine: BrowserEngine,
     f: swap::Failure,
     manifest: &RemoteManifest,
-    key: &str,
+    _key: &str,
     layout: &swap::Layout,
 ) -> String {
     let kept = is_engine_installed(engine);
@@ -2266,9 +1807,7 @@ fn record_engine_failure(
                     .map(|p| p.sha256.clone())
                     .or_else(|| Some(cm.version.clone()))
             }),
-        BrowserEngine::ShardX | BrowserEngine::Chrome => {
-            manifest.archives.get(key).cloned().or_else(|| manifest.chromium_version.clone())
-        }
+        BrowserEngine::Chrome => None,
     };
     let err = InstallError {
         stage: f.stage.name().to_string(),
@@ -2330,7 +1869,6 @@ async fn swap_install_engine(
     let source = download_source_for(engine, spec, manifest)?;
     let wanted = match &source {
         DownloadSource::Chromix { sha256, .. } => Some(sha256.clone()),
-        DownloadSource::ShardX { key } => manifest.archives.get(key).cloned(),
     };
     // Kept from an earlier try only while it is what the manifest offers now.
     let fits = move |etag: &str| !force && wanted.as_deref().is_none_or(|w| w.eq_ignore_ascii_case(etag));
@@ -2357,30 +1895,16 @@ async fn swap_install_engine(
             blocking(move || swap::stage(&l, &dl, &swap::Ops::real(&l))).await??
         }
     };
-    // The manifest's version, as profiles are migrated to it; the tree's own
-    // marker when the manifest cannot be read.
+    // The manifest's version; the tree's own marker when the manifest cannot be read.
     let bundled_chromix = bundled_chromix_manifest();
-    let (version, build) = match engine {
-        BrowserEngine::Chromix => (
-            manifest
-                .chromix
-                .as_ref()
-                .or(bundled_chromix.as_ref())
-                .map(|c| c.version.clone())
-                .or(staged.version)
-                .or_else(|| Some(CHROMIX_VERSION.to_string())),
-            None,
-        ),
-        BrowserEngine::ShardX | BrowserEngine::Chrome => (
-            manifest
-                .chromium_version
-                .clone()
-                .or(staged.version)
-                .or_else(|| Some(CHROMIUM_VERSION.to_string())),
-            manifest.engine_build.clone(),
-        ),
-    };
-    let record = swap::Record { etag: staged.etag.clone(), version, build };
+    let version = manifest
+        .chromix
+        .as_ref()
+        .or(bundled_chromix.as_ref())
+        .map(|c| c.version.clone())
+        .or(staged.version)
+        .or_else(|| Some(CHROMIX_VERSION.to_string()));
+    let record = swap::Record { etag: staged.etag.clone(), version, build: None };
     // Launches are refused while the folder moves; one under way refuses the swap.
     let _swapping = Swapping::on();
     let (l, r) = (layout.clone(), record.clone());
@@ -2403,7 +1927,6 @@ async fn download_engine_with(
         swap::room(&ops, &layout.base, need)
     };
     let (url, expected_size, expected_sha256) = match source {
-        DownloadSource::ShardX { key } => (format!("{PUB_BASE}/{key}"), None, None),
         DownloadSource::Chromix { url, sha256, size } => {
             (url.clone(), (*size > 0).then_some(*size), Some(sha256.as_str()))
         }
@@ -2738,7 +2261,7 @@ mod chromix_runtime_tests {
 
     #[tokio::test]
     async fn chromix_manifest_falls_back_when_remote_lacks_chromix_and_uses_override_when_present() {
-        let body_no_chromix = r#"{"archives":{"ShardX-Windows.zip":"e1"},"chromium_version":"158.0.8127.36"}"#;
+        let body_no_chromix = r#"{"archives":{"ShardX-Fingerprints.zip":"fp1"}}"#;
         let resp1 = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
             body_no_chromix.len(),
@@ -2836,12 +2359,8 @@ mod chromix_runtime_tests {
     }
 
     #[test]
-    fn chromix_manifest_keying_does_not_clobber_shardx() {
-        let mut m = Manifest {
-            browser_etag: Some("shardx-etag-1".into()),
-            installed_chromium_version: Some(CHROMIUM_VERSION.into()),
-            ..Default::default()
-        };
+    fn chromix_manifest_updates_chromix_fields_and_detects_outdated_hash() {
+        let mut m = Manifest::default();
         let rec = swap::Record {
             etag: "chromix-sha-1".into(),
             version: Some(CHROMIX_VERSION.into()),
@@ -2850,8 +2369,6 @@ mod chromix_runtime_tests {
         apply_record_for(BrowserEngine::Chromix, &mut m, &rec);
         assert_eq!(m.chromix_sha256.as_deref(), Some("chromix-sha-1"));
         assert_eq!(m.chromix_version.as_deref(), Some(CHROMIX_VERSION));
-        assert_eq!(m.browser_etag.as_deref(), Some("shardx-etag-1"));
-        assert_eq!(m.installed_chromium_version.as_deref(), Some(CHROMIUM_VERSION));
 
         let Some(cm) = bundled_chromix_manifest() else { return };
         let remote = RemoteManifest { chromix: Some(cm), ..Default::default() };
