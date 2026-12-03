@@ -1,7 +1,7 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **ShardBrowser** (32858 symbols, 103362 relationships, 1203 execution flows).
+This project is indexed by GitNexus as **MonetBrowser** (32858 symbols, 103362 relationships, 1203 execution flows).
 
 > Index stale? Run `node D:/GitNexus/charybdis-0ffbb589e4f9/run.cjs analyze --index-only`. No `D:/GitNexus/charybdis-0ffbb589e4f9/run.cjs`? Bootstrap with `npx`, `bunx`, or `pnpm dlx`; e.g. `bunx gitnexus@latest analyze` (#1939).
 > On query/context/impact/cypher object results, read staleness.status and branch/lastCommit. Re-analyze only for behind or diverged — current is clone HEAD, not main.
@@ -26,10 +26,10 @@ This project is indexed by GitNexus as **ShardBrowser** (32858 symbols, 103362 r
 
 | Resource | Use for |
 | --- | --- |
-| `gitnexus://repo/ShardBrowser/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/ShardBrowser/clusters` | All functional areas |
-| `gitnexus://repo/ShardBrowser/processes` | All execution flows |
-| `gitnexus://repo/ShardBrowser/process/{name}` | Step-by-step execution trace |
+| `gitnexus://repo/MonetBrowser/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/MonetBrowser/clusters` | All functional areas |
+| `gitnexus://repo/MonetBrowser/processes` | All execution flows |
+| `gitnexus://repo/MonetBrowser/process/{name}` | Step-by-step execution trace |
 
 ## CLI
 

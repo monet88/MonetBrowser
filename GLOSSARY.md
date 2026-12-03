@@ -46,11 +46,9 @@ _Avoid_: Drawer, inline editor, details page
 
 **Monet Helper**:
 The floating helper panel for a running **Profile**, used for quick actions and autofill.
-_Avoid_: Shard Helper
 
 **MonetBrowser Fleet**:
 The floating monitor window showing each live **Session** in an automation run.
-_Avoid_: ShardBrowser Fleet
 
 ## Sync
 

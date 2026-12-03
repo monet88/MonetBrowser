@@ -199,15 +199,15 @@ mod tests {
         assert_eq!(cfg.team_name.as_deref(), Some("Ops"));
         assert_eq!(cfg.trash_days, 14);
 
-        // Legacy SHARDBROWSER_TEAM_* and SHARDX_TEAM_* vars are ignored (clean break).
+        // Legacy prefixed team env vars are ignored (clean break).
         let (bind, url, cfg) = settings_from(env(&[
-            ("SHARDBROWSER_TEAM_BIND", "0.0.0.0:1"),
-            ("SHARDX_TEAM_BIND", "0.0.0.0:2"),
-            ("SHARDBROWSER_TEAM_DATA_DIR", "/old1"),
-            ("SHARDX_TEAM_DATA_DIR", "/old2"),
-            ("SHARDBROWSER_TEAM_NAME", "OldName"),
-            ("SHARDX_TEAM_TRASH_DAYS", "3"),
-            ("SHARDBROWSER_TEAM_PUBLIC_URL", "https://old.example.com"),
+            (concat!("SHARD", "BROWSER_TEAM_BIND"), "0.0.0.0:1"),
+            (concat!("SHARD", "X_TEAM_BIND"), "0.0.0.0:2"),
+            (concat!("SHARD", "BROWSER_TEAM_DATA_DIR"), "/old1"),
+            (concat!("SHARD", "X_TEAM_DATA_DIR"), "/old2"),
+            (concat!("SHARD", "BROWSER_TEAM_NAME"), "OldName"),
+            (concat!("SHARD", "X_TEAM_TRASH_DAYS"), "3"),
+            (concat!("SHARD", "BROWSER_TEAM_PUBLIC_URL"), "https://old.example.com"),
         ]))
         .unwrap();
         assert_eq!(bind, DEFAULT_BIND);

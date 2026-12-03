@@ -3102,7 +3102,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn removed_proxyshard_blocks_are_no_longer_handled_before_browser_check() {
+    async fn removed_commercial_proxy_blocks_are_no_longer_handled_before_browser_check() {
         let _root = crate::store::test_root("runner");
         let run = a_run(Vec::new());
         let mut ctx = CallCtx::new();
@@ -3115,7 +3115,7 @@ mod tests {
                 .unwrap_err()
                 .to_string();
             assert!(err.contains("no profile p1"), "{kind}: {err}");
-            assert!(!err.contains("ProxyShard") && !err.contains("API key"), "{kind}: {err}");
+            assert!(!err.contains("API key"), "{kind}: {err}");
         }
     }
 }

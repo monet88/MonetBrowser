@@ -1,4 +1,4 @@
-# Build the Tauri launcher for macOS arm64, Windows x64 and Linux x64
+# Build MonetBrowser for macOS arm64, Windows x64 and Linux x64
 # on free GitHub-hosted runners, then attach every bundle to a GitHub
 # Release.
 #
@@ -11,17 +11,18 @@
 # avoids any self-hosted-runner setup.
 #
 # Triggers:
-#   * pushing a tag like `v1.2.3`  → release named "ShardBrowser Launcher v1.2.3"
+#   * pushing a tag like `v1.0.0`  → release named "MonetBrowser v1.0.0"
 #   * manual dispatch via the Actions tab (handy for ad-hoc builds)
 #
 # Artifacts attached to the Release:
-#   * macOS arm64 — .dmg + .app.tar.gz
+#   * macOS arm64 — .dmg (+ .app.tar.gz when updater signing is enabled)
 #   * Windows x64 — .msi installer + portable .exe
 #   * Linux x64   — .AppImage + .deb
-#   * the team server — shardbrowser-team-server-{linux-x64,linux-arm64,macos-arm64}.tar.gz
-#     and shardbrowser-team-server.exe (Windows x64), each holding the program
+#   * MCP server  — monetbrowser-mcp.tar.gz (wrapping MonetBrowser-MCP/)
+#   * team server — monetbrowser-team-server-{linux-x64,linux-arm64,macos-arm64}.tar.gz
+#     and monetbrowser-team-server.exe (Windows x64), each holding the program
 #     under the name the launcher's guide runs; its image goes to
-#     ghcr.io/proxyshard/shardbrowser-team-server. Separate jobs: a failure
+#     ghcr.io/monet88/monetbrowser-team-server. Separate jobs: a failure
 #     there never holds the launcher's release back. Whatever of it built is
 #     attached and named in the notes; :latest moves only on a pushed vX.Y.Z tag.
 #
@@ -138,13 +139,15 @@ jobs:
           UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           # Presence only — never the values, which the log would keep.
-          # The updater key signs the packages the launcher updates itself from
-          # (#161); createUpdaterArtifacts makes the build fail without it.
+          # When TAURI_SIGNING_PRIVATE_KEY is configured, enable updater
+          # artifact signing; otherwise leave createUpdaterArtifacts false so
+          # releases still build cleanly before a signing keypair is set up.
           if [ -n "$UPDATER_KEY" ]; then
             echo "UPDATER_KEY: set"
+            echo "updater=yes" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set: the launcher's update packages cannot be signed"
-            exit 1
+            echo "updater=no" >> "$GITHUB_OUTPUT"
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set — skipping signed updater artifacts until a signing keypair is configured"
           fi
           missing=""
           for name in CERT CERT_PASSWORD IDENTITY API_KEY API_ISSUER API_P8; do
@@ -181,7 +184,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: bash
-        run: npx tauri build --target ${{ matrix.target }}
+        run: |
+          if [ "${{ steps.signing.outputs.updater }}" = "yes" ]; then
+            npx tauri build --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            npx tauri build --target ${{ matrix.target }}
+          fi
 
       # One submission, for the file people actually download. The .app inside
       # the image carries the same signature, and stapling the image is what
@@ -265,10 +273,16 @@ jobs:
         # this step sets no Apple signing vars at all. On macOS it runs only when the
         # signing secrets are missing, and the release notes assume a signed app.
         # The updater key is another matter: every build signs its update packages.
+        shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --target ${{ matrix.target }}
+        run: |
+          if [ "${{ steps.signing.outputs.updater }}" = "yes" ]; then
+            npx tauri build --target ${{ matrix.target }} --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            npx tauri build --target ${{ matrix.target }}
+          fi
 
       - name: Collect bundles
         shell: bash
@@ -299,7 +313,7 @@ jobs:
           # cannot silently break the portable build again.
           pkg=$(sed -n 's/^name *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
           src=""
-          for cand in "$rel/ShardBrowser Launcher.exe" "$rel/$pkg.exe"; do
+          for cand in "$rel/MonetBrowser.exe" "$rel/$pkg.exe"; do
             if [ -f "$cand" ]; then src="$cand"; break; fi
           done
           if [ -z "$src" ]; then
@@ -307,13 +321,13 @@ jobs:
             ls -la "$rel" >&2
             exit 1
           fi
-          cp -v "$src" "staging/ShardBrowser-Launcher-portable-${{ matrix.label }}.exe"
+          cp -v "$src" "staging/MonetBrowser-portable-${{ matrix.label }}.exe"
           ls -la staging/
 
       - name: Upload to workflow artifacts (intermediate)
         uses: actions/upload-artifact@v4
         with:
-          name: shardbrowser-launcher-${{ matrix.label }}
+          name: monetbrowser-${{ matrix.label }}
           path: staging/*
           if-no-files-found: error
 
@@ -322,6 +336,9 @@ jobs:
     runs-on: ubuntu-latest
     name: publish release
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Resolve tag
         id: tag
         run: |
@@ -336,8 +353,18 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: shardbrowser-launcher-*
+          pattern: monetbrowser-*
           merge-multiple: true
+
+      - name: Package MCP server archive
+        shell: bash
+        env:
+          COPYFILE_DISABLE: 1
+        run: |
+          mkdir -p mcp-stage/MonetBrowser-MCP dist
+          cp mcp/index.js mcp/package.json mcp/README.md mcp-stage/MonetBrowser-MCP/
+          tar -czvf dist/monetbrowser-mcp.tar.gz -C mcp-stage MonetBrowser-MCP
+          rm -rf mcp-stage
 
       - name: List collected bundles
         run: ls -la dist/
@@ -356,6 +383,12 @@ jobs:
           cd dist
           # GitHub turns spaces in asset names into dots: name them so here, and the URLs match.
           for f in *' '*; do [ -e "$f" ] && mv -v "$f" "${f// /.}"; done
+          shopt -s nullglob
+          sig_files=(./*.sig)
+          if [ ${#sig_files[@]} -eq 0 ]; then
+            echo "::notice::No updater .sig files found — skipping latest.json generation until TAURI_SIGNING_PRIVATE_KEY is configured."
+            exit 0
+          fi
           # The signatures go into latest.json, not onto the release page.
           mkdir -p ../sigs
           mv -v ./*.sig ../sigs/
@@ -398,7 +431,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: ShardBrowser Launcher ${{ steps.tag.outputs.tag }}
+          name: MonetBrowser ${{ steps.tag.outputs.tag }}
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
@@ -406,11 +439,12 @@ jobs:
           body: |
             ## Install
 
-            * **macOS** (Apple Silicon — M1/M2/M3/M4) — download the `.dmg` and drag *ShardBrowser Launcher.app* to Applications.  The app is signed with an Apple Developer ID and notarized, so it opens like any other app.
-            * **Windows** — `.msi` installer, or the installer-free **portable** `ShardBrowser-Launcher-portable-win-x64.exe` (just run it — needs the Evergreen WebView2 runtime, preinstalled on Windows 10/11).  SmartScreen will warn: *More info* → *Run anyway* (the build isn't signed with Authenticode).
+            * **macOS** (Apple Silicon — M1/M2/M3/M4) — download the `.dmg` and drag *MonetBrowser.app* to Applications.  The app is signed with an Apple Developer ID and notarized, so it opens like any other app.
+            * **Windows** — `.msi` installer, or the installer-free **portable** `MonetBrowser-portable-win-x64.exe` (just run it — needs the Evergreen WebView2 runtime, preinstalled on Windows 10/11).  SmartScreen will warn: *More info* → *Run anyway* (the build isn't signed with Authenticode).
             * **Linux** — `.AppImage` (`chmod +x` and run) or `.deb` (`sudo apt install ./...deb`).
+            * **MCP server** — `monetbrowser-mcp.tar.gz` (or download from *Settings → Local API → Download MCP* inside the app).
 
-            On first launch the launcher downloads the patched browser engine, Widevine CDM and a starter library of 220 device profiles from our CDN.  After that it boots straight to the workspace.
+            On first launch MonetBrowser downloads the Chromix browser engine configured in the runtime manifest (or you can point a profile at locally installed Google Chrome in *Settings*).  After that it boots straight to the workspace.
           files: dist/*
 
   # ---- the team server ----
@@ -471,7 +505,7 @@ jobs:
           CC_aarch64_unknown_linux_musl: musl-gcc
         run: cargo build --release --locked --target ${{ matrix.target }}
 
-      # The guide runs ./shardbrowser-team-server or .\shardbrowser-team-server.exe,
+      # The guide runs ./monetbrowser-team-server or .\monetbrowser-team-server.exe,
       # so each archive holds the program under that name; Windows gets the .exe itself.
       - name: Package
         shell: bash
@@ -481,10 +515,10 @@ jobs:
           mkdir -p staging
           rel="team-server/target/${{ matrix.target }}/release"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp -v "$rel/shardbrowser-team-server.exe" staging/shardbrowser-team-server.exe
+            cp -v "$rel/monetbrowser-team-server.exe" staging/monetbrowser-team-server.exe
           else
-            tar -czvf "staging/shardbrowser-team-server-${{ matrix.label }}.tar.gz" \
-              -C "$rel" shardbrowser-team-server
+            tar -czvf "staging/monetbrowser-team-server-${{ matrix.label }}.tar.gz" \
+              -C "$rel" monetbrowser-team-server
           fi
           ls -la staging/
 
@@ -528,7 +562,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
-          IMAGE: ghcr.io/proxyshard/shardbrowser-team-server
+          IMAGE: ghcr.io/monet88/monetbrowser-team-server
           IMAGE_TAGGED: ${{ needs.team-server-manifest.result == 'success' }}
           IMAGE_VERSION: ${{ needs.team-server-manifest.outputs.version }}
           IMAGE_LATEST: ${{ needs.team-server-manifest.outputs.latest }}
@@ -543,11 +577,11 @@ jobs:
 
           programs=""
           for f in linux-x64:"Linux x64" linux-arm64:"Linux arm64" macos-arm64:"macOS arm64"; do
-            name="shardbrowser-team-server-${f%%:*}.tar.gz"
+            name="monetbrowser-team-server-${f%%:*}.tar.gz"
             if [ -e "dist/$name" ]; then programs="$programs  * \`$name\` — ${f#*:}"$'\n'; fi
           done
-          if [ -e dist/shardbrowser-team-server.exe ]; then
-            programs="$programs  * \`shardbrowser-team-server.exe\` — Windows x64"$'\n'
+          if [ -e dist/monetbrowser-team-server.exe ]; then
+            programs="$programs  * \`monetbrowser-team-server.exe\` — Windows x64"$'\n'
           fi
           if [ "$IMAGE_TAGGED" != "true" ] && [ -z "$programs" ]; then
             echo "::warning::no team server build made it: the notes do not mention one"
@@ -565,12 +599,12 @@ jobs:
               echo "* **Docker** (Linux x64, arm64) — \`$IMAGE:$IMAGE_VERSION\`$also."
             fi
             if [ -n "$programs" ]; then
-              echo "* **Program** — unpack an archive with \`tar -xzf\`.  It is not signed: on macOS run \`xattr -d com.apple.quarantine ./shardbrowser-team-server\` once; Windows SmartScreen warns as for the launcher."
+              echo "* **Program** — unpack an archive with \`tar -xzf\`.  It is not signed: on macOS run \`xattr -d com.apple.quarantine ./monetbrowser-team-server\` once; Windows SmartScreen warns as for the launcher."
               printf '%s' "$programs"
             fi
-            printf '%s' "* Lost the admin invite? \`shardbrowser-team-server --print-invite\` prints a new one"
+            printf '%s' "* Lost the admin invite? \`monetbrowser-team-server --print-invite\` prints a new one"
             if [ "$IMAGE_TAGGED" = "true" ]; then
-              printf '%s' " (Docker: \`docker exec shardbrowser-team shardbrowser-team-server --print-invite\`)"
+              printf '%s' " (Docker: \`docker exec monetbrowser-team monetbrowser-team-server --print-invite\`)"
             fi
             echo "."
           } > notes.md
@@ -601,7 +635,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/proxyshard/shardbrowser-team-server
+      IMAGE: ghcr.io/monet88/monetbrowser-team-server
 
     steps:
       - name: Checkout
@@ -651,7 +685,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/proxyshard/shardbrowser-team-server
+      IMAGE: ghcr.io/monet88/monetbrowser-team-server
     outputs:
       version: ${{ steps.tags.outputs.version }}
       latest: ${{ steps.tags.outputs.latest }}
