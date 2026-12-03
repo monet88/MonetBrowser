@@ -24,7 +24,7 @@ const nav = (page: Page, section: string) => page.locator(`aside [data-nav='${se
 const engineRow = (page: Page) => page.locator("[data-setting='browser-engine']");
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-toast]").filter({ hasText: text });
 
-test("Browser engine row preserves 12-tab Settings, 1-line help, pre-cutover note, and Use default reset", async ({ page }) => {
+test("Browser engine row preserves 12-tab Settings, 1-line help, and Chromix default", async ({ page }) => {
   await openApp(page, { section: "settings" });
   const tabs = page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab");
   await expect(tabs).toHaveText([
@@ -37,34 +37,12 @@ test("Browser engine row preserves 12-tab Settings, 1-line help, pre-cutover not
   const helpBox = await rowBox.locator("[data-setting-help]").boundingBox();
   expect(helpBox!.height).toBeLessThanOrEqual(19);
 
-  await expect(rowBox.getByRole("radio", { name: "Chromix", exact: true })).toBeVisible();
-  await expect(rowBox.getByRole("radio", { name: "Google Chrome", exact: true })).toBeVisible();
-  await expect(rowBox.locator("[data-engine-default-note]")).toHaveText(
-    "Using ShardX (default) until you choose Chromix or Google Chrome.",
-  );
-
-  // Selecting Chromix shows installed status and Use default reset.
-  await rowBox.getByRole("radio", { name: "Chromix", exact: true }).click();
-  await expect(bar(page)).toBeVisible();
-  await expect(rowBox).toContainText("Chromix 157.0.8103.78 is installed.");
-  await expect(rowBox.locator("[data-engine-use-default]")).toBeVisible();
-
-  // Clicking Use default restores the unset pre-cutover default with nothing left dirty.
-  await rowBox.locator("[data-engine-use-default]").click();
-  await expect(rowBox.locator("[data-engine-default-note]")).toBeVisible();
-  await expect(bar(page)).toHaveCount(0);
-});
-
-test("post-cutover build shows Chromix (default) and Google Chrome without pre-cutover note", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.assign(window, { __shardxMockChromixDefault: true });
-  });
-  await openApp(page, { section: "settings" });
-  const rowBox = engineRow(page);
   await expect(rowBox.getByRole("radio", { name: "Chromix (default)", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(rowBox.getByRole("radio", { name: "Google Chrome", exact: true })).toBeVisible();
+  await expect(rowBox).toContainText("Chromix 157.0.8103.78 is installed.");
   await expect(rowBox.locator("[data-engine-default-note]")).toHaveCount(0);
   await expect(rowBox.locator("[data-engine-use-default]")).toHaveCount(0);
+  await expect(bar(page)).toHaveCount(0);
 });
 
 test("Browser engine selection integrates with Save, Don't save, Unsaved guard, and reopening Settings", async ({ page }) => {
@@ -79,11 +57,11 @@ test("Browser engine selection integrates with Save, Don't save, Unsaved guard, 
   // Don't save discards the engine choice.
   await dontSaveBtn(page).click();
   await expect(bar(page)).toHaveCount(0);
-  await expect(rowBox.locator("[data-engine-default-note]")).toBeVisible();
+  await expect(rowBox.getByRole("radio", { name: "Chromix (default)", exact: true })).toHaveAttribute("aria-checked", "true");
   expect(await storedSetting(page, "browser_engine")).toBeNull();
 
   // Leaving Settings while dirty opens the unsaved-changes guard.
-  await rowBox.getByRole("radio", { name: "Chromix", exact: true }).click();
+  await rowBox.getByRole("radio", { name: "Google Chrome", exact: true }).click();
   await nav(page, "proxies");
   await expect(guard(page)).toBeVisible();
   await guard(page).getByRole("button", { name: "Cancel" }).click();
@@ -93,13 +71,13 @@ test("Browser engine selection integrates with Save, Don't save, Unsaved guard, 
   await guard(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("main")).toHaveAttribute("data-section", "proxies");
   await expect(toast(page, "Settings saved")).toBeVisible();
-  expect(await storedSetting(page, "browser_engine")).toBe("chromix");
+  expect(await storedSetting(page, "browser_engine")).toBe("chrome");
 
   // Reopening Settings and reloading preserves the saved choice.
   await nav(page, "settings");
-  await expect(engineRow(page).getByRole("radio", { name: "Chromix", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true })).toHaveAttribute("aria-checked", "true");
   await reloadApp(page);
-  await expect(engineRow(page).getByRole("radio", { name: "Chromix", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true })).toHaveAttribute("aria-checked", "true");
 });
 
 test("Google Chrome auto-detect, Browse picker, Use detected reset, and invalid-path inline recovery", async ({ page }) => {
@@ -140,13 +118,18 @@ test("Google Chrome auto-detect, Browse picker, Use detected reset, and invalid-
   await expect.poll(() => storedSetting(page, "chrome_path")).toBeNull();
 });
 
-test("on-demand Download Chromix installs Chromix in pre-cutover build", async ({ page }) => {
+test("on-demand Download Chromix installs Chromix when missing in Settings", async ({ page }) => {
+  await openApp(page, { section: "settings" });
+  await engineRow(page).getByRole("radio", { name: "Google Chrome", exact: true }).click();
+  await saveBtn(page).click();
+  await expect(toast(page, "Settings saved")).toBeVisible();
+
   await page.addInitScript(() => {
     Object.assign(window, { __shardxMockChromixInstalled: false, __shardxMockEngineStepMs: 40 });
   });
-  await openApp(page, { section: "settings" });
+  await reloadApp(page);
   const rowBox = engineRow(page);
-  await rowBox.getByRole("radio", { name: "Chromix", exact: true }).click();
+  await rowBox.getByRole("radio", { name: "Chromix (default)", exact: true }).click();
 
   await expect(rowBox).toContainText("Chromix isn’t downloaded on this computer yet.");
   const btn = rowBox.locator("[data-chromix-download]");
@@ -168,13 +151,13 @@ test("Google Chrome mode shows engine inactivity indicators without clearing sav
   const profileDefaultsBanner = page.locator("[data-engine-inactive='profile-defaults']");
   await expect(profileDefaultsBanner).toContainText("Some defaults are inactive in Google Chrome mode");
   await expect(profileDefaultsBanner).toContainText(
-    "Screen size stays intact for Chromix and ShardX; the other three apply in ShardX.",
+    "Screen size stays intact for Chromix.",
   );
 
   await tab(page, "Helper").click();
   const helperBanner = page.locator("[data-engine-inactive='helper']");
   await expect(helperBanner).toContainText("Inactive in Google Chrome mode");
-  await expect(helperBanner).toContainText("Your saved choices stay intact for ShardX.");
+  await expect(helperBanner).toContainText("Shard Helper is inactive while Google Chrome is the browser engine.");
 
   await nav(page, "profiles");
   await row(page, "FB Ads acc-02").locator("[data-cell='name']").click();
@@ -190,24 +173,21 @@ test("Google Chrome mode shows engine inactivity indicators without clearing sav
   await expect(form.getByRole("combobox", { name: "Timezone" })).toContainText("America/New_York");
 });
 
-test("Chromix mode shows ShardX-only banners on Helper and Profile defaults, keeps fingerprints active, and refuses WebRTC block", async ({ page }) => {
+test("Chromix default mode shows inactivity banners on Helper and Profile defaults, keeps fingerprints active, and refuses WebRTC block", async ({ page }) => {
   await openApp(page, { section: "settings" });
-  await engineRow(page).getByRole("radio", { name: "Chromix", exact: true }).click();
-  await saveBtn(page).click();
-  await expect(toast(page, "Settings saved")).toBeVisible();
 
   await tab(page, "Profile defaults").click();
   const profileDefaultsBanner = page.locator("[data-engine-inactive='profile-defaults']");
   await expect(profileDefaultsBanner).toContainText("Some defaults are inactive in Chromix mode");
   await expect(profileDefaultsBanner).toContainText(
-    "ShardBrowser camera, profile name in the browser and the “Change IP” shortcut are inactive in Chromix. Your saved choices stay intact for ShardX.",
+    "ShardBrowser camera, profile name in the browser and the “Change IP” shortcut are inactive in Chromix.",
   );
   await expect(profileDefaultsBanner).not.toContainText("Screen size");
 
   await tab(page, "Helper").click();
   const helperBanner = page.locator("[data-engine-inactive='helper']");
   await expect(helperBanner).toContainText("Inactive in Chromix mode");
-  await expect(helperBanner).toContainText("Your saved choices stay intact for ShardX.");
+  await expect(helperBanner).toContainText("Shard Helper is inactive while Chromix is the browser engine.");
 
   await nav(page, "profiles");
   await row(page, "FB Ads acc-02").locator("[data-cell='name']").click();
@@ -229,7 +209,7 @@ test("Chromix mode shows ShardX-only banners on Helper and Profile defaults, kee
 
   await startRow("Sandbox");
   await expect(
-    toast(page, /Chromix can’t block WebRTC as configured\. Change the WebRTC setting, or switch the browser engine to ShardX in Settings\./),
+    toast(page, /Chromix can’t block WebRTC as configured\. Change the WebRTC setting\./),
   ).toBeVisible();
 
   await nav(page, "settings");
@@ -241,7 +221,7 @@ test("Chromix mode shows ShardX-only banners on Helper and Profile defaults, kee
   await nav(page, "profiles");
   await startRow("Sandbox");
   await expect(
-    toast(page, /Google Chrome can’t block WebRTC as configured\. Change the WebRTC setting, or switch the browser engine to ShardX in Settings\./),
+    toast(page, /Google Chrome can’t block WebRTC as configured\. Change the WebRTC setting\./),
   ).toBeVisible();
 });
 

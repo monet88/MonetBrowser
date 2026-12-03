@@ -218,9 +218,8 @@ test("a profile syncs from its row menu and from the bulk bar, and stops again",
   await select(page, ["Etsy craft shop", "FB Ads acc-02"]);
   const bar = page.getByRole("toolbar", { name: /selected/ });
   await bar.getByRole("button", { name: "More bulk actions" }).click();
-  // Apart from Start in sync (windows driven together): not one after the other.
   const items = await page.getByRole("menu").getByRole("menuitem").allTextContents();
-  expect(items.findIndex((x) => x.startsWith("Sync these profiles")) - items.findIndex((x) => x.startsWith("Start in sync"))).toBeGreaterThan(1);
+  expect(items.some((x) => x.startsWith("Sync these profiles"))).toBe(true);
   await menuItem(page, "Sync these profiles").click();
   await expect(toast(page, "Syncing 2 profiles")).toBeVisible();
   await expect(row(page, "Etsy craft shop").locator("[data-synced]")).toHaveCount(1);
@@ -287,13 +286,12 @@ test("a profile open on another computer says so, every Start refuses it before 
   await expect(menuItem(page, /^Stop syncing/)).toContainText("Open on Work-PC: stop it there first");
   await page.keyboard.press("Escape");
 
-  // A bulk Start and Start in sync leave it out, before any proxy question.
+  // A bulk Start leaves the leased profile out, before any proxy question.
   await select(page, ["Office main", "Etsy craft shop", "FB Ads acc-02"]);
   const bar = page.getByRole("toolbar", { name: /selected/ });
-  await bar.getByRole("button", { name: "More bulk actions" }).click();
-  await menuItem(page, "Start in sync").click();
-  await expect.poll(async () => (await callsOf(page, "sync_launch")).length).toBe(1);
-  expect((await callsOf(page, "sync_launch"))[0].profileIds).not.toContain("sync-office-main");
+  await bar.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.poll(async () => (await callsOf(page, "launch")).length).toBe(2);
+  expect((await callsOf(page, "launch")).map((a) => a.profileId)).not.toContain("sync-office-main");
   await expect(office.locator("[data-cell='status']")).toContainText("On Work-PC");
   await bar.getByRole("button", { name: /Clear selection/ }).click();
 
@@ -305,8 +303,10 @@ test("a profile open on another computer says so, every Start refuses it before 
   await peek.getByRole("button", { name: "Open here", exact: true }).click();
   const take = page.getByRole("dialog", { name: "Open “Office main” here instead?" });
   await expect(take).toContainText("Work-PC will close it at its next sync. Changes made there and not yet synced are kept as a conflict copy.");
+  const launchesBeforeTake = (await callsOf(page, "launch")).length;
   await take.getByRole("button", { name: "Open here" }).click();
-  await expect.poll(async () => (await callsOf(page, "launch")).map((a) => a.profileId)).toEqual(["sync-office-main"]);
+  await expect.poll(async () => (await callsOf(page, "launch")).length).toBe(launchesBeforeTake + 1);
+  expect((await callsOf(page, "launch")).slice(-1).map((a) => a.profileId)).toEqual(["sync-office-main"]);
   await expect(office.locator("[data-cell='status']")).not.toContainText("On Work-PC");
 });
 

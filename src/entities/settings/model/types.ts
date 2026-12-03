@@ -1,5 +1,4 @@
-export type BrowserEngine = "chromix" | "chrome" | "shardx";
-export type DefaultEngine = "chromix" | "shardx";
+export type BrowserEngine = "chromix" | "chrome";
 
 export type ChromeValidation = {
   valid: boolean;
@@ -10,11 +9,9 @@ export type ChromeValidation = {
 
 export type EngineStatus = {
   active_engine: BrowserEngine;
-  default_engine: DefaultEngine;
-  chromix_default_build: boolean;
+  default_engine: "chromix";
   chromix_installed: boolean;
   chromix_version: string | null;
-  shardx_installed: boolean;
   detected_chrome_path: string | null;
   chrome_validation: ChromeValidation | null;
 };

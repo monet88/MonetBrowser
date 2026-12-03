@@ -1125,9 +1125,20 @@ async fn a_run_starts_a_team_profile_only_with_start_and_cookies() {
     let t = Team::new(&team_wide(&[Action::See, Action::Start])).await;
     let id = t.profile().await;
     let mut s = crate::settings::load().unwrap();
-    s.browser_engine = Some(crate::engine::BrowserEngine::ShardX);
-    s.browser_path = Some(t.engine.display().to_string());
+    s.browser_engine = Some(crate::engine::BrowserEngine::Chromix);
     crate::settings::save(&s).unwrap();
+    let prev_engine_env = std::env::var_os("SHARDX_ENGINE");
+    std::env::set_var("SHARDX_ENGINE", &t.engine);
+    struct EnvRestore(Option<std::ffi::OsString>);
+    impl Drop for EnvRestore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("SHARDX_ENGINE", v),
+                None => std::env::remove_var("SHARDX_ENGINE"),
+            }
+        }
+    }
+    let _restore_env = EnvRestore(prev_engine_env);
     let project = json!({
         "id": "run-1", "name": "Warm up", "created_at": 1, "updated_at": 1,
         "blocks": [
@@ -1252,17 +1263,6 @@ async fn chromix_team_session_uploads_format_2_and_blocks_legacy_unpack() {
     t.stop(&id).await;
     assert_eq!(outcomes(&id), [Outcome::Saved(1)]);
     assert_eq!(t.row(&id).await["min_session_format"], 2);
-
-    // A ShardX client rejects the format-2 archive and releases the lease cleanly.
-    let mut s = crate::settings::load().unwrap();
-    s.browser_engine = Some(crate::engine::BrowserEngine::ShardX);
-    crate::settings::save(&s).unwrap();
-    let (start, _) = passes(&t.team_id, &id, false).await.unwrap();
-    let err = open_team(&t.team_id, &start, false).await.err().unwrap().to_string();
-    assert!(err.contains("newer launcher"), "{err}");
-    assert!(t.row(&id).await["open_on"].is_null(), "lease released on refusal");
-    assert_eq!(t.session_rev(&id).await, 1, "server archive untouched");
-    t.assert_nothing_here(&id);
 }
 
 #[cfg(unix)]
@@ -1281,7 +1281,7 @@ async fn chromix_failed_format_1_migration_releases_lease_without_overwriting_ar
         fs::write(src.join(db), b"not a sqlite database").unwrap();
     }
     let zip = t.root.path.join("v1.zip");
-    pack::pack_for_engine(&src, &zip, BUDGET, crate::engine::BrowserEngine::ShardX).unwrap();
+    pack::pack_legacy_v1(&src, &zip, BUDGET).unwrap();
     let me = TeamClient::for_team(&t.team_id).unwrap();
     me.call(Method::POST, &Team::lease_path(&id), None).await.unwrap();
     assert_eq!(me.upload_session(&format!("/profiles/{id}/session?base_session_rev=0"), &zip, 1).await.unwrap().session_rev, 1);

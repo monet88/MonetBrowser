@@ -17,7 +17,6 @@ const MAX_RESTORE_TOTAL_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 
 fn sealed_entry_name(engine: BrowserEngine) -> &'static str {
     match engine {
-        BrowserEngine::ShardX => "sealed.data",
         BrowserEngine::Chromix => "sealed.chromix.data",
         BrowserEngine::Chrome => "sealed.chrome.data",
     }
@@ -25,7 +24,6 @@ fn sealed_entry_name(engine: BrowserEngine) -> &'static str {
 
 fn udd_prefix(engine: BrowserEngine) -> &'static str {
     match engine {
-        BrowserEngine::ShardX => "user-data/",
         BrowserEngine::Chromix => "user-data-chromix/",
         BrowserEngine::Chrome => "user-data-chrome/",
     }
@@ -352,7 +350,6 @@ mod tests {
         profile::write_raw(&p).unwrap();
 
         for (eng, marker) in [
-            (BrowserEngine::ShardX, b"sx".as_slice()),
             (BrowserEngine::Chromix, b"cx".as_slice()),
             (BrowserEngine::Chrome, b"gc".as_slice()),
         ] {
@@ -373,7 +370,6 @@ mod tests {
 
         restore(id).unwrap();
         for (eng, marker) in [
-            (BrowserEngine::ShardX, b"sx".as_slice()),
             (BrowserEngine::Chromix, b"cx".as_slice()),
             (BrowserEngine::Chrome, b"gc".as_slice()),
         ] {

@@ -576,7 +576,6 @@ test("an inline rename open when the clone finishes keeps its text and the keybo
 const REAL_ID_ACTIONS = [
   { action: "Export cookies", check: { cmd: "cookies_export_to_file" } },
   { action: "Import cookies", check: { cmd: "cookies_import" } },
-  { action: "Launch synced", check: { cmd: "sync_launch" } },
   { action: "Export", check: { effect: "clipboard" } },
   { action: "Regenerate fingerprint", check: { effect: "fingerprint" } },
 ] as const;
@@ -596,22 +595,21 @@ for (const { action, check } of REAL_ID_ACTIONS) {
     await cloneSandbox(page);
     const pending = (await newRow(page).getAttribute("data-profile-id"))!;
     const chooser = action === "Import cookies" ? page.waitForEvent("filechooser") : null;
-    await page.evaluate(([a, id, other]) => {
+    await page.evaluate(([a, id]) => {
       type P = { id: string };
       type S = {
         profiles: P[];
         exportCookies: (p: P) => Promise<void>; importCookies: (p: P) => Promise<void>;
-        launchSynced: (ids: string[]) => Promise<boolean>; exportMany: (ids: string[]) => Promise<void>;
+        exportMany: (ids: string[]) => Promise<void>;
         regenerateFingerprints: (ids: string[]) => Promise<number>;
       };
       const s = (window as unknown as { __profile: { useProfile: { getState: () => S } } }).__profile.useProfile.getState();
       const p = s.profiles.find((x) => x.id === id)!;
       if (a === "Export cookies") void s.exportCookies(p);
       else if (a === "Import cookies") void s.importCookies(p);
-      else if (a === "Launch synced") void s.launchSynced([id, other]);
       else if (a === "Export") void s.exportMany([id]);
       else void s.regenerateFingerprints([id]);
-    }, [action, pending, ETSY] as const);
+    }, [action, pending] as const);
     if (action === "Regenerate fingerprint") await page.getByRole("dialog").getByRole("button", { name: "Regenerate" }).click();
     if (chooser) await (await chooser).setFiles({ name: "cookies.json", mimeType: "application/json", buffer: Buffer.from("[]") });
     await waitForIdle(page);

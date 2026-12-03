@@ -1366,10 +1366,9 @@ pub mod cookies {
         let engine = crate::engine::active_engine();
         let udd = crate::store::user_data_dir_path_for(id, engine)?;
         if engine == crate::engine::BrowserEngine::Chromix && is_missing_or_empty(&udd)? {
-            let shardx_udd =
-                crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)?;
-            if !is_missing_or_empty(&shardx_udd)? {
-                return local::export(&shardx_udd);
+            let legacy_udd = crate::store::legacy_user_data_dir_path(id)?;
+            if !is_missing_or_empty(&legacy_udd)? {
+                return local::export(&legacy_udd);
             }
             return Ok(Vec::new());
         }

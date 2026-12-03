@@ -18,6 +18,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const RECEIPT_FILE: &str = ".chromix-migrated.json";
+const LEGACY_SHARDX_VERSION: &str = "158.0.8127.36";
 
 /// Maximum Chromium 157 Cookies SQLite schema version (`cookies.rs` v24).
 const CHROMIX_COOKIES_MAX_SCHEMA: i64 = 24;
@@ -149,7 +150,7 @@ fn migrate_unprotected(id: &str) -> Result<()> {
     if chromix_udd.exists() && !is_dir_empty(&chromix_udd)? {
         return Ok(());
     }
-    let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX)?;
+    let shardx_udd = store::legacy_user_data_dir(id)?;
     if !shardx_udd.exists() || is_dir_empty(&shardx_udd)? {
         return Ok(());
     }
@@ -176,8 +177,8 @@ fn migrate_protected(id: &str, password: Option<&str>) -> Result<()> {
         return Ok(());
     }
 
-    let shardx_sealed = protect::data_path_for(id, BrowserEngine::ShardX)?;
-    let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX)?;
+    let shardx_sealed = protect::legacy_data_path(id)?;
+    let shardx_udd = store::legacy_user_data_dir(id)?;
     let has_plain_shardx = shardx_udd.exists() && !is_dir_empty(&shardx_udd)?;
     if !shardx_sealed.is_file() && !has_plain_shardx {
         return Ok(());
@@ -301,7 +302,7 @@ fn normalize_and_verify_staging(staging: &Path) -> Result<()> {
     let receipt = MigrationReceipt {
         from_engine: "shardx".to_string(),
         to_engine: "chromix".to_string(),
-        from_version: crate::runtime::CHROMIUM_VERSION.to_string(),
+        from_version: LEGACY_SHARDX_VERSION.to_string(),
         to_version: crate::runtime::CHROMIX_VERSION.to_string(),
         migrated_at: now_secs(),
         normalized_dbs,
@@ -633,7 +634,7 @@ mod tests {
         let _root = store::test_root("mig-unprotected");
         let id = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
-        let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX).unwrap();
+        let shardx_udd = store::legacy_user_data_dir(id).unwrap();
         seed_shardx_udd(&shardx_udd);
         let profile_before = fs::read_to_string(store::profiles_dir().unwrap().join(format!("{id}.json"))).unwrap();
 
@@ -685,7 +686,7 @@ mod tests {
         let _root = store::test_root("mig-protected");
         let id = "6fa459ea-ee8a-4ca4-894e-db77e160355e";
         make_profile(id);
-        let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX).unwrap();
+        let shardx_udd = store::legacy_user_data_dir(id).unwrap();
         seed_shardx_udd(&shardx_udd);
         protect::protect(id, "eight-plus-chars").unwrap();
         assert!(!shardx_udd.exists());
@@ -697,7 +698,7 @@ mod tests {
         assert!(!staging_dir_for(id).unwrap().exists());
         assert!(!store::user_data_dir_for(id, BrowserEngine::Chromix).unwrap().exists());
         assert!(!shardx_udd.exists());
-        assert!(protect::data_path_for(id, BrowserEngine::ShardX).unwrap().is_file());
+        assert!(protect::legacy_data_path(id).unwrap().is_file());
         assert!(protect::data_path_for(id, BrowserEngine::Chromix).unwrap().is_file());
 
         let (_, key) = protect::unlock(id, "eight-plus-chars").unwrap();
@@ -712,7 +713,7 @@ mod tests {
         let _root = store::test_root("mig-cookies-fallback");
         let id = "9a7b3c1d-5e2f-4a6b-8c9d-0e1f2a3b4c5d";
         make_profile(id);
-        let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX).unwrap();
+        let shardx_udd = store::legacy_user_data_dir(id).unwrap();
         seed_shardx_udd(&shardx_udd);
         // Bump Cookies schema version to 25 (incompatible with 157's v24) -> triggers logical re-import fallback.
         let conn = Connection::open(shardx_udd.join("Default/Cookies")).unwrap();
@@ -736,7 +737,7 @@ mod tests {
         let _root = store::test_root("mig-v20-abe");
         let id = "2b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
-        let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX).unwrap();
+        let shardx_udd = store::legacy_user_data_dir(id).unwrap();
         seed_shardx_udd(&shardx_udd);
         let conn = Connection::open(shardx_udd.join("Default/Cookies")).unwrap();
         conn.execute("UPDATE cookies SET encrypted_value = X'763230deadbeef'", []).unwrap();
@@ -754,7 +755,7 @@ mod tests {
         let _root = store::test_root("mig-corrupt");
         let id = "3b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
-        let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX).unwrap();
+        let shardx_udd = store::legacy_user_data_dir(id).unwrap();
         seed_shardx_udd(&shardx_udd);
         fs::write(shardx_udd.join("Default/History"), b"not a sqlite database").unwrap();
 
@@ -793,7 +794,7 @@ mod tests {
         let _root = store::test_root("mig-network-cookies");
         let id = "4b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
-        let shardx_udd = store::user_data_dir_for(id, BrowserEngine::ShardX).unwrap();
+        let shardx_udd = store::legacy_user_data_dir(id).unwrap();
         seed_shardx_udd(&shardx_udd);
 
         // Create an active v25 Default/Network/Cookies beside the older Default/Cookies.

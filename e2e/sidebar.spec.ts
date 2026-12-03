@@ -73,10 +73,11 @@ test("once every running profile stops, nothing in the sidebar says running", as
   await openApp(page);
   // All profiles' "2/8" and Amazon US seller, pinned.
   await expect(page.locator("aside [data-running]")).toHaveCount(2);
-  await page.evaluate(() =>
-    (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> } })
-      .__TAURI_INTERNALS__.invoke("sync_stop", { group: "" }),
-  );
+  await page.evaluate(async () => {
+    const inv = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke;
+    const running = (await inv("process_list", {})) as { profile_id: string }[];
+    await Promise.all(running.map((r) => inv("process_kill", { profileId: r.profile_id })));
+  });
   await expect(page.locator("aside [data-running]")).toHaveCount(0);
   await expect(page.locator("aside [data-view='builtin:running'] [data-count]")).toHaveText("0");
   // No "0 running" anywhere, not even in a tooltip: All profiles is a plain item again.

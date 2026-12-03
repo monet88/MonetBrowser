@@ -619,7 +619,7 @@ async fn start_with_cdp(profile_id: &str, restarted: bool, port: u16, token: &st
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     loop {
         // (enable_cdp, headless) — the studio needs a visible window with CDP on.
-        match launch::launch_profile_synced(profile_id, true, false, None, port, token).await {
+        match launch::launch_profile_with_bus(profile_id, true, false, port, token).await {
             Err(e)
                 if restarted
                     && std::time::Instant::now() < until
@@ -1807,32 +1807,6 @@ pub(crate) fn bus_now() -> Option<std::sync::Arc<sync_bus::Bus>> {
     BUS.get().cloned()
 }
 
-/// Opens (or re-focuses) the floating control panel for a group. Same bundle,
-/// addressed by hash — a 60px strip does not warrant its own vite entry point.
-fn open_sync_panel(app: &tauri::AppHandle, group: &str) {
-    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
-
-    if let Some(w) = app.get_webview_window("sync-panel") {
-        let _ = w.set_focus();
-        return;
-    }
-    let url = format!("index.html#/?syncPanel={group}");
-    let built = WebviewWindowBuilder::new(app, "sync-panel", WebviewUrl::App(url.into()))
-        .title("ShardBrowser Sync")
-        .inner_size(360.0, 168.0)
-        .resizable(true)
-        .min_inner_size(280.0, 120.0)
-        .resizable(false)
-        .always_on_top(true)
-        .decorations(false)
-        .skip_taskbar(true)
-        .build();
-    if let Err(e) = built {
-        // Not fatal — the group is synchronising, it just has no panel.
-        eprintln!("[launcher] sync panel unavailable: {e}");
-    }
-}
-
 #[tauri::command]
 async fn engine_status() -> Result<engine::EngineStatus, String> {
     tokio::task::spawn_blocking(engine::engine_status)
@@ -1862,162 +1836,6 @@ async fn runtime_install_engine(
     runtime::install_engine(&app, engine)
         .await
         .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn sync_launch(
-    app: tauri::AppHandle,
-    profile_ids: Vec<String>,
-    group: Option<String>,
-) -> Result<String, String> {
-    let active = engine::active_engine();
-    if active != engine::BrowserEngine::ShardX {
-        return Err(match active {
-            engine::BrowserEngine::Chrome => {
-                "Synchronised launch is not supported in Google Chrome mode — switch Browser engine to ShardX in Settings.".into()
-            }
-            engine::BrowserEngine::Chromix => {
-                "Synchronised launch is not supported in Chromix mode — switch Browser engine to ShardX in Settings.".into()
-            }
-            engine::BrowserEngine::ShardX => unreachable!(),
-        });
-    }
-    if profile_ids.len() < 2 {
-        return Err("a group needs at least two profiles".into());
-    }
-    // A phone profile turns a mirrored mouse press into a touch and a desktop one
-    // does not, so refuse a mixed group before anything is launched.
-    let mut mobile: Vec<String> = Vec::new();
-    let mut desktop: Vec<String> = Vec::new();
-    if profile_ids.iter().any(|id| space::profile::is_protected(id)) {
-        return Err(space::profile::NOT_FOR_PROTECTED.into());
-    }
-    for id in &profile_ids {
-        let stored = space::profile::load_raw(id).map_err(|e| format!("{id}: {e}"))?;
-        let name = stored
-            .config
-            .get("name")
-            .and_then(|v| v.as_str())
-            .unwrap_or(id.as_str())
-            .to_string();
-        if space::profile::claims_mobile(&stored.config) {
-            mobile.push(name);
-        } else {
-            desktop.push(name);
-        }
-    }
-    if !mobile.is_empty() && !desktop.is_empty() {
-        return Err(format!(
-            "a sync group must be all-mobile or all-desktop — mobile: {}; desktop: {}",
-            mobile.join(", "),
-            desktop.join(", ")
-        ));
-    }
-    // Phones of one size only: a handset window IS its screen and cannot be resized,
-    // and a mirrored press carries a fraction of the viewport, so widths must match.
-    if desktop.is_empty() {
-        let mut sizes: Vec<(String, String)> = Vec::new();
-        for id in &profile_ids {
-            let stored = space::profile::load_raw(id).map_err(|e| format!("{id}: {e}"))?;
-            let name = stored
-                .config
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or(id.as_str())
-                .to_string();
-            let size = match space::profile::claimed_screen(&stored.config) {
-                Some((w, h)) => format!("{w}x{h}"),
-                None => "unknown".to_string(),
-            };
-            sizes.push((name, size));
-        }
-        let distinct: std::collections::BTreeSet<&str> =
-            sizes.iter().map(|(_, s)| s.as_str()).collect();
-        if distinct.len() > 1 {
-            let listed: Vec<String> = sizes
-                .iter()
-                .map(|(n, s)| format!("{n} ({s})"))
-                .collect();
-            return Err(format!(
-                "a mobile sync group must be all one screen size — {}",
-                listed.join(", ")
-            ));
-        }
-    }
-    let group = group.unwrap_or_else(|| "fleet".to_string());
-    let b = bus().await?;
-
-    let mut failed: Vec<String> = Vec::new();
-    for id in &profile_ids {
-        if let Err(e) = launch::launch_profile_synced(
-            id, false, false, Some(&group), b.port, &b.token).await {
-            failed.push(format!("{id}: {e}"));
-        }
-    }
-    if failed.len() == profile_ids.len() {
-        return Err(format!("nothing launched — {}", failed.join("; ")));
-    }
-    // A partial launch is still a usable group; just say what did not make it.
-    if !failed.is_empty() {
-        eprintln!("[launcher] sync group '{group}': {} failed — {}",
-                  failed.len(), failed.join("; "));
-    }
-    open_sync_panel(&app, &group);
-    Ok(group)
-}
-
-#[tauri::command]
-async fn sync_status(group: String) -> Result<sync_bus::GroupStatus, String> {
-    Ok(bus().await?.status(&group))
-}
-
-#[tauri::command]
-async fn sync_set_paused(group: String, paused: bool) -> Result<(), String> {
-    bus().await?.set_paused(&group, paused);
-    Ok(())
-}
-
-/// Lays the group's windows out on the primary display's work area — under the
-/// menu bar or behind the dock means moving them by hand anyway.
-#[tauri::command]
-async fn sync_arrange(
-    app: tauri::AppHandle,
-    group: String,
-    layout: sync_bus::Layout,
-) -> Result<(), String> {
-    let monitor = app
-        .primary_monitor()
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "no display".to_string())?;
-    let scale = monitor.scale_factor();
-    let pos = monitor.position().to_logical::<i32>(scale);
-    let size = monitor.size().to_logical::<i32>(scale);
-    // Margin for the menu bar; browsers report logical pixels, as SetBounds wants.
-    let top = if cfg!(target_os = "macos") { 28 } else { 0 };
-    bus().await?.arrange(
-        &group,
-        layout,
-        (pos.x, pos.y + top, size.width, size.height - top),
-    );
-    Ok(())
-}
-
-/// Asks every window in the group to close; the panel goes with them.
-#[tauri::command]
-async fn sync_stop(group: String) -> Result<(), String> {
-    bus().await?.stop(&group);
-    Ok(())
-}
-
-/// Holds one profile out of the group — a captcha, a different password.
-#[tauri::command]
-async fn sync_set_excluded(
-    group: String,
-    profile: String,
-    excluded: bool,
-) -> Result<(), String> {
-    bus().await?.set_excluded(&group, &profile, excluded);
-    Ok(())
 }
 
 /// Every profile whose current page has something the helper could fill.
@@ -2123,16 +1941,6 @@ async fn helper_dismiss(app: tauri::AppHandle, profile: String) -> Result<(), St
     use tauri::Manager;
     bus().await?.helper_dismiss(&profile);
     if let Some(w) = app.get_webview_window("helper-panel") {
-        let _ = w.close();
-    }
-    Ok(())
-}
-
-/// Closes the floating panel; the panel calls it once the group is empty.
-#[tauri::command]
-fn sync_close_panel(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri::Manager;
-    if let Some(w) = app.get_webview_window("sync-panel") {
         let _ = w.close();
     }
     Ok(())
@@ -2824,13 +2632,6 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            sync_launch,
-            sync_status,
-            sync_set_paused,
-            sync_arrange,
-            sync_stop,
-            sync_set_excluded,
-            sync_close_panel,
             helper_profiles,
             helper_fields,
             helper_fill,
@@ -3105,12 +2906,6 @@ pub fn run() {
 
             // Each extension's source, before a profile's Chrome deletes `_metadata/`.
             space::extensions::at_launch();
-
-            // This machine's own profiles' UA + client_hints, moved to the
-            // current engine version; a team's are not kept here.
-            tauri::async_runtime::spawn(async {
-                runtime::ensure_profiles_migrated().await;
-            });
 
             space::live::set_tell(std::sync::Arc::new(|event: &str, payload| notify_event(event, payload)));
             // Team copies a launcher that died left behind: closed, sent back, wiped.

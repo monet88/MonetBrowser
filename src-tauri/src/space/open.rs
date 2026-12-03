@@ -628,7 +628,7 @@ impl Session {
             nonce: m.nonce,
             work,
             own: m.own,
-            engine: m.engine.unwrap_or(crate::engine::BrowserEngine::ShardX),
+            engine: m.engine.unwrap_or(crate::engine::BrowserEngine::Chromix),
             state: Mutex::new(state),
             nudge: Notify::new(),
             renewing: tokio::sync::Mutex::new(()),

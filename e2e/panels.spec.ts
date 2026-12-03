@@ -7,7 +7,7 @@ import { commits, countCommits } from "./support/perf";
 const calls = (page: Page, cmd: string) =>
   page.evaluate((c) => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls[c] ?? 0, cmd);
 
-for (const [name, hash] of [["fleet monitor", "#/?fleet=1"], ["sync panel", "#/?syncPanel=g1"], ["helper panel", "#/?helperPanel=f62a9d43"]] as const) {
+for (const [name, hash] of [["fleet monitor", "#/?fleet=1"], ["helper panel", "#/?helperPanel=f62a9d43"]] as const) {
   test(`an idle ${name} does not draw again`, async ({ page }) => {
     await countCommits(page);
     await openApp(page, { hash, idle: false });

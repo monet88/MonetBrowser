@@ -170,16 +170,6 @@ test("the bulk bar is the registry's: same words and keys as the row menu", asyn
   await expect(bar(page).getByRole("button", { name: "Clear selection" })).toHaveAttribute("aria-keyshortcuts", "Escape");
 });
 
-test("Launch synced says why it cannot run, in the bar's More menu", async ({ page }) => {
-  await openApp(page);
-  await pick(page, "TikTok creator"); // mobile
-  await pick(page, "Sandbox"); // desktop
-  await bar(page).getByRole("button", { name: "More bulk actions" }).click();
-  const item = page.getByRole("menuitem", { name: /^Start in sync/ });
-  await expect(item).toHaveAttribute("aria-disabled", "true");
-  await expect(item).toHaveAccessibleDescription(/Mixed selection/);
-});
-
 test("the header … menus list the page's commands", async ({ page }) => {
   await openApp(page);
   await page.locator("main header").getByRole("button", { name: "More actions" }).click();

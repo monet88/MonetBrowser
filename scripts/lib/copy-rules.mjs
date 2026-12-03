@@ -68,7 +68,7 @@ export const COMMAND_KEYS = [
   "resetPending.showFolder", "resetPending.undo",
   "sidebar.newFolder", "sidebar.viewRename",
   "settings.chromeBrowse", "settings.chromeUseDetected", "settings.chromeClearPath",
-  "settings.engineDownloadChromix", "settings.engineUseDefault",
+  "settings.engineDownloadChromix",
   "stepDetails.branchGoto", "stepDetails.branchRetry",
   "trash.deleteForGood",
   "useProfile.directAssign", "useProxy.assignReplacements",

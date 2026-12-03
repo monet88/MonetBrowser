@@ -267,7 +267,7 @@ async fn the_check_finds_a_version_and_tells_of_it_once() {
     r.env.engine = None;
     check(&r.env).await.unwrap();
     let last = r.asked("/service/update2/crx").pop().unwrap().0;
-    assert!(last.contains(&format!("prodversion={}", crate::runtime::CHROMIUM_VERSION)), "{last}");
+    assert!(last.contains(&format!("prodversion={}", crate::runtime::CHROMIX_VERSION)), "{last}");
 }
 
 /// Design п.4: found, downloaded, staged, swapped in at the same path, and

@@ -112,6 +112,17 @@ pub fn user_data_dir_for(id: &str, engine: crate::engine::BrowserEngine) -> Resu
     Ok(user_data_root_for(engine)?.join(id))
 }
 
+/// Legacy pre-cutover `user-data/<id>` folder (for verified-copy migration into Chromix).
+pub fn legacy_user_data_dir_path(id: &str) -> Result<PathBuf> {
+    validate_profile_id(id)?;
+    Ok(data_root()?.join("user-data").join(id))
+}
+
+pub fn legacy_user_data_dir(id: &str) -> Result<PathBuf> {
+    validate_profile_id(id)?;
+    Ok(data_sub("user-data")?.join(id))
+}
+
 /// Where Chromium keeps the disk cache of the browser profile at `udd`. On macOS and Linux a
 /// profile under the OS config folder gets it under the OS cache folder, at the same path.
 pub fn browser_cache_twin(udd: &Path) -> Option<PathBuf> {
