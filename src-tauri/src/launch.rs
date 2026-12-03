@@ -62,8 +62,7 @@ fn resolve_chromix_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> 
     }
 }
 
-/// Resolve the executable for `engine`. Never falls back across engines and
-/// strictly ignores `settings.browser_path` in `Chromix` and `Chrome` modes.
+/// Resolve the executable for `engine`. Never falls back across engines.
 pub fn resolve_binary_for(engine: BrowserEngine) -> Result<PathBuf> {
     match engine {
         BrowserEngine::Chromix => {
@@ -3048,19 +3047,18 @@ mod tests {
     }
 
     #[test]
-    fn settings_browser_path_is_ignored_in_chromix_and_chrome_modes() {
-        let _root = crate::store::test_root("ignore-browser-path");
+    fn chrome_path_is_validated_in_chrome_mode_and_ignored_in_chromix_mode() {
+        let _root = crate::store::test_root("ignore-chrome-path");
         let fake_engine = _root.path.join("fake-engine.exe");
         std::fs::write(&fake_engine, b"not-chrome").unwrap();
 
         let mut s = crate::settings::load().unwrap();
-        s.browser_path = Some(fake_engine.to_string_lossy().into_owned());
         s.browser_engine = Some(super::BrowserEngine::Chrome);
         s.chrome_path = Some(fake_engine.to_string_lossy().into_owned());
         crate::settings::save(&s).unwrap();
         assert!(super::resolve_binary_for(super::BrowserEngine::Chrome).is_err());
 
-        // Chromix mode ignores fake_engine in browser_path too.
+        // Chromix mode ignores chrome_path too.
         s.browser_engine = Some(super::BrowserEngine::Chromix);
         crate::settings::save(&s).unwrap();
         if let Ok(resolved) = super::resolve_binary_for(super::BrowserEngine::Chromix) {
