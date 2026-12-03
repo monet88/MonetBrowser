@@ -1,17 +1,17 @@
 [package]
-name = "shardbrowser-team-server"
-version = "2.1.6"
-description = "Self-hosted team server for ShardBrowser: team profiles, member tokens and live permissions."
-authors = ["ShardBrowser contributors"]
+name = "monetbrowser-team-server"
+version = "1.0.0"
+description = "Self-hosted team server for MonetBrowser: team profiles, member tokens and live permissions."
+authors = ["MonetBrowser contributors"]
 edition = "2021"
 
 # A library too, so a launcher test can run a real server in-process.
 [lib]
-name = "shardbrowser_team_server"
+name = "monetbrowser_team_server"
 path = "src/lib.rs"
 
 [[bin]]
-name = "shardbrowser-team-server"
+name = "monetbrowser-team-server"
 path = "src/main.rs"
 
 [dependencies]

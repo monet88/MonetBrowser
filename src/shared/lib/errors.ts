@@ -120,7 +120,7 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bmigration is already running\b/i, "errors.migrationRunning"],
   [/\bis already running\b/i, "errors.alreadyRunning"],
   // Chromix / Google Chrome engine refusals, migration, and mixed-version cutover.
-  [/\bthis profile was moved to chromix\b|\b426 upgrade required\b|\bupdate shardbrowser on this computer to open it\b/i, "errors.sessionMovedToChromix"],
+  [/\bthis profile was moved to chromix\b|\b426 upgrade required\b|\bupdate monetbrowser on this computer to open it\b/i, "errors.sessionMovedToChromix"],
   [/\bthis session was saved for another browser engine\b/i, "errors.sessionWrongEngine"],
   [/\bgoogle chrome cannot be installed by shardbrowser\b|\bgoogle chrome is not a managed runtime binary\b/i, "errors.chromeInstallUnsupported"],
   [/\b(?:google )?chrome\b.*\b(?:team profile|team space|not offered for a team)\b|\bteam profiles?\b.*\b(?:google )?chrome\b/i, "errors.chromeTeamRefused"],

@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 /// Where a launcher asks to switch; with [`HEALTH`] the only path served in the clear.
 pub const PATH: &str = "/wire";
 /// What the `Upgrade` header names, both ways.
-pub const UPGRADE: &str = "shardx-tls/1";
+pub const UPGRADE: &str = "monet-tls/1";
 /// The one path served in the clear for a person or a monitor: it says only that the server is up.
 pub const HEALTH: &str = "/health";
 /// Inside the TLS: where a launcher that has no key yet asks the server to prove itself.
@@ -197,20 +197,20 @@ pub fn token_hash(token: &str) -> String {
 /// A member token's name before the server is trusted: it tells nothing of the token.
 pub fn key_id(token_hash: &str) -> String {
     let mut ctx = digest::Context::new(&digest::SHA256);
-    ctx.update(b"shardx-wire/1 key id\0");
+    ctx.update(b"monet-wire/1 key id\0");
     ctx.update(token_hash.as_bytes());
     hex(ctx.finish().as_ref())
 }
 
 fn proof_key(token_hash: &str) -> hmac::Key {
     let mut ctx = digest::Context::new(&digest::SHA256);
-    ctx.update(b"shardx-wire/1 proof key\0");
+    ctx.update(b"monet-wire/1 proof key\0");
     ctx.update(token_hash.as_bytes());
     hmac::Key::new(hmac::HMAC_SHA256, ctx.finish().as_ref())
 }
 
 fn proof_message(challenge: &[u8], server_key: &Key) -> Vec<u8> {
-    let mut m = b"shardx-wire/1 vouch\0".to_vec();
+    let mut m = b"monet-wire/1 vouch\0".to_vec();
     m.extend_from_slice(challenge);
     m.extend_from_slice(server_key);
     m
@@ -403,5 +403,28 @@ mod tests {
     #[test]
     fn the_hash_is_the_one_the_server_keeps() {
         assert_eq!(token_hash("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
+    #[test]
+    fn wire_constants_and_domain_separation_use_monet_wire_v1() {
+        assert_eq!(UPGRADE, "monet-tls/1");
+
+        let th = token_hash("stm_abc");
+        let mut expected_id = digest::Context::new(&digest::SHA256);
+        expected_id.update(b"monet-wire/1 key id\0");
+        expected_id.update(th.as_bytes());
+        assert_eq!(key_id(&th), hex(expected_id.finish().as_ref()));
+
+        let (_, key) = team_key();
+        let c = [7u8; 32];
+        let mut pk = digest::Context::new(&digest::SHA256);
+        pk.update(b"monet-wire/1 proof key\0");
+        pk.update(th.as_bytes());
+        let hkey = hmac::Key::new(hmac::HMAC_SHA256, pk.finish().as_ref());
+        let mut msg = b"monet-wire/1 vouch\0".to_vec();
+        msg.extend_from_slice(&c);
+        msg.extend_from_slice(&key);
+        let expected_sig = hmac::sign(&hkey, &msg);
+        assert_eq!(proof(&th, &c, &key), expected_sig.as_ref());
     }
 }

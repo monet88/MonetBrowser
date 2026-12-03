@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use shardbrowser_team_server::TestServer;
+use monetbrowser_team_server::TestServer;
 
 use super::super::client::{Method, TeamClient};
 use super::super::local;

@@ -1,8 +1,8 @@
 [package]
 name = "team-model"
-version = "0.1.0"
-description = "The team rights model, shared by the ShardBrowser launcher and its team server."
-authors = ["ShardBrowser contributors"]
+version = "1.0.0"
+description = "The team rights model, shared by the MonetBrowser launcher and its team server."
+authors = ["MonetBrowser contributors"]
 edition = "2021"
 publish = false
 

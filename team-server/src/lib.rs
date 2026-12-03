@@ -1,4 +1,4 @@
-//! ShardBrowser team server — self-hosted.
+//! MonetBrowser team server — self-hosted.
 //!
 //! One team per server. The admin binds a launcher to it with the admin JWT,
 //! creates member tokens and says what each member may do; members work in the
@@ -99,7 +99,7 @@ pub struct PublicUrl {
 }
 
 impl PublicUrl {
-    /// `public` when given (`SHARDBROWSER_TEAM_PUBLIC_URL`), else plain http to `bind`.
+    /// `public` when given (`MONET_TEAM_PUBLIC_URL`), else plain http to `bind`.
     pub fn new(public: Option<&str>, bind: &str) -> Result<PublicUrl> {
         if let Some(p) = public.map(str::trim).filter(|p| !p.is_empty()) {
             if p.contains(|c: char| c == '#' || c.is_whitespace()) {
@@ -426,8 +426,8 @@ fn show_first_run(
     writeln!(out, "  admin token: {token}")?;
     writeln!(out, "  public key:  {}", key.public_b64())?;
     writeln!(out)?;
-    writeln!(out, "  Paste the invite into ShardBrowser to join as the team's admin; keep it secret.")?;
-    writeln!(out, "  Lost it? `shardbrowser-team-server --print-invite` prints a new one.")?;
+    writeln!(out, "  Paste the invite into MonetBrowser to join as the team's admin; keep it secret.")?;
+    writeln!(out, "  Lost it? `monetbrowser-team-server --print-invite` prints a new one.")?;
     writeln!(out, "  To lock out every admin token, clear `admin_secret` from the meta table")?;
     writeln!(out, "  of {} and restart.", db_path.display())?;
     writeln!(out, "  The public key is what every launcher checks permissions with, and this")?;
@@ -444,7 +444,7 @@ fn show_new_invite(out: &mut impl Write, name: &str, url: &PublicUrl, token: &st
     show_invite(out, url, token)?;
     writeln!(out, "  admin token: {token}")?;
     writeln!(out)?;
-    writeln!(out, "  Paste the invite into ShardBrowser to join as the team's admin.")?;
+    writeln!(out, "  Paste the invite into MonetBrowser to join as the team's admin.")?;
     writeln!(out, "  Invites printed before keep working until they expire.")?;
     writeln!(out)?;
     out.flush()
@@ -454,7 +454,7 @@ fn show_new_invite(out: &mut impl Write, name: &str, url: &PublicUrl, token: &st
 fn show_invite(out: &mut impl Write, url: &PublicUrl, token: &str) -> std::io::Result<()> {
     writeln!(out, "  invite:      {}#{token}", url.url)?;
     if let Some(host) = &url.stand_in {
-        writeln!(out, "  hint:        replace {host} with this machine's address, or set SHARDBROWSER_TEAM_PUBLIC_URL")?;
+        writeln!(out, "  hint:        replace {host} with this machine's address, or set MONET_TEAM_PUBLIC_URL")?;
     }
     Ok(())
 }
@@ -595,7 +595,7 @@ fn in_the_clear(mut req: Request<hyper::body::Incoming>, tx: &std::sync::Mutex<O
         return res;
     }
     let body = serde_json::json!({
-        "error": "this team server encrypts its traffic: update ShardBrowser to connect",
+        "error": "this team server encrypts its traffic: update MonetBrowser to connect",
         "code": team_wire::PLAIN_REFUSED,
     });
     let mut res = plain(StatusCode::UPGRADE_REQUIRED, body);
@@ -628,7 +628,7 @@ mod tests {
     use std::io::Read;
 
     fn scratch(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("shardx-main-{name}-{}", std::process::id()))
+        std::env::temp_dir().join(format!("monet-main-{name}-{}", std::process::id()))
     }
 
     #[cfg(unix)]
@@ -792,8 +792,9 @@ mod tests {
         assert!(line.starts_with("http://0.0.0.0:8787#eyJ"), "{line}");
         assert!(auth::is_admin(&keys.admin_secret, &token));
         assert!(shown.contains(&format!("admin token: {token}")), "{shown}");
-        assert!(shown.contains("replace 0.0.0.0 with this machine's address"), "{shown}");
-        assert!(shown.contains("--print-invite"), "{shown}");
+        assert!(shown.contains("replace 0.0.0.0 with this machine's address, or set MONET_TEAM_PUBLIC_URL"), "{shown}");
+        assert!(shown.contains("Paste the invite into MonetBrowser"), "{shown}");
+        assert!(shown.contains("monetbrowser-team-server --print-invite"), "{shown}");
 
         // Told where it is reached: no hint.
         let store = store::Store::open_memory().unwrap();
@@ -945,7 +946,7 @@ mod tests {
         let old = exchange(&mut s, "GET /profiles HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer stm_x\r\nConnection: close\r\n\r\n").await;
         assert!(old.starts_with("HTTP/1.1 426"), "{old}");
         assert!(old.to_ascii_lowercase().contains(&format!("upgrade: {}", team_wire::UPGRADE)), "{old}");
-        assert!(old.contains(r#""code":"upgrade_required""#) && old.contains("update ShardBrowser"), "{old}");
+        assert!(old.contains(r#""code":"upgrade_required""#) && old.contains("update MonetBrowser"), "{old}");
         // A switch asked for wrongly is the same refusal, not a half-open link.
         let mut s = TcpStream::connect(addr).await.unwrap();
         let wrong = exchange(&mut s, "GET /wire HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade, close\r\n\r\n").await;

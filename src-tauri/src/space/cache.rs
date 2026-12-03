@@ -765,7 +765,7 @@ mod tests {
     use super::*;
     use crate::team::{self, Space};
     use serde_json::Value;
-    use shardbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
+    use monetbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
     use std::sync::Arc;
 
     fn on(scope: Scope, action: Action) -> Grant {

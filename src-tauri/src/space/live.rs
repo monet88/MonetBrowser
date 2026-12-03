@@ -497,7 +497,7 @@ mod tests {
     use super::*;
     use crate::team::{self, Space};
     use serde_json::{json, Value};
-    use shardbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
+    use monetbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
 
     fn allow(action: Action) -> Grant {
         Grant { scope: Scope::Team, action, allow: true }
@@ -613,7 +613,7 @@ mod tests {
         let err = team::join(&srv.url, "stm_nobody").await.unwrap_err().to_string();
         assert!(err.contains("does not know this token"), "{err}");
         let err = team::join(&format!("{}/nothing", srv.url), &vera.token).await.unwrap_err().to_string();
-        assert!(err.contains("not a ShardBrowser team server"), "{err}");
+        assert!(err.contains("not a MonetBrowser team server"), "{err}");
         let err = team::join("http://127.0.0.1:1", &vera.token).await.unwrap_err().to_string();
         assert!(err.contains("did not answer"), "{err}");
         assert!(team::state().unwrap().teams.is_empty(), "a failed join keeps nothing");
