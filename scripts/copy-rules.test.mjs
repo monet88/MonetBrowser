@@ -31,7 +31,7 @@ test("us-spelling and banned words", () => {
   assert.deepEqual(rules({ "a.b": "the patched core" }), ["en:a.b banned-word"]);
   assert.deepEqual(rules({ "a.b": "This machine can run it." }), ["en:a.b banned-word"]);
   assert.deepEqual(rules({ "a.b": "the automation API stays up" }), ["en:a.b banned-word"]);
-  assert.deepEqual(rules({ "a.b": "ShardBrowser Launcher settings, CPU cores" }), []);
+  assert.deepEqual(rules({ "a.b": "MonetBrowser settings, CPU cores" }), []);
 });
 
 test("quotes, dots, glyphs, counts, plurals, raw errors and Learn more", () => {
@@ -47,7 +47,7 @@ test("quotes, dots, glyphs, counts, plurals, raw errors and Learn more", () => {
   assert.deepEqual(rules({ "a.b": "Timeout (s)" }), []);
   assert.deepEqual(rules({ "a.b": "Import failed: {error}" }), ["en:a.b error-in-title"]);
   assert.deepEqual(rules({ "a.b": "Learn more" }), ["en:a.b bare-learn-more"]);
-  assert.deepEqual(rules({ "a.b": "Learn more about Shard Helper" }), []);
+  assert.deepEqual(rules({ "a.b": "Learn more about Monet Helper" }), []);
 });
 
 test("no-middot: never the middle dot, in English, Chinese or the notes", () => {

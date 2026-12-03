@@ -132,12 +132,7 @@ export function daysUntil(unixSecs: number): number {
   return Math.max(0, Math.ceil((unixSecs * 1000 - Date.now()) / 86_400_000));
 }
 
-export const GH_REPO_URL = "https://github.com/ProxyShard/ShardBrowser";
-
-// The product site; utm_content names the place in the launcher the click came from.
-export const SITE_HOST = "shardbrowser.com";
-export const siteUrl = (placement: string) =>
-  `https://${SITE_HOST}/?utm_source=launcher&utm_medium=app&utm_campaign=shardbrowser&utm_content=${placement}`;
+export const GH_REPO_URL = "https://github.com/monet88/MonetBrowser";
 
 /// Build accept-language chain (primary → base → English fallback).
 export function deriveAcceptLanguage(loc: string): string {

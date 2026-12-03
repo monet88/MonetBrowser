@@ -8,7 +8,7 @@ import type { TourStep } from "../model/types";
 /// no step points at the (i) itself, a ring round a button that small reads
 /// badly. Trash has no control of its own to point at, so its first step
 /// points at its title too. A step
-/// whose element is not on screen (no ProxyShard key, no project open) shows
+/// whose element is not on screen (no project open) shows
 /// its card in the middle, with its picture where it has one. `title` and
 /// `body` are translation keys, written out in full so that check-i18n sees
 /// each one as used. The Settings steps name no tab: a tip never moves the

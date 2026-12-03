@@ -3,7 +3,7 @@
  * semantic names from one place — same pattern as the dashboard. Size via
  * className (size-3.5: every UI icon is 14 px, owner 2026-09-28) or the
  * `size` prop; colour follows currentColor.
- * Brand marks (Shard, GitHub) stay hand-drawn.
+ * Brand marks (Monet, GitHub) stay hand-drawn.
  */
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ICON_STROKE } from "@monet/ui-kit";
@@ -206,7 +206,7 @@ export const SyncedIcon = make(CloudSyncIcon, "synced");
 export const SyncOffIcon = make(CloudOffIcon, "sync-off");
 /** A conflict copy a sync made: both versions were kept. */
 export const SyncConflictIcon = make(CloudAlertIcon, "sync-conflict");
-/** Opens a page outside the app (the ProxyShard shop). */
+/** Opens a page outside the app. */
 export const ExternalLinkIcon = make(ArrowUpRight01Icon);
 export const RestoreIcon = make(ArchiveRestoreIcon);
 export const UndoIcon = make(Undo02Icon);
@@ -247,29 +247,18 @@ export const ChevronRightIcon = make(ArrowRight01Icon);
  *  `animate-spin`; it keeps turning under Reduce motion (ANIM-05). */
 export const SpinnerIcon = make(Loading03Icon, "spinner");
 
-export function ShardLogo() {
+export function MonetLogo() {
   return (
-    <svg width="20" height="18" viewBox="0 0 20 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M7.1026 1.22343C6.98443 0.677185 6.2319 0.606146 6.01306 1.12057L0.0492018 15.1396C-0.195534 15.7149 0.52929 16.2093 0.978164 15.7733L7.72968 9.21451C8.29604 8.66432 8.5387 7.86224 8.37197 7.09148L7.1026 1.22343Z" fill="currentColor" />
-      <path d="M11.0907 8.41685C10.2971 8.17551 9.69576 7.52597 9.5178 6.71782L8.19207 0.697569C8.07126 0.148991 8.73239 -0.226919 9.14425 0.15617L19.579 9.86215C20.024 10.2761 19.6021 11.0053 19.0201 10.8283L11.0907 8.41685Z" fill="currentColor" />
-      <path d="M2.19142 17.6237C1.61701 17.7849 1.20788 17.0735 1.63752 16.6605L8.48546 10.0776C9.07995 9.50612 9.93635 9.29698 10.7283 9.52988L18.7299 11.8828C19.2823 12.0453 19.2774 12.8273 18.723 12.9829L2.19142 17.6237Z" fill="currentColor" />
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2.6 17Q2 17 2 16.4V3.6Q2 3 2.6 3H5.6L10 9.6L14.4 3H17.4Q18 3 18 3.6V16.4Q18 17 17.4 17H15.3Q15 17 15 16.7V7.7L10 15.2L5 7.7V16.7Q5 17 4.7 17H2.6Z" fill="currentColor" />
     </svg>
   );
 }
 
-export function ShardMini() {
+export function MonetMini() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <g clipPath="url(#clip0_1_20)">
-        <path d="M5.74972 1.8432C5.65406 1.40067 5.04487 1.34312 4.86772 1.75987L0.03983 13.117C-0.15829 13.5831 0.428473 13.9836 0.791847 13.6304L6.25736 8.31696C6.71585 7.87124 6.91228 7.22145 6.77731 6.59704L5.74972 1.8432Z" fill="currentColor" />
-        <path d="M8.97817 7.67076C8.33573 7.47524 7.84895 6.94903 7.70489 6.29433L6.63167 1.41719C6.53388 0.97277 7.06908 0.668236 7.40248 0.978586L15.8497 8.84163C16.2099 9.17696 15.8684 9.76774 15.3972 9.62434L8.97817 7.67076Z" fill="currentColor" />
-        <path d="M1.77401 15.1294C1.30901 15.2601 0.97781 14.6837 1.32561 14.3492L6.86918 9.01617C7.35043 8.5532 8.04371 8.38377 8.68485 8.57245L15.1623 10.4786C15.6095 10.6102 15.6055 11.2437 15.1567 11.3698L1.77401 15.1294Z" fill="currentColor" />
-      </g>
-      <defs>
-        <clipPath id="clip0_1_20">
-          <rect width="16" height="16" fill="white" />
-        </clipPath>
-      </defs>
+      <path d="M1.5 14Q1 14 1 13.5V2.5Q1 2 1.5 2H4.3L8 7.55L11.7 2H14.5Q15 2 15 2.5V13.5Q15 14 14.5 14H12.3Q12 14 12 13.7V6L8 12L4 6V13.7Q4 14 3.7 14H1.5Z" fill="currentColor" />
     </svg>
   );
 }

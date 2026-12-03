@@ -1,7 +1,7 @@
 {
-  "name": "shardx-launcher",
+  "name": "monetbrowser",
   "private": true,
-  "version": "2.1.6",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
