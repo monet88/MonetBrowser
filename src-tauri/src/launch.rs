@@ -22,10 +22,10 @@ pub fn any_engine_lock_is_live(id: &str) -> bool {
     let engine_live = [BrowserEngine::Chromix, BrowserEngine::Chrome]
         .into_iter()
         .any(|eng| {
-            store::user_data_dir_for(id, eng)
+            store::user_data_dir_path_for(id, eng)
                 .is_ok_and(|udd| crate::reset::lock_is_live(&udd))
         });
-    let legacy_live = store::legacy_user_data_dir(id)
+    let legacy_live = store::legacy_user_data_dir_path(id)
         .is_ok_and(|udd| crate::reset::lock_is_live(&udd));
     engine_live || legacy_live
 }

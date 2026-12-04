@@ -6,7 +6,7 @@
 //! AppImage and the Linux packages carry their bundle type. The portable .exe
 //! carries none; installing over it would leave a second, installed copy, so it
 //! is offered the release page instead (`installable: false`), as is any copy
-//! whose release has no `latest.json`.
+//! whose release has no `latest.json` or whose build omits an updater pubkey.
 
 use std::sync::Mutex;
 

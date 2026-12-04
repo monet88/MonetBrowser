@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scanContent, scanPath } from "./check-brand.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { scanContent, scanPath, scanRepo } from "./check-brand.mjs";
 
 const FORBIDDEN_SAMPLES = [
   ["proxyshard", "Uses ProxyShard API"],
@@ -78,4 +82,24 @@ test("honors historical archive doc allowlist while rejecting other docs", () =>
 
   assert.equal(scanContent("docs/adr/0003-future.md", legacyText).length, 1);
   assert.equal(scanContent("docs/agents/domain.md", legacyText).length, 1);
+});
+
+test("scanRepo scans tracked UTF-8 and UTF-16 BOM files while skipping raw binary files", () => {
+  const repo = mkdtempSync(join(tmpdir(), "monet-brand-repo-"));
+  try {
+    execFileSync("git", ["init"], { cwd: repo, stdio: "ignore" });
+    writeFileSync(join(repo, "clean.txt"), "MonetBrowser\n");
+    writeFileSync(join(repo, "bad.txt"), "ShardBrowser\n");
+    writeFileSync(join(repo, "raw.bin"), Buffer.from([0x00, 0x01, 0x02, ...Buffer.from("ShardX")]));
+    writeFileSync(join(repo, "utf16.txt"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Legacy ShardX\n", "utf16le")]));
+    execFileSync("git", ["add", "clean.txt", "bad.txt", "raw.bin", "utf16.txt"], { cwd: repo, stdio: "ignore" });
+    const { scanned, violations } = scanRepo(repo);
+    assert.equal(scanned, 4);
+    assert.deepEqual(
+      violations.map((v) => v.file).sort(),
+      ["bad.txt", "utf16.txt"],
+    );
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

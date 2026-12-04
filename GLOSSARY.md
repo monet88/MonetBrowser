@@ -53,7 +53,7 @@ The floating monitor window showing each live **Session** in an automation run.
 ## Sync
 
 **Sync**:
-A person's own Profiles, proxies and the rest kept the same on every computer they use, through a team server: their own or a joined team's. A synced Profile is open on one computer at a time.
+A person's own Profiles, proxies and the rest kept the same on every computer they use, through a team server: their own or a joined team's. A synced Profile is open on one computer at a time. In Russian and Chinese, write "between computers" (`между компьютерами`, `在电脑间`) when Sync needs disambiguation.
 _Avoid_: Cloud, backup, synchronize
 
 **Open on (a computer)**:

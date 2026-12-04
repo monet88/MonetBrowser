@@ -131,7 +131,6 @@ const ZH_RULES = [
   { id: "straight-quote-zh", test: (z) => (z.includes('"') ? "中文使用弯引号 “ ”" : null) },
   { id: "zh-pin", test: (z, e) => (/\b(?:Pin|Pinned|Unpin)\b/.test(e) && z.includes("固定") ? "Pin 是 置顶" : null) },
   { id: "zh-peek", test: (z, e) => (/\bPeek\b/.test(e) && (z.includes("Peek") || !z.includes("预览")) ? "Peek 是 预览" : null) },
-  { id: "zh-order", test: (z, e) => (/\border\s#/i.test(e) && !z.includes("订单") ? "order 是 订单" : null) },
   { id: "zh-country", test: (z) => (/国家(?!\/地区)/.test(z) ? "country 是 国家/地区" : null) },
   { id: "zh-formal-you", test: (z) => (z.includes("您") ? "用 你，不用 您" : null) },
   { id: "zh-profile-file", test: (z, e) => (z.includes("配置文件") && !/\bconfig(?:uration)? files?\b/i.test(e) ? "Profile 是 配置（配置文件 指 config file）" : null) },
@@ -171,7 +170,6 @@ const RU_RULES = [
   { id: "ru-peek", test: (r, e) => (/\bPeek\b/.test(e) && !/быстр\p{L}* просмотр/iu.test(r) ? "Peek — это быстрый просмотр" : null) },
   { id: "ru-pin", test: (r, e) => (/\b(?:[Pp]in(?:s|ned)?|[Uu]npin(?:ned)?)\b/.test(e) && !/закреп|откреп/i.test(r) ? "Pin — это закрепить, Unpin — открепить" : null) },
   { id: "ru-fingerprint", test: (r, e) => (/\bfingerprints?\b/i.test(e) && !/отпечат/i.test(r) ? "fingerprint — это отпечаток" : null) },
-  { id: "ru-order", test: (r, e) => (/\border\s#/i.test(e) && !r.includes("заказ") ? "order — это заказ" : null) },
   { id: "ru-residential", test: (r) => (/резидентн/i.test(r) ? "residential — это резидентский (резидентские прокси), не «резидентный»" : null) },
   // «Ядра» are a CPU's cores and stay; the browser engine is never one.
   {

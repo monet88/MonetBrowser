@@ -408,23 +408,13 @@ mod tests {
     #[test]
     fn wire_constants_and_domain_separation_use_monet_wire_v1() {
         assert_eq!(UPGRADE, "monet-tls/1");
-
         let th = token_hash("stm_abc");
-        let mut expected_id = digest::Context::new(&digest::SHA256);
-        expected_id.update(b"monet-wire/1 key id\0");
-        expected_id.update(th.as_bytes());
-        assert_eq!(key_id(&th), hex(expected_id.finish().as_ref()));
-
-        let (_, key) = team_key();
+        assert_eq!(key_id(&th), "0e22aac7d53b3ca10b301196e93ba38163517b2af8e14b955f130540776294e6");
+        let key = [0x42u8; 32];
         let c = [7u8; 32];
-        let mut pk = digest::Context::new(&digest::SHA256);
-        pk.update(b"monet-wire/1 proof key\0");
-        pk.update(th.as_bytes());
-        let hkey = hmac::Key::new(hmac::HMAC_SHA256, pk.finish().as_ref());
-        let mut msg = b"monet-wire/1 vouch\0".to_vec();
-        msg.extend_from_slice(&c);
-        msg.extend_from_slice(&key);
-        let expected_sig = hmac::sign(&hkey, &msg);
-        assert_eq!(proof(&th, &c, &key), expected_sig.as_ref());
+        assert_eq!(
+            hex(&proof(&th, &c, &key)),
+            "b4b26a2aeac9ae4d64f7e6f5b3d24aaeed2d37f189a8e55869ac21bae740d8f2"
+        );
     }
 }

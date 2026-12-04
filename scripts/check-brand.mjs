@@ -71,6 +71,20 @@ export function scanContent(relPath, text) {
   return violations;
 }
 
+export function decodeText(buf) {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) {
+    return buf.subarray(2).toString("utf16le");
+  }
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const swapped = Buffer.from(buf.subarray(2));
+    for (let i = 0; i + 1 < swapped.length; i += 2) {
+      [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
+    }
+    return swapped.toString("utf16le");
+  }
+  return buf.includes(0) ? null : buf.toString("utf8");
+}
+
 export function scanRepo(root = ROOT) {
   const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
     .split("\0")
@@ -83,9 +97,9 @@ export function scanRepo(root = ROOT) {
     scanned += 1;
     violations.push(...scanPath(relPath));
     if (BINARY_EXT_RE.test(relPath) || isAllowlistedFile(relPath)) continue;
-    const buf = readFileSync(full);
-    if (buf.includes(0)) continue;
-    violations.push(...scanContent(relPath, buf.toString("utf8")));
+    const text = decodeText(readFileSync(full));
+    if (text === null) continue;
+    violations.push(...scanContent(relPath, text));
   }
   return { scanned, violations };
 }

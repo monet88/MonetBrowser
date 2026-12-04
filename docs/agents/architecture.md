@@ -2,7 +2,7 @@
 
 Unwritten repository constraints not obvious from a single manifest or config file.
 
-## 5 Independent Cargo Trees
+## 6 Independent Cargo Trees
 
 There is no root `Cargo.toml` workspace. Always pass `--manifest-path` to `cargo`:
 
@@ -10,7 +10,8 @@ There is no root `Cargo.toml` workspace. Always pass `--manifest-path` to `cargo
 - `team-server/Cargo.toml` — self-hosted team sync server
 - `crates/team-model/Cargo.toml` — shared team permission model
 - `crates/team-wire/Cargo.toml` — shared team wire framing
-- `docs/automation-module-example/Cargo.toml` & `docs/automation-module-example/harness/Cargo.toml` — WASM automation module example and test harness
+- `docs/automation-module-example/Cargo.toml` — WASM automation module example
+- `docs/automation-module-example/harness/Cargo.toml` — WASM automation module test harness (own `[workspace]`)
 
 Share `CARGO_TARGET_DIR` across worktrees so parallel builds do not duplicate multi-GB `target/` directories.
 

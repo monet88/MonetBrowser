@@ -120,6 +120,7 @@ pub fn legacy_user_data_dir_path(id: &str) -> Result<PathBuf> {
     Ok(data_root()?.join("user-data").join(id))
 }
 
+/// Like `legacy_user_data_dir_path`, ensuring the `user-data` parent directory exists.
 pub fn legacy_user_data_dir(id: &str) -> Result<PathBuf> {
     validate_profile_id(id)?;
     Ok(data_sub("user-data")?.join(id))

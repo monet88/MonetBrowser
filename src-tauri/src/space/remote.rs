@@ -402,28 +402,75 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146097 + doe - 719468
 }
 
+fn days_in_month(y: i64, m: i64) -> i64 {
+    match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
 /// An ISO 8601 timestamp (`Z`, offset, or naive UTC) as unix seconds.
 fn parse_iso_ts(s: &str) -> Option<i64> {
     let s = s.trim();
     let b = s.as_bytes();
-    if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || (b[10] != b'T' && b[10] != b' ') {
+    if b.len() < 19
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || (b[10] != b'T' && b[10] != b' ')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
         return None;
     }
     let num = |a: usize, z: usize| s.get(a..z)?.parse::<i64>().ok();
-    let secs = days_from_civil(num(0, 4)?, num(5, 7)?, num(8, 10)?) * 86400
-        + num(11, 13)? * 3600
-        + num(14, 16)? * 60
-        + num(17, 19)?;
+    let (y, m, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    if !(1..=12).contains(&m) || !(1..=days_in_month(y, m)).contains(&d) {
+        return None;
+    }
+    let (hh, mm, ss) = (num(11, 13)?, num(14, 16)?, num(17, 19)?);
+    if !(0..=23).contains(&hh) || !(0..=59).contains(&mm) || !(0..=59).contains(&ss) {
+        return None;
+    }
+    let secs = days_from_civil(y, m, d) * 86400 + hh * 3600 + mm * 60 + ss;
     let mut rest = &s[19..];
     if let Some(r) = rest.strip_prefix('.') {
         rest = r.trim_start_matches(|c: char| c.is_ascii_digit());
     }
     let offset = match rest.as_bytes().first() {
-        None | Some(b'Z') | Some(b'z') => 0,
+        None => 0,
+        Some(b'Z' | b'z') if rest.len() == 1 => 0,
         Some(&sign @ (b'+' | b'-')) => {
-            let digits: String = rest[1..].chars().filter(|c| c.is_ascii_digit()).collect();
-            let h: i64 = digits.get(0..2)?.parse().ok()?;
-            let m: i64 = digits.get(2..4).and_then(|x| x.parse().ok()).unwrap_or(0);
+            let tz = &rest[1..];
+            let (h_str, m_str) = match tz.as_bytes() {
+                [h1, h2, b':', m1, m2] => (
+                    std::str::from_utf8(&[*h1, *h2]).ok()?,
+                    Some(std::str::from_utf8(&[*m1, *m2]).ok()?),
+                ),
+                [h1, h2, m1, m2] => (
+                    std::str::from_utf8(&[*h1, *h2]).ok()?,
+                    Some(std::str::from_utf8(&[*m1, *m2]).ok()?),
+                ),
+                [h1, h2] => (std::str::from_utf8(&[*h1, *h2]).ok()?, None),
+                _ => return None,
+            };
+            if !h_str.bytes().all(|c| c.is_ascii_digit())
+                || m_str.is_some_and(|ms| !ms.bytes().all(|c| c.is_ascii_digit()))
+            {
+                return None;
+            }
+            let h: i64 = h_str.parse().ok()?;
+            let m: i64 = m_str.and_then(|x| x.parse().ok()).unwrap_or(0);
+            if !(0..=23).contains(&h) || !(0..=59).contains(&m) {
+                return None;
+            }
             let off = h * 3600 + m * 60;
             if sign == b'+' { off } else { -off }
         }
@@ -775,7 +822,21 @@ mod tests {
         assert_eq!(stamp_secs(Some("2023-11-15T00:13:20+02:00")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2026-10-21T10:00:00.123456Z")), Some(1_792_576_800));
         assert_eq!(stamp_secs(Some("2026-10-21 10:00:00")), Some(1_792_576_800));
-        for junk in [None, Some(""), Some("@"), Some("@-5"), Some("@0"), Some("yesterday")] {
+        assert_eq!(stamp_secs(Some("2024-02-29T10:00:00Z")), Some(1_709_200_800));
+        for junk in [
+            None,
+            Some(""),
+            Some("@"),
+            Some("@-5"),
+            Some("@0"),
+            Some("yesterday"),
+            Some("2023-99-99T10:00:00Z"),
+            Some("2023-02-29T10:00:00Z"),
+            Some("2023-11-14T25:00:00Z"),
+            Some("2023-11-14T10x00x00Z"),
+            Some("2023-11-14T10:00:00+25:00"),
+            Some("2023-11-14T10:00:00Zjunk"),
+        ] {
             assert_eq!(stamp_secs(junk), None, "{junk:?}");
         }
     }

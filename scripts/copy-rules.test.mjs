@@ -92,20 +92,20 @@ test("zh keeps the English placeholders and tags, and uses curly quotes", () => 
 
 test("zh terms follow the glossary", () => {
   const en = {
-    "p.pin": "Pin", "p.peek": "Open in Peek", "p.order": "p0f signature, order #{n}", "p.country": "Country",
+    "p.pin": "Pin", "p.peek": "Open in Peek", "p.country": "Country",
     "p.you": "Pick another", "p.pf": "This profile’s fingerprint", "p.move": "Move to folder",
   };
   const good = {
-    "p.pin": "置顶", "p.peek": "在预览中打开", "p.order": "p0f 签名，订单 #{n}", "p.country": "国家/地区",
+    "p.pin": "置顶", "p.peek": "在预览中打开", "p.country": "国家/地区",
     "p.you": "另选一个", "p.pf": "此配置的指纹", "p.move": "移到文件夹",
   };
   const bad = {
-    "p.pin": "固定", "p.peek": "在 Peek 中打开", "p.order": "p0f 签名，顺序 #{n}", "p.country": "国家",
+    "p.pin": "固定", "p.peek": "在 Peek 中打开", "p.country": "国家",
     "p.you": "请您另选", "p.pf": "此配置文件的指纹", "p.move": "移动到文件夹",
   };
   assert.deepEqual(rules(en, good), []);
   assert.deepEqual(rules(en, bad), [
-    "zh:p.pin zh-pin", "zh:p.peek zh-peek", "zh:p.order zh-order", "zh:p.country zh-country",
+    "zh:p.pin zh-pin", "zh:p.peek zh-peek", "zh:p.country zh-country",
     "zh:p.you zh-formal-you", "zh:p.pf zh-profile-file", "zh:p.move zh-move-to-folder",
   ]);
   assert.deepEqual(rules({ "d.r": "The small config files stay here" }, { "d.r": "少量配置文件留在这里" }), []);
@@ -143,24 +143,24 @@ test("ru addresses the user as lowercase «вы»", () => {
 test("ru terms follow the glossary", () => {
   const en = {
     "p.trash": "Move to Trash", "p.peek": "Open in Peek", "p.pin": "Pin", "p.fp": "Regenerate fingerprint",
-    "p.order": "p0f signature, order #{n}", "p.engine": "The browser engine isn’t installed",
+    "p.engine": "The browser engine isn’t installed",
   };
   const good = {
     "p.trash": "Переместить в Корзину", "p.peek": "Открыть в быстром просмотре", "p.pin": "Закрепить", "p.fp": "Создать новый отпечаток",
-    "p.order": "Подпись p0f, заказ №{n}", "p.engine": "Движок браузера не установлен",
+    "p.engine": "Движок браузера не установлен",
   };
   const bad = {
     "p.trash": "Переместить в корзину", "p.peek": "Открыть в Peek", "p.pin": "В избранное", "p.fp": "Создать новый шаблон",
-    "p.order": "Подпись p0f, порядок №{n}", "p.engine": "Ядро браузера не установлено",
+    "p.engine": "Ядро браузера не установлено",
   };
   assert.deepEqual(ruRules(en, good), []);
   assert.deepEqual(ruRules(en, bad), [
-    "ru:p.trash ru-trash", "ru:p.peek ru-peek", "ru:p.pin ru-pin", "ru:p.fp ru-fingerprint", "ru:p.order ru-order", "ru:p.engine ru-engine",
+    "ru:p.trash ru-trash", "ru:p.peek ru-peek", "ru:p.pin ru-pin", "ru:p.fp ru-fingerprint", "ru:p.engine ru-engine",
   ]);
   // Residential proxies are «резидентские», in every form.
   assert.deepEqual(ruRules({ "r.a": "Residential proxies" }, { "r.a": "Резидентские прокси" }), []);
   assert.deepEqual(ruRules({ "r.b": "Get a residential proxy" }, { "r.b": "Получить резидентный прокси" }), ["ru:r.b ru-residential"]);
-  assert.deepEqual(ruRules({ "r.c": "No residential order" }, { "r.c": "Нет резидентного заказа" }), ["ru:r.c ru-residential"]);
+  assert.deepEqual(ruRules({ "r.c": "No residential proxy" }, { "r.c": "Нет резидентного прокси" }), ["ru:r.c ru-residential"]);
   // A CPU's cores are «ядра»; an engine is never «ядро», even under another word.
   assert.deepEqual(ruRules({ "c.c": "{n} cores" }, { "c.c": "{n} {n|ядро|ядра|ядер}" }), []);
   assert.deepEqual(ruRules({ "c.e": "Updating the browser engine" }, { "c.e": "Обновление браузера" }), ["ru:c.e ru-engine"]);

@@ -15,10 +15,8 @@ use std::path::Path;
 const OWNED_KEY: &str = "monet_owned";
 /// On a bookmark node: the launcher bookmark it shows, so a start reuses its node.
 const ID_KEY: &str = "monet_id";
-/// Earlier builds put every bookmark in one "MonetBrowser" folder with this marker.
+/// Earlier builds put every bookmark in one folder with this marker.
 const OLD_FOLDER_KEY: &str = "monet_managed";
-/// That folder's name before the rename, written without the marker.
-const LEGACY_FOLDER: &str = "Monet";
 /// Chrome's roots in its order, with the names it writes when it makes a file.
 const ROOTS: [(&str, &str); 3] = [("bookmark_bar", "Bookmarks bar"), ("other", "Other bookmarks"), ("synced", "Mobile bookmarks")];
 
@@ -216,7 +214,7 @@ pub(in crate::space) fn apply_to_profile(udd: &Path, folder: &str, all: &[Bookma
             _ => Vec::new(),
         };
         let want = wanted_tree(wanted.iter().copied().filter(|b| root_of(b) == key));
-        root["children"] = Value::Array(cx.merge(kids, &want, key == "bookmark_bar"));
+        root["children"] = Value::Array(cx.merge(kids, &want));
     }
     if wanted.is_empty() && !cx.had_ours {
         return Ok(0);
@@ -273,11 +271,9 @@ fn owned(n: &Value) -> bool {
     n["meta_info"].get(OWNED_KEY).is_some()
 }
 
-/// The single folder earlier builds wrote; the bare legacy name counts only where they put it.
-fn old_folder(n: &Value, bar_top: bool) -> bool {
-    n["type"] == "folder"
-        && !owned(n)
-        && (n["meta_info"].get(OLD_FOLDER_KEY).is_some() || (bar_top && n["name"] == LEGACY_FOLDER))
+/// The single folder earlier builds wrote, identified by its marker.
+fn old_folder(n: &Value) -> bool {
+    n["type"] == "folder" && !owned(n) && n["meta_info"].get(OLD_FOLDER_KEY).is_some()
 }
 
 /// Our bookmark nodes by launcher id, wherever the operator moved them, to keep their ids and dates.
@@ -315,11 +311,11 @@ struct Layout {
 impl Layout {
     /// A folder's new children: ours as `want` says, in the slots ours had, and the
     /// operator's nodes where they were. The first time, ours go first.
-    fn merge(&mut self, existing: Vec<Value>, want: &[Want], bar_top: bool) -> Vec<Value> {
+    fn merge(&mut self, existing: Vec<Value>, want: &[Want]) -> Vec<Value> {
         let mut seq = Vec::new();
         let mut folders: Vec<Option<(String, Value)>> = Vec::new();
         for mut n in existing {
-            if old_folder(&n, bar_top) {
+            if old_folder(&n) {
                 // Its bookmarks come back in their own places; the folder goes.
                 self.had_ours = true;
                 seq.push(Slot::Ours);
@@ -335,7 +331,7 @@ impl Layout {
             } else {
                 // The operator's, kept; a folder of theirs may hold a bookmark of ours they moved.
                 if let Some(Value::Array(kids)) = n.get_mut("children").map(Value::take) {
-                    n["children"] = Value::Array(self.merge(kids, &[], false));
+                    n["children"] = Value::Array(self.merge(kids, &[]));
                 }
                 seq.push(Slot::Keep(n));
             }
@@ -355,7 +351,7 @@ impl Layout {
                         Some(Value::Array(kids)) => kids,
                         _ => Vec::new(),
                     };
-                    node["children"] = Value::Array(self.merge(kids, inner, false));
+                    node["children"] = Value::Array(self.merge(kids, inner));
                     ours.push(node);
                 }
             }
@@ -369,7 +365,7 @@ impl Layout {
                     None => Slot::Ours,
                     Some((_, mut f)) => {
                         let kids = match f.get_mut("children").map(Value::take) {
-                            Some(Value::Array(kids)) => self.merge(kids, &[], false),
+                            Some(Value::Array(kids)) => self.merge(kids, &[]),
                             _ => Vec::new(),
                         };
                         if kids.is_empty() {
@@ -672,15 +668,18 @@ mod tests {
             "date_added": "1", "date_modified": "1", "guid": uuid::Uuid::new_v4().to_string(), "id": "0",
             "name": "MonetBrowser", "type": "folder", "meta_info": { OLD_FOLDER_KEY: "1" },
         });
-        let legacy = operator_folder(LEGACY_FOLDER, vec![operator("Older")]);
-        // The operator's own folder named like ours, not at the bar's top, stays.
-        let theirs = operator_folder("Kept", vec![operator_folder(LEGACY_FOLDER, vec![operator("Theirs")])]);
-        write(&udd, &profile(vec![operator("Mine first"), old, legacy, theirs], vec![]));
+        // A user-created top-level "Monet" folder (without OLD_FOLDER_KEY) must stay intact.
+        let user_monet = operator_folder("Monet", vec![operator("User Monet")]);
+        let theirs = operator_folder("Kept", vec![operator_folder("Monet", vec![operator("Theirs")])]);
+        write(&udd, &profile(vec![operator("Mine first"), old, user_monet, theirs], vec![]));
         let all = [placed("A", "", &[]), placed("B", "", &["Work"]), placed("E", "other", &[])];
         apply_to_profile(&udd, "", &all).unwrap();
         let tree = read(&udd);
         // Ours take the old folder's place on the bar; what it held is gone with it.
-        assert_eq!(kids(&tree, "bookmark_bar"), json!(["Mine first", "A", { "Work": ["B"] }, { "Kept": [{ "Monet": ["Theirs"] }] }]));
+        assert_eq!(
+            kids(&tree, "bookmark_bar"),
+            json!(["Mine first", "A", { "Work": ["B"] }, { "Monet": ["User Monet"] }, { "Kept": [{ "Monet": ["Theirs"] }] }])
+        );
         assert_eq!(kids(&tree, "other"), json!(["E"]));
         // A profile whose old folder is all there was of ours: the folder still goes.
         let udd2 = self::udd();
