@@ -1,6 +1,6 @@
 [package]
 name = "monetbrowser-team-server"
-version = "1.0.0"
+version = "1.0.1"
 description = "Self-hosted team server for MonetBrowser: team profiles, member tokens and live permissions."
 authors = ["MonetBrowser contributors"]
 edition = "2021"

@@ -1779,7 +1779,7 @@ mod tests {
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["ok"], true);
         assert_eq!(body["name"], "monetbrowser");
-        assert_eq!(body["version"], "1.0.0");
+        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
 
         let token = mint("api-health-secret", 600).unwrap();
         let claims = jsonwebtoken::decode::<Claims>(

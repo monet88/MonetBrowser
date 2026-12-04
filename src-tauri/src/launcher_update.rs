@@ -135,7 +135,7 @@ mod tests {
     fn updater_pubkey_is_disabled_in_bundled_config_until_configured() {
         let ctx: tauri::Context<tauri::Wry> = tauri::generate_context!();
         assert!(!has_updater_pubkey(ctx.config()));
-        assert_eq!(ctx.config().version.as_deref(), Some("1.0.0"));
+        assert_eq!(ctx.config().version.as_deref(), Some(env!("CARGO_PKG_VERSION")));
         assert_eq!(ctx.config().identifier, "com.monet.browser");
         assert_eq!(ctx.config().product_name.as_deref(), Some("MonetBrowser"));
     }
