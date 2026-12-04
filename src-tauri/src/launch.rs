@@ -377,6 +377,28 @@ pub struct LaunchInput {
     team: bool,
 }
 
+/// Runs blocking work on Tokio's blocking pool, propagating `store::test_config`
+/// in tests so `config_root()` stays isolated on worker threads.
+async fn run_blocking<F, R>(f: F) -> std::result::Result<R, tokio::task::JoinError>
+where
+    F: FnOnce() -> R + Send + 'static,
+    R: Send + 'static,
+{
+    #[cfg(test)]
+    let cfg = crate::store::test_config();
+    tokio::task::spawn_blocking(move || {
+        #[cfg(test)]
+        {
+            crate::store::with_test_config(cfg, f)
+        }
+        #[cfg(not(test))]
+        {
+            f()
+        }
+    })
+    .await
+}
+
 /// Gathers what starting this profile needs from the space it lives in.
 #[cfg(test)]
 pub fn launch_input(start: &Granted<Start>, cdp: Option<&Granted<Cookies>>, password: Option<&str>) -> Result<LaunchInput> {
@@ -698,7 +720,7 @@ async fn launch_using(
             if engine == BrowserEngine::Chromix {
                 let mig_id = profile_id.to_string();
                 let mig_pw = opts.password.map(str::to_string);
-                tokio::task::spawn_blocking(move || {
+                run_blocking(move || {
                     let preview = if profile::is_protected(&mig_id) {
                         let pw = mig_pw
                             .as_deref()
@@ -714,7 +736,7 @@ async fn launch_using(
                 .map_err(|e| anyhow::anyhow!("migration task panicked: {e}"))??;
             }
             let pw = opts.password.map(str::to_string);
-            let mut input = tokio::task::spawn_blocking(move || {
+            let mut input = run_blocking(move || {
                 launch_input_for(engine, &start, cookies.as_ref(), pw.as_deref())
             })
             .await
@@ -872,7 +894,7 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
         webrtc_mode,
     );
     let prefs_udd = input.udd.clone();
-    tokio::task::spawn_blocking(move || {
+    run_blocking(move || {
         sync_chrome_webrtc_preferences(&prefs_udd, disable_non_proxied_udp)
     })
     .await
@@ -881,7 +903,7 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
 
     if engine != BrowserEngine::Chrome {
         let key_udd = input.udd.clone();
-        if let Err(e) = tokio::task::spawn_blocking(move || {
+        if let Err(e) = run_blocking(move || {
             crate::space::local::cookies::ensure_os_crypt_key(&key_udd)
         })
         .await

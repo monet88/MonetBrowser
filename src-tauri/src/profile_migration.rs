@@ -631,6 +631,7 @@ mod tests {
 
     #[test]
     fn unprotected_verified_copy_preserves_data_clamps_meta_and_leaves_legacy_intact() {
+        let _serial = crate::migrate::serial();
         let _root = store::test_root("mig-unprotected");
         let id = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
@@ -683,6 +684,7 @@ mod tests {
 
     #[test]
     fn protected_profile_migrates_to_sealed_chromix_archive_without_plaintext_leak() {
+        let _serial = crate::migrate::serial();
         let _root = store::test_root("mig-protected");
         let id = "6fa459ea-ee8a-4ca4-894e-db77e160355e";
         make_profile(id);
@@ -710,6 +712,7 @@ mod tests {
 
     #[test]
     fn cookies_v25_schema_downgrade_falls_back_to_logical_reimport() {
+        let _serial = crate::migrate::serial();
         let _root = store::test_root("mig-cookies-fallback");
         let id = "9a7b3c1d-5e2f-4a6b-8c9d-0e1f2a3b4c5d";
         make_profile(id);
@@ -734,6 +737,7 @@ mod tests {
 
     #[test]
     fn v20_abe_is_explicitly_detected_and_leaves_legacy_intact() {
+        let _serial = crate::migrate::serial();
         let _root = store::test_root("mig-v20-abe");
         let id = "2b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
@@ -752,6 +756,7 @@ mod tests {
 
     #[test]
     fn corrupt_sqlite_store_fails_cleanly_and_cleans_staging() {
+        let _serial = crate::migrate::serial();
         let _root = store::test_root("mig-corrupt");
         let id = "3b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);
@@ -791,6 +796,7 @@ mod tests {
 
     #[test]
     fn network_cookies_v25_fallback_preserves_network_db_when_stale_default_cookies_also_exists() {
+        let _serial = crate::migrate::serial();
         let _root = store::test_root("mig-network-cookies");
         let id = "4b4e28ba-2fa1-41d2-883f-0016d3cca427";
         make_profile(id);

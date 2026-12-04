@@ -64,14 +64,29 @@ fn alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }
 
-/// A process nobody here is the parent of, as a browser a dead launcher left.
+/// A process untracked by the launcher, as a browser a dead launcher left.
 #[cfg(unix)]
 fn stray_sleep() -> u32 {
-    let out = std::process::Command::new("sh")
-        .args(["-c", "set -m; sleep 60 </dev/null >/dev/null 2>&1 & echo $!"])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout).trim().parse().unwrap()
+    use std::os::unix::process::CommandExt as _;
+    let mut cmd = std::process::Command::new("sleep");
+    cmd.arg("60")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    // SAFETY: `libc::signal` with `SIG_DFL` is async-signal-safe and resets
+    // `SIGINT` in the child even when CI runners or non-interactive shells ignore it.
+    unsafe {
+        cmd.pre_exec(|| {
+            let _ = libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = cmd.spawn().unwrap();
+    let pid = child.id();
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    pid
 }
 
 /// A team server in-process, Vera joined from here, and a fake browser engine.
@@ -244,7 +259,10 @@ async fn a_closed_profile_is_sent_back_and_nothing_of_it_stays() {
     t.launch(&id).await.unwrap();
     let udd = t.udd(&id);
     assert_eq!(t.started(), [udd.display().to_string()], "started on the copy in team-open");
-    assert!(!crate::store::user_data_root().unwrap().join(&id).exists(), "nothing under user-data");
+    assert!(
+        !crate::store::user_data_root_path_for(crate::engine::BrowserEngine::Chromix).unwrap().join(&id).exists(),
+        "nothing under personal user-data"
+    );
     assert_eq!(t.row(&id).await["open_on"]["device_id"], team::device_id());
     // Marked with what it was made from only once the copy is whole.
     let m: Marker = serde_json::from_slice(&fs::read(t.copy(&id).join(MARKER)).unwrap()).unwrap();

@@ -1582,7 +1582,7 @@ mod tests {
         assert!(bad.is_empty(), "talking to a server outside space/client.rs:\n{}", bad.join("\n"));
         assert!(unused.is_empty(), "no longer talks HTTP, take it off the list: {unused:?}");
         // Inside it, one pool and one way to open a connection: the switch to TLS.
-        let ours = std::fs::read_to_string(src.join("space/client.rs")).unwrap();
+        let ours = std::fs::read_to_string(src.join("space/client.rs")).unwrap().replace("\r\n", "\n");
         let ours = ours.split("#[cfg(test)]\nmod tests").next().unwrap();
         let builders = code(ours).filter(|(_, l)| l.contains("Client::builder(")).count();
         assert_eq!(builders, 1, "one place makes team connections: link()");

@@ -145,7 +145,7 @@ fn a_browser_nobody_tracks_holds_every_extension() {
 #[test]
 fn the_launcher_finds_untracked_browsers_by_their_lock() {
     let _root = crate::store::test_root("ext-usage-lock");
-    let udd = crate::store::user_data_root().unwrap();
+    let udd = crate::store::user_data_root_for(crate::engine::BrowserEngine::Chromix).unwrap();
     let held = uid("locked");
     std::fs::create_dir_all(udd.join(&held)).unwrap();
     std::fs::create_dir_all(udd.join(uid("idle"))).unwrap();

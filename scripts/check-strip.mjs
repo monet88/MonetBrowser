@@ -22,11 +22,15 @@ const out = mkdtempSync(join(tmpdir(), "monet-strip-"));
 const problems = [];
 let files = [];
 try {
-  execFileSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir", "--logLevel", "warn"], {
-    cwd: ROOT,
-    stdio: "inherit",
-    env: { ...process.env, VITE_MOCK: "" },
-  });
+  execFileSync(
+    process.execPath,
+    [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", out, "--emptyOutDir", "--logLevel", "warn"],
+    {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: { ...process.env, VITE_MOCK: "" },
+    },
+  );
   (function walk(dir) {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);

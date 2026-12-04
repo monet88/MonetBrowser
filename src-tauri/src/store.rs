@@ -91,11 +91,6 @@ pub fn validate_profile_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(all(test, unix))]
-pub fn user_data_root() -> Result<PathBuf> {
-    data_sub("user-data")
-}
-
 pub fn user_data_root_path_for(engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
     Ok(data_root()?.join(engine.user_data_dir_name()))
 }
@@ -273,6 +268,22 @@ pub fn test_config() -> Option<PathBuf> {
 #[cfg(test)]
 pub fn set_test_config(dir: Option<PathBuf>) {
     TEST_CONFIG.with(|c| *c.borrow_mut() = dir);
+}
+
+/// Runs `f` with `TEST_CONFIG` temporarily set to `dir`, restoring the
+/// worker thread's previous value on return or unwind.
+#[cfg(test)]
+pub(crate) fn with_test_config<R>(dir: Option<PathBuf>, f: impl FnOnce() -> R) -> R {
+    struct Reset(Option<PathBuf>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            set_test_config(self.0.take());
+        }
+    }
+    let prev = test_config();
+    set_test_config(dir);
+    let _reset = Reset(prev);
+    f()
 }
 
 #[cfg(test)]

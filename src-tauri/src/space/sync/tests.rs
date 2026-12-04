@@ -187,7 +187,7 @@ impl Two {
 
     #[cfg(unix)]
     fn udd(&self, id: &str) -> PathBuf {
-        crate::store::user_data_root().unwrap().join(id)
+        crate::store::user_data_dir_for(id, crate::engine::BrowserEngine::Chromix).unwrap()
     }
 
     fn offline(&self) {
