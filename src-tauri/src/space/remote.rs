@@ -813,6 +813,8 @@ mod tests {
         assert_eq!(stamp_secs(Some("@1700000000")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2023-11-14T22:13:20Z")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2023-11-15T00:13:20+02:00")), Some(1_700_000_000));
+        assert_eq!(stamp_secs(Some("2023-11-15T00:13:20+0200")), Some(1_700_000_000));
+        assert_eq!(stamp_secs(Some("2023-11-14T17:13:20-05")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2026-10-21T10:00:00.123456Z")), Some(1_792_576_800));
         assert_eq!(stamp_secs(Some("2026-10-21 10:00:00")), Some(1_792_576_800));
         assert_eq!(stamp_secs(Some("2024-02-29T10:00:00Z")), Some(1_709_200_800));
@@ -829,6 +831,9 @@ mod tests {
             Some("2023-11-14T10x00x00Z"),
             Some("2023-11-14T10:00:00+25:00"),
             Some("2023-11-14T10:00:00Zjunk"),
+            Some("2023-11-14T10:00:00+0a:00"),
+            Some("2023-11-14T10:00:00+0a00"),
+            Some("2023-11-14T10:00:00-0a"),
         ] {
             assert_eq!(stamp_secs(junk), None, "{junk:?}");
         }

@@ -27,7 +27,7 @@ jobs:
       - run: npm run build:ui-kit
       - run: npm run check
       - run: npm run check:strip
-      - run: npm --prefix mcp ci --no-audit --no-fund
+      - run: npm --prefix mcp install --no-audit --no-fund --no-package-lock
       - run: npm run check:mcp
 
   rust:
