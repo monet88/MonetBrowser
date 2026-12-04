@@ -250,7 +250,9 @@ export const SpinnerIcon = make(Loading03Icon, "spinner");
 export function MonetLogo() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M2.6 17Q2 17 2 16.4V3.6Q2 3 2.6 3H5.6L10 9.6L14.4 3H17.4Q18 3 18 3.6V16.4Q18 17 17.4 17H15.3Q15 17 15 16.7V7.7L10 15.2L5 7.7V16.7Q5 17 4.7 17H2.6Z" fill="currentColor" />
+      <path d="M2.9 3.6H5.4L9.35 10.2V15.9L5.4 9.3V16.8C5.4 17.24 5.04 17.6 4.6 17.6H2.9C2.46 17.6 2.1 17.24 2.1 16.8V4.4C2.1 3.96 2.46 3.6 2.9 3.6Z" fill="currentColor" />
+      <path d="M17.1 3.6H14.6L10.65 10.2V15.9L14.6 9.3V16.8C14.6 17.24 14.96 17.6 15.4 17.6H17.1C17.54 17.6 17.9 17.24 17.9 16.8V4.4C17.9 3.96 17.54 3.6 17.1 3.6Z" fill="currentColor" />
+      <path d="M10 2.3L12.2 5.2L10 8.1L7.8 5.2L10 2.3Z" fill="currentColor" />
     </svg>
   );
 }
@@ -258,7 +260,9 @@ export function MonetLogo() {
 export function MonetMini() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M1.5 14Q1 14 1 13.5V2.5Q1 2 1.5 2H4.3L8 7.55L11.7 2H14.5Q15 2 15 2.5V13.5Q15 14 14.5 14H12.3Q12 14 12 13.7V6L8 12L4 6V13.7Q4 14 3.7 14H1.5Z" fill="currentColor" />
+      <path d="M2 2.8H4.2L7.45 8.2V12.9L4.2 7.5V13.6C4.2 13.95 3.92 14.2 3.55 14.2H2C1.65 14.2 1.35 13.95 1.35 13.6V3.45C1.35 3.1 1.65 2.8 2 2.8Z" fill="currentColor" />
+      <path d="M14 2.8H11.8L8.55 8.2V12.9L11.8 7.5V13.6C11.8 13.95 12.08 14.2 12.45 14.2H14C14.35 14.2 14.65 13.95 14.65 13.6V3.45C14.65 3.1 14.35 2.8 14 2.8Z" fill="currentColor" />
+      <path d="M8 1.6L9.85 4.05L8 6.5L6.15 4.05L8 1.6Z" fill="currentColor" />
     </svg>
   );
 }

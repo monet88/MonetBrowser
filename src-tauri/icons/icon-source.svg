@@ -1,3 +1,44 @@
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M62 436Q48 436 48 422V90Q48 76 62 76H144L256 244L368 76H450Q464 76 464 90V422Q464 436 450 436H392Q384 436 384 428V196L256 388L128 196V428Q128 436 120 436H62Z" fill="#535EFD"/>
+  <defs>
+    <linearGradient id="bg" x1="40" y1="24" x2="472" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1328"/>
+      <stop offset="52%" stop-color="#1B2354"/>
+      <stop offset="100%" stop-color="#29327D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="256" cy="128" r="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#535EFD" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#535EFD" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#8B95FF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#535EFD" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="wingL" x1="112" y1="136" x2="244" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E7FF"/>
+    </linearGradient>
+    <linearGradient id="wingR" x1="400" y1="136" x2="268" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F4FF"/>
+      <stop offset="100%" stop-color="#C6D0FF"/>
+    </linearGradient>
+    <linearGradient id="prismL" x1="216" y1="114" x2="256" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7680FF"/>
+      <stop offset="100%" stop-color="#4A56FA"/>
+    </linearGradient>
+    <linearGradient id="prismR" x1="256" y1="114" x2="296" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#49D8F7"/>
+      <stop offset="100%" stop-color="#535EFD"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#glow)"/>
+  <rect x="25.5" y="25.5" width="461" height="461" rx="110.5" stroke="url(#rim)" stroke-width="3"/>
+  <!-- Left faceted M wing -->
+  <path d="M128 136H172L244 256V360L172 240V376C172 384.837 164.837 392 156 392H128C119.163 392 112 384.837 112 376V152C112 143.163 119.163 136 128 136Z" fill="url(#wingL)"/>
+  <!-- Right faceted M wing (mirrored around x=256) -->
+  <path d="M384 136H340L268 256V360L340 240V376C340 384.837 347.163 392 356 392H384C392.837 392 400 384.837 400 376V152C400 143.163 392.837 136 384 136Z" fill="url(#wingR)"/>
+  <!-- Center prism diamond (two facets) -->
+  <path d="M256 114L216 166L256 218V114Z" fill="url(#prismL)"/>
+  <path d="M256 114L296 166L256 218V114Z" fill="url(#prismR)"/>
 </svg>
