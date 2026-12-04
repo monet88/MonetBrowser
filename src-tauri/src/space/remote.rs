@@ -450,22 +450,15 @@ fn parse_iso_ts(s: &str) -> Option<i64> {
         Some(&sign @ (b'+' | b'-')) => {
             let tz = &rest[1..];
             let (h_str, m_str) = match tz.as_bytes() {
-                [h1, h2, b':', m1, m2] => (
-                    std::str::from_utf8(&[*h1, *h2]).ok()?,
-                    Some(std::str::from_utf8(&[*m1, *m2]).ok()?),
-                ),
-                [h1, h2, m1, m2] => (
-                    std::str::from_utf8(&[*h1, *h2]).ok()?,
-                    Some(std::str::from_utf8(&[*m1, *m2]).ok()?),
-                ),
-                [h1, h2] => (std::str::from_utf8(&[*h1, *h2]).ok()?, None),
+                [h1, h2, b':', m1, m2] if [h1, h2, m1, m2].iter().all(|c| c.is_ascii_digit()) => {
+                    (&tz[0..2], Some(&tz[3..5]))
+                }
+                [h1, h2, m1, m2] if [h1, h2, m1, m2].iter().all(|c| c.is_ascii_digit()) => {
+                    (&tz[0..2], Some(&tz[2..4]))
+                }
+                [h1, h2] if h1.is_ascii_digit() && h2.is_ascii_digit() => (&tz[0..2], None),
                 _ => return None,
             };
-            if !h_str.bytes().all(|c| c.is_ascii_digit())
-                || m_str.is_some_and(|ms| !ms.bytes().all(|c| c.is_ascii_digit()))
-            {
-                return None;
-            }
             let h: i64 = h_str.parse().ok()?;
             let m: i64 = m_str.and_then(|x| x.parse().ok()).unwrap_or(0);
             if !(0..=23).contains(&h) || !(0..=59).contains(&m) {
