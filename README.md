@@ -61,11 +61,7 @@ MonetBrowser provides three control surfaces over the same local state:
 
 Download the build for your OS from [GitHub Releases](https://github.com/monet88/MonetBrowser/releases/latest):
 
-* **macOS** (Apple Silicon): open the `.dmg` and drag **MonetBrowser.app** to Applications.
-* **Windows**: install with the `.msi` or run the standalone portable executable `MonetBrowser-portable-win-x64.exe` (uses the system Evergreen WebView2 runtime; if SmartScreen prompts on an unsigned build, choose *More info* -> *Run anyway*).
-* **Linux**: run the `.AppImage` (`chmod +x MonetBrowser.AppImage && ./MonetBrowser.AppImage`) or install the `.deb` (`sudo apt install ./MonetBrowser.deb`).
-
-On Linux, Chromium-based engines require standard shared libraries (`unzip`, `libnss3`, `libnspr4`, `libatk1.0-0`, `libatk-bridge2.0-0`, `libcups2`, `libxkbcommon0`, `libxcomposite1`, `libxdamage1`, `libxfixes3`, `libxrandr2`, `libgbm1`, `libpango-1.0-0`, `libcairo2`, `libasound2`, `libxshmfence1`).
+* **Windows** (x64): install with the `.msi` or `-setup.exe`, or run the standalone portable executable `MonetBrowser-portable-win-x64.exe` (uses the system Evergreen WebView2 runtime; if SmartScreen prompts on an unsigned build, choose *More info* -> *Run anyway*).
 
 ### Option B: build from source
 
@@ -79,18 +75,14 @@ npm run tauri build    # release bundle in src-tauri/target/release/bundle/
 
 ### Data & configuration directories
 
-MonetBrowser stores its configuration, Profiles, proxies, extensions, and local runtime data under a dedicated `monetbrowser` directory:
-
-* **macOS:** `~/Library/Application Support/monetbrowser/`
-* **Windows:** `%APPDATA%\monetbrowser\` and `%LOCALAPPDATA%\monetbrowser\`
-* **Linux:** `~/.config/monetbrowser/` and `~/.local/share/monetbrowser/`
+MonetBrowser stores its configuration, Profiles, proxies, extensions, and local runtime data on Windows under a dedicated `monetbrowser` directory (`%APPDATA%\monetbrowser\` and `%LOCALAPPDATA%\monetbrowser\`).
 
 ### Runtime environment variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `MONET_MANIFEST_URL` | `https://raw.githubusercontent.com/monet88/MonetBrowser/main/runtime.json` | Override the runtime manifest URL. |
-| `MONET_ENGINE` | — | Path to a local Chromix executable or `.app` bundle. |
+| `MONET_ENGINE` | — | Path to a local Chromix executable. |
 | `MONET_API` | `http://127.0.0.1:40325` | Base URL used by the MCP server. |
 | `MONET_TOKEN` | — | Bearer JWT used by the MCP server. |
 

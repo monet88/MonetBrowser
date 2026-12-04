@@ -1,6 +1,6 @@
 # MonetBrowser
 
-Desktop app for managing anti-detect browser identities: creating them, binding proxies, editing fingerprints and starting Profiles in Chromix or Google Chrome.
+Desktop app for managing anti-detect browser identities: creating them, binding proxies, editing fingerprints and starting Profiles in Chromix or Google Chrome. Targets Windows x64 for the desktop launcher.
 
 ## Context pointers
 
