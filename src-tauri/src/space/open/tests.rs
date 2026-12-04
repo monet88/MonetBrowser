@@ -1,11 +1,15 @@
 //! Opening and closing team profiles against a real server in-process, with
 //! fake browsers: the guarantees table of the plan, row by row.
 
+#[cfg(unix)]
 use super::super::client::{Method, TeamClient};
+#[cfg(unix)]
 use super::super::local::cookies;
 use super::*;
+#[cfg(unix)]
 use crate::team;
 use serde_json::Value;
+#[cfg(unix)]
 use monetbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
 use std::time::Instant;
 use super::super::reap::tests::{reaper_of, spawn_reapers};
@@ -17,23 +21,28 @@ pub(super) fn record(id: &str, outcome: Outcome) {
 }
 
 /// How each close of this profile ended, in order.
+#[cfg(unix)]
 fn outcomes(id: &str) -> Vec<Outcome> {
     let all = OUTCOMES.lock().unwrap_or_else(|e| e.into_inner());
     all.iter().filter(|(i, _)| i == id).map(|(_, o)| o.clone()).collect()
 }
 
+#[cfg(unix)]
 fn on(scope: Scope, action: Action) -> Grant {
     Grant { scope, action, allow: true }
 }
 
+#[cfg(unix)]
 fn team_wide(actions: &[Action]) -> Vec<Grant> {
     actions.iter().map(|a| on(Scope::Team, *a)).collect()
 }
 
+#[cfg(unix)]
 fn everything() -> Vec<Grant> {
     team_wide(&[Action::See, Action::Start, Action::Edit, Action::Create, Action::Delete, Action::Cookies])
 }
 
+#[cfg(unix)]
 fn b64(bytes: &[u8]) -> String {
     use base64::Engine as _;
     base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -66,6 +75,7 @@ fn stray_sleep() -> u32 {
 }
 
 /// A team server in-process, Vera joined from here, and a fake browser engine.
+#[cfg(unix)]
 struct Team {
     // Stopped before its data goes with the root.
     srv: TestServer,
@@ -76,6 +86,7 @@ struct Team {
     _serial: std::sync::MutexGuard<'static, ()>,
 }
 
+#[cfg(unix)]
 impl Team {
     async fn new(grants: &[Grant]) -> Team {
         let serial = crate::migrate::serial();
@@ -219,6 +230,7 @@ impl Team {
     }
 }
 
+#[cfg(unix)]
 fn a_cookie(domain: &str, name: &str, value: &str) -> cookies::Cookie {
     serde_json::from_value(json!({ "domain": domain, "name": name, "value": value, "expires": 4_000_000_000.0 })).unwrap()
 }
@@ -589,6 +601,7 @@ fn peak_rss() -> u64 {
     }
 }
 
+#[cfg(unix)]
 fn same_file(a: &Path, b: &Path) -> bool {
     use std::io::Read;
     let (mut a, mut b) = (fs::File::open(a).unwrap(), fs::File::open(b).unwrap());
@@ -1026,6 +1039,7 @@ async fn a_start_sends_a_copy_left_unsent_first() {
 }
 
 /// A team profile whose settings carry these extensions; its id.
+#[cfg(unix)]
 async fn profile_with_extensions(t: &Team, folder: &str, ext: &[&str]) -> String {
     let id = format!("p-{}", uuid::Uuid::new_v4().simple());
     let data = json!({ "_meta": { "extensions": ext } }).to_string();
@@ -1035,6 +1049,7 @@ async fn profile_with_extensions(t: &Team, folder: &str, ext: &[&str]) -> String
 }
 
 /// Every file under `dir` but those under `skip` named `name`.
+#[cfg(unix)]
 fn named(dir: &Path, skip: &[PathBuf], name: &str, out: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = e.path();

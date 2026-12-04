@@ -28,8 +28,10 @@ impl World for Fake {
 }
 
 /// The launcher's own tracker, and nothing else of the launcher.
+#[cfg(unix)]
 struct Tracked;
 
+#[cfg(unix)]
 impl World for Tracked {
     fn running_with(&self, lib_id: &str) -> Vec<String> {
         crate::process::Tracker::shared().users_of(lib_id)

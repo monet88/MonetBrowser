@@ -24,7 +24,7 @@ const stale = listed.filter((f) => !files.includes(f)).map((f) => `deleted: ${f}
 for (const [list, pattern] of Object.entries(RULES)) {
   for (const file of allow[list]) {
     if (!files.includes(file)) continue;
-    const result = results.find((r) => r.filePath.endsWith(file));
+    const result = results.find((r) => r.filePath.replace(/\\/g, "/").endsWith(file));
     if (!result?.messages.some((m) => pattern.test(m.message))) stale.push(`${list}: ${file}`);
   }
 }

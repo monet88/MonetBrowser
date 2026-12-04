@@ -91,7 +91,7 @@ pub fn validate_profile_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub fn user_data_root() -> Result<PathBuf> {
     data_sub("user-data")
 }

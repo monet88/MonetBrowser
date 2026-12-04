@@ -383,12 +383,6 @@ pub fn engine_version_for(engine: BrowserEngine) -> Option<String> {
     effective_installed_version_for(engine, &load_manifest())
 }
 
-/// The active managed engine build on disk. The GPU-caps probe keys its cache on it: a
-/// Chromium bump can move ANGLE, and a stale extension list misjudges profiles.
-pub fn engine_version() -> Option<String> {
-    engine_version_for(active_managed_engine())
-}
-
 fn effective_installed_version_for(_engine: BrowserEngine, local: &Manifest) -> Option<String> {
     local
         .chromix_version

@@ -195,15 +195,6 @@ pub fn names_a_window(config: &serde_json::Map<String, serde_json::Value>) -> bo
         .unwrap_or(false)
 }
 
-/// The screen the profile claims, as (width, height).
-pub fn claimed_screen(
-    config: &serde_json::Map<String, serde_json::Value>,
-) -> Option<(i64, i64)> {
-    let screen = config.get("screen")?;
-    let n = |k: &str| screen.get(k).and_then(|v| v.as_i64()).filter(|v| *v > 0);
-    Some((n("width")?, n("height")?))
-}
-
 /// Mirrors the core's fingerprint::ProfileClaimsMobile() — same three signals
 /// in the same order, so launcher and engine agree on what a profile is.
 pub fn claims_mobile(config: &serde_json::Map<String, serde_json::Value>) -> bool {

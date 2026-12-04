@@ -21,7 +21,6 @@ team-model = { path = "../crates/team-model" }
 # the two crates and no second copy of a transitive tree.
 axum = { version = "0.7", features = ["ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal"] }
-tokio-test = "0.4"
 tower-http = { version = "0.6", features = ["trace", "limit"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -52,3 +51,4 @@ hyper-util = { version = "0.1", features = ["tokio", "server", "service", "http1
 tower = { version = "0.5", features = ["util"] }
 # A body that never sends, to test the stall timeout; already in the tree via axum.
 http-body = "1"
+tokio = { version = "1", features = ["test-util"] }

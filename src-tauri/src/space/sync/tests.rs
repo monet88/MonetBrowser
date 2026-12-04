@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -11,6 +12,7 @@ use monetbrowser_team_server::TestServer;
 
 use super::super::client::{Method, TeamClient};
 use super::super::local;
+#[cfg(unix)]
 use super::super::open::{self, Home};
 use super::super::profile::StoredProfile;
 use super::book::{self, Op};
@@ -43,11 +45,13 @@ struct Two {
     token: String,
     a: Device,
     b: Device,
+    #[cfg(unix)]
     engine: PathBuf,
     _serial: std::sync::MutexGuard<'static, ()>,
 }
 
 /// Wait for `check`, failing past `within`.
+#[cfg(unix)]
 async fn until(what: &str, within: Duration, mut check: impl FnMut() -> bool) {
     let start = Instant::now();
     while !check() {
@@ -65,10 +69,10 @@ impl Two {
         let vera = srv.add_member("Vera", &[]).unwrap();
         let dev = |tag: &str, name| Device { config: root.path.join(tag).join("config"), data: root.path.join(tag).join("data"), name };
         let (a, b) = (dev("a", "Vera's Mac"), dev("b", "Vera's PC"));
-        let engine = root.path.join("engine.sh");
         #[cfg(unix)]
-        {
+        let engine = {
             use std::os::unix::fs::PermissionsExt;
+            let engine = root.path.join("engine.sh");
             let host = crate::reset::this_host().unwrap();
             let script = format!(
                 "#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --user-data-dir=*) udd=\"${{a#--user-data-dir=}}\";; esac; done\n\
@@ -77,8 +81,18 @@ impl Two {
             );
             fs::write(&engine, script).unwrap();
             fs::set_permissions(&engine, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        let two = Two { srv, root, token: vera.token, a, b, engine, _serial: serial };
+            engine
+        };
+        let two = Two {
+            srv,
+            root,
+            token: vera.token,
+            a,
+            b,
+            #[cfg(unix)]
+            engine,
+            _serial: serial,
+        };
         for d in [&two.a, &two.b] {
             two.be(d);
             team::set_device_name(d.name).unwrap();
@@ -137,6 +151,7 @@ impl Two {
     }
 
     /// Started, and up: the fake browser has its lock.
+    #[cfg(unix)]
     async fn launch(&self, id: &str) -> anyhow::Result<crate::launch::LaunchOutcome> {
         let before = self.started();
         let out = crate::launch::launch_with(self.engine.clone(), id, false).await?;
@@ -144,20 +159,24 @@ impl Two {
         Ok(out)
     }
 
+    #[cfg(unix)]
     fn started(&self) -> usize {
         fs::read_to_string(self.root.path.join("started")).unwrap_or_default().lines().count()
     }
 
+    #[cfg(unix)]
     fn home(&self) -> Home {
         Home::mine(self.srv.server.team_id())
     }
 
     /// Stopped, and its close run to the end.
+    #[cfg(unix)]
     async fn stop(&self, id: &str) {
         assert!(crate::process::Tracker::shared().kill(id).await.unwrap(), "nothing to stop");
         self.closed(id).await;
     }
 
+    #[cfg(unix)]
     async fn closed(&self, id: &str) {
         let home = self.home();
         until("the close", Duration::from_secs(20), || {
@@ -166,6 +185,7 @@ impl Two {
         .await;
     }
 
+    #[cfg(unix)]
     fn udd(&self, id: &str) -> PathBuf {
         crate::store::user_data_root().unwrap().join(id)
     }
@@ -179,6 +199,7 @@ impl Two {
     }
 }
 
+#[cfg(unix)]
 fn a_cookie(domain: &str, name: &str, value: &str) -> local::cookies::Cookie {
     serde_json::from_value(json!({ "domain": domain, "name": name, "value": value, "expires": 4_000_000_000.0 })).unwrap()
 }

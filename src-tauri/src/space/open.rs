@@ -1564,13 +1564,13 @@ pub(super) async fn reap(dir: PathBuf, nonce: &str) -> bool {
 }
 
 /// Whether a profile of `home` is open, opening or closing here.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn open_here(home: &Home, id: &str) -> bool {
     find(home, id).is_some()
 }
 
 /// The lease of a profile open here is renewed now, as at its next turn.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn renew_now(home: &Home, id: &str) {
     if let Some(s) = find(home, id) {
         s.nudge.notify_one();

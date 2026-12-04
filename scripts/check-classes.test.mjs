@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareAllow, isOffScaleSize, violationsIn } from "./lib/class-rules.mjs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { compareAllow, isOffScaleSize, scanRules, violationsIn } from "./lib/class-rules.mjs";
 
 const rules = (src, opts) => violationsIn(src, opts).map((v) => v.rule);
 
@@ -151,4 +154,20 @@ test("positive-tracking: the owner's rule, never positive tracking, in classes, 
   assert.deepEqual(rules(`.x { letter-spacing: 0.55px; }`, { css: true }), ["positive-tracking"]);
   assert.deepEqual(rules(`:root { --tracking-small: 0.01em; }`, { css: true, trackingOnly: true }), ["positive-tracking"]);
   assert.deepEqual(rules(`.x { letter-spacing: -0.01em; } .y { letter-spacing: 0; } :root { --tracking-small: -0.01em; }`, { css: true }), []);
+});
+
+test("scanRules normalizes paths to forward slashes and marks ui-kit files as kit", () => {
+  const dir = mkdtempSync(join(tmpdir(), "monet-scan-rules-"));
+  try {
+    for (const d of ["src", "ui-kit/src/components", "ui-kit/src/lib", "ui-kit/src/theme", "src/app/styles", "ui-kit/src/styles"]) {
+      mkdirSync(join(dir, d), { recursive: true });
+    }
+    writeFileSync(join(dir, "src/a.tsx"), `<div className="rounded-lg" />`);
+    writeFileSync(join(dir, "ui-kit/src/components/B.tsx"), `<div className="rounded-lg" />`);
+    const hits = scanRules(dir);
+    assert.equal(hits.every((h) => !h.file.includes("\\")), true);
+    assert.deepEqual(hits.map((h) => [h.file, h.rule]), [["src/a.tsx", "radius"]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

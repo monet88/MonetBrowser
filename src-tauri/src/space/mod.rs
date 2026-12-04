@@ -286,7 +286,7 @@ pub mod profile {
     use std::path::PathBuf;
 
     pub use super::write::{Made, SaveOpts};
-    pub use local::{claimed_screen, claims_mobile, names_a_window, OpenOn, Origin, ProfileMeta, StoredProfile};
+    pub use local::{claims_mobile, names_a_window, OpenOn, Origin, ProfileMeta, StoredProfile};
 
     fn missing_here(id: &str) -> anyhow::Error {
         CmdError::Missing(format!("no profile {id} in your own space")).into()
@@ -333,11 +333,6 @@ pub mod profile {
     }
 
     impl Unsealed {
-        /// An edit made for this start (an engine migration), sealed with the rest.
-        pub fn save(&self, full: &StoredProfile) -> Result<()> {
-            super::local::protect::save_full(full, self.key.as_ref().expect("open"))
-        }
-
         /// Seal now, and say whether it worked; dropping does the same and only logs.
         pub fn seal(mut self) -> Result<()> {
             let key = self.key.take().expect("sealed once");
@@ -537,17 +532,6 @@ pub mod profile {
         Ok(super::local::protect::unlock(id, password)?.0)
     }
 
-
-    /// Protected profile `id` opened for `engine` for one start.
-    pub fn open_protected_for(
-        id: &str,
-        password: &str,
-        engine: crate::engine::BrowserEngine,
-    ) -> Result<(StoredProfile, PathBuf, Unsealed)> {
-        personal_only()?;
-        let (full, key) = super::local::protect::unlock(id, password)?;
-        open_protected_with_key_for(id, full, key, engine)
-    }
 
     /// Unlock `id` with `password` without yet opening its browser data directory.
     pub(crate) fn unlock_with_key(

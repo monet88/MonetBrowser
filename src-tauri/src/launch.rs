@@ -365,8 +365,6 @@ pub struct LaunchInput {
     udd: PathBuf,
     proxy: Option<proxy::ProxyEntry>,
     extensions: Vec<PathBuf>,
-    /// The folder they live in: a new engine keeps unloaded what it holds that is not passed.
-    library: Option<PathBuf>,
     /// Their library ids, held against an update while the browser runs.
     ext_ids: Vec<String>,
     /// The space's bookmarks; the profile's folder picks its own.
@@ -455,7 +453,6 @@ fn launch_input_for(
         udd,
         proxy,
         extensions,
-        library: store::extensions_dir().ok().filter(|d| d.is_dir()),
         ext_ids,
         bookmarks,
         exit,
@@ -521,8 +518,6 @@ fn opens_a_shut_door(arg: &str) -> bool {
 struct LaunchOpts<'a> {
     enable_cdp: bool,
     headless: bool,
-    bus_port: u16,
-    bus_token: &'a str,
     /// The space a run started in: the start goes there or nowhere.
     space: Option<&'a crate::space::Ticket>,
     /// A protected profile's password (#127).
@@ -535,10 +530,10 @@ struct LaunchOpts<'a> {
 pub async fn launch_for_run(
     space: &crate::space::Ticket,
     profile_id: &str,
-    bus_port: u16,
-    bus_token: &str,
+    _bus_port: u16,
+    _bus_token: &str,
 ) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp: true, headless: false, bus_port, bus_token, space: Some(space), password: None };
+    let opts = LaunchOpts { enable_cdp: true, headless: false, space: Some(space), password: None };
     launch_using(resolve_binary_for, profile_id, &opts).await
 }
 
@@ -553,11 +548,11 @@ pub async fn launch_profile_unlocked(
     profile_id: &str,
     enable_cdp: bool,
     headless: bool,
-    bus_port: u16,
-    bus_token: &str,
+    _bus_port: u16,
+    _bus_token: &str,
     password: Option<&str>,
 ) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp, headless, bus_port, bus_token, space: None, password };
+    let opts = LaunchOpts { enable_cdp, headless, space: None, password };
     launch_using(resolve_binary_for, profile_id, &opts).await
 }
 
@@ -566,10 +561,10 @@ pub async fn launch_profile_with_bus(
     profile_id: &str,
     enable_cdp: bool,
     headless: bool,
-    bus_port: u16,
-    bus_token: &str,
+    _bus_port: u16,
+    _bus_token: &str,
 ) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp, headless, bus_port, bus_token, space: None, password: None };
+    let opts = LaunchOpts { enable_cdp, headless, space: None, password: None };
     launch_using(resolve_binary_for, profile_id, &opts).await
 }
 
@@ -758,7 +753,6 @@ async fn team_input(engine: BrowserEngine, team: &str, start: &Granted<Start>, c
         udd: opened.udd,
         proxy: opened.proxy,
         extensions,
-        library: Some(opened.ext).filter(|d| d.is_dir()),
         // Unpacked into the team copy, not the library.
         ext_ids: Vec::new(),
         bookmarks: bookmarks::for_start(team, id).await,
@@ -771,7 +765,7 @@ async fn team_input(engine: BrowserEngine, team: &str, start: &Granted<Start>, c
 /// A launch with an engine of the test's own.
 #[cfg(test)]
 pub(crate) async fn launch_with(engine: PathBuf, profile_id: &str, enable_cdp: bool) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp, headless: false, bus_port: 0, bus_token: "", space: None, password: None };
+    let opts = LaunchOpts { enable_cdp, headless: false, space: None, password: None };
     launch_using(|_| Ok(engine), profile_id, &opts).await
 }
 
@@ -2399,7 +2393,6 @@ mod tests {
             udd: PathBuf::from(format!("/data/user-data-chromix/{}", stored.meta.id)),
             proxy: proxy.map(|p| serde_json::from_value(p).unwrap()),
             extensions: stored.meta.extensions.iter().map(|id| PathBuf::from(format!("/data/extensions/{id}"))).collect(),
-            library: Some(PathBuf::from("/data/extensions")),
             ext_ids: Vec::new(),
             bookmarks: Vec::new(),
             exit: if stored.meta.temporary { ExitHook::Temporary } else { ExitHook::Local },
@@ -2428,7 +2421,7 @@ mod tests {
         command_line(input, &ready, opts, s)
     }
 
-    const UI: LaunchOpts = LaunchOpts { enable_cdp: false, headless: false, bus_port: 4242, bus_token: "tok", space: None, password: None };
+    const UI: LaunchOpts = LaunchOpts { enable_cdp: false, headless: false, space: None, password: None };
 
     /// Debugging follows the Cookies pass the input was made with, not the ask.
     #[test]

@@ -3,7 +3,6 @@
 pub mod engine;
 pub mod proxy_relay;
 pub mod profile_migration;
-mod profile_icon;
 mod platform_version;
 mod api;
 mod fingerprints;
