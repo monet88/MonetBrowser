@@ -33,9 +33,11 @@ const MACOS_SETTLED: &str = "26.7.2";
 const MACOS_SETTLED_M4: &str = "15.8.2";
 
 /// Android majors Chrome 158 runs on (10 and up); raise the top when a new Android ships.
+#[cfg(test)]
 const ANDROID_MAJORS: std::ops::RangeInclusive<u32> = 10..=17;
 
 /// A version Chrome on Android reports: the release as "<major>.0.0".
+#[cfg(test)]
 pub(crate) fn is_android_release(version: &str) -> bool {
     let mut parts = version.split('.');
     let major = parts.next().and_then(|p| p.parse::<u32>().ok());

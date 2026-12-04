@@ -1,12 +1,16 @@
 //! Opening and closing team profiles against a real server in-process, with
 //! fake browsers: the guarantees table of the plan, row by row.
 
+#[cfg(unix)]
 use super::super::client::{Method, TeamClient};
+#[cfg(unix)]
 use super::super::local::cookies;
 use super::*;
+#[cfg(unix)]
 use crate::team;
 use serde_json::Value;
-use shardbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
+#[cfg(unix)]
+use monetbrowser_team_server::{Action, Grant, NewMember, Scope, TestServer};
 use std::time::Instant;
 use super::super::reap::tests::{reaper_of, spawn_reapers};
 
@@ -17,23 +21,28 @@ pub(super) fn record(id: &str, outcome: Outcome) {
 }
 
 /// How each close of this profile ended, in order.
+#[cfg(unix)]
 fn outcomes(id: &str) -> Vec<Outcome> {
     let all = OUTCOMES.lock().unwrap_or_else(|e| e.into_inner());
     all.iter().filter(|(i, _)| i == id).map(|(_, o)| o.clone()).collect()
 }
 
+#[cfg(unix)]
 fn on(scope: Scope, action: Action) -> Grant {
     Grant { scope, action, allow: true }
 }
 
+#[cfg(unix)]
 fn team_wide(actions: &[Action]) -> Vec<Grant> {
     actions.iter().map(|a| on(Scope::Team, *a)).collect()
 }
 
+#[cfg(unix)]
 fn everything() -> Vec<Grant> {
     team_wide(&[Action::See, Action::Start, Action::Edit, Action::Create, Action::Delete, Action::Cookies])
 }
 
+#[cfg(unix)]
 fn b64(bytes: &[u8]) -> String {
     use base64::Engine as _;
     base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -55,17 +64,33 @@ fn alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }
 
-/// A process nobody here is the parent of, as a browser a dead launcher left.
+/// A process untracked by the launcher, as a browser a dead launcher left.
 #[cfg(unix)]
 fn stray_sleep() -> u32 {
-    let out = std::process::Command::new("sh")
-        .args(["-c", "set -m; sleep 60 </dev/null >/dev/null 2>&1 & echo $!"])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout).trim().parse().unwrap()
+    use std::os::unix::process::CommandExt as _;
+    let mut cmd = std::process::Command::new("sleep");
+    cmd.arg("60")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    // SAFETY: `libc::signal` with `SIG_DFL` is async-signal-safe and resets
+    // `SIGINT` in the child even when CI runners or non-interactive shells ignore it.
+    unsafe {
+        cmd.pre_exec(|| {
+            let _ = libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let mut child = cmd.spawn().unwrap();
+    let pid = child.id();
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    pid
 }
 
 /// A team server in-process, Vera joined from here, and a fake browser engine.
+#[cfg(unix)]
 struct Team {
     // Stopped before its data goes with the root.
     srv: TestServer,
@@ -76,6 +101,7 @@ struct Team {
     _serial: std::sync::MutexGuard<'static, ()>,
 }
 
+#[cfg(unix)]
 impl Team {
     async fn new(grants: &[Grant]) -> Team {
         let serial = crate::migrate::serial();
@@ -219,6 +245,7 @@ impl Team {
     }
 }
 
+#[cfg(unix)]
 fn a_cookie(domain: &str, name: &str, value: &str) -> cookies::Cookie {
     serde_json::from_value(json!({ "domain": domain, "name": name, "value": value, "expires": 4_000_000_000.0 })).unwrap()
 }
@@ -232,7 +259,10 @@ async fn a_closed_profile_is_sent_back_and_nothing_of_it_stays() {
     t.launch(&id).await.unwrap();
     let udd = t.udd(&id);
     assert_eq!(t.started(), [udd.display().to_string()], "started on the copy in team-open");
-    assert!(!crate::store::user_data_root().unwrap().join(&id).exists(), "nothing under user-data");
+    assert!(
+        !crate::store::user_data_root_path_for(crate::engine::BrowserEngine::Chromix).unwrap().join(&id).exists(),
+        "nothing under personal user-data"
+    );
     assert_eq!(t.row(&id).await["open_on"]["device_id"], team::device_id());
     // Marked with what it was made from only once the copy is whole.
     let m: Marker = serde_json::from_slice(&fs::read(t.copy(&id).join(MARKER)).unwrap()).unwrap();
@@ -589,6 +619,7 @@ fn peak_rss() -> u64 {
     }
 }
 
+#[cfg(unix)]
 fn same_file(a: &Path, b: &Path) -> bool {
     use std::io::Read;
     let (mut a, mut b) = (fs::File::open(a).unwrap(), fs::File::open(b).unwrap());
@@ -787,7 +818,7 @@ async fn a_team_profiles_debugging_address_shows_only_with_cookies_and_only_in_i
 // ---- the reaper ----
 
 /// What a test launcher of its own process is to open, as JSON.
-const LAUNCHER: &str = "SHARDX_TEST_LAUNCHER";
+const LAUNCHER: &str = "MONET_TEST_LAUNCHER";
 
 /// A launcher in a process of its own, to be killed: it opens one team profile
 /// with its reaper and a fake browser, says so, and waits.
@@ -1026,6 +1057,7 @@ async fn a_start_sends_a_copy_left_unsent_first() {
 }
 
 /// A team profile whose settings carry these extensions; its id.
+#[cfg(unix)]
 async fn profile_with_extensions(t: &Team, folder: &str, ext: &[&str]) -> String {
     let id = format!("p-{}", uuid::Uuid::new_v4().simple());
     let data = json!({ "_meta": { "extensions": ext } }).to_string();
@@ -1035,6 +1067,7 @@ async fn profile_with_extensions(t: &Team, folder: &str, ext: &[&str]) -> String
 }
 
 /// Every file under `dir` but those under `skip` named `name`.
+#[cfg(unix)]
 fn named(dir: &Path, skip: &[PathBuf], name: &str, out: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = e.path();
@@ -1125,9 +1158,20 @@ async fn a_run_starts_a_team_profile_only_with_start_and_cookies() {
     let t = Team::new(&team_wide(&[Action::See, Action::Start])).await;
     let id = t.profile().await;
     let mut s = crate::settings::load().unwrap();
-    s.browser_engine = Some(crate::engine::BrowserEngine::ShardX);
-    s.browser_path = Some(t.engine.display().to_string());
+    s.browser_engine = Some(crate::engine::BrowserEngine::Chromix);
     crate::settings::save(&s).unwrap();
+    let prev_engine_env = std::env::var_os("MONET_ENGINE");
+    std::env::set_var("MONET_ENGINE", &t.engine);
+    struct EnvRestore(Option<std::ffi::OsString>);
+    impl Drop for EnvRestore {
+        fn drop(&mut self) {
+            match &self.0 {
+                Some(v) => std::env::set_var("MONET_ENGINE", v),
+                None => std::env::remove_var("MONET_ENGINE"),
+            }
+        }
+    }
+    let _restore_env = EnvRestore(prev_engine_env);
     let project = json!({
         "id": "run-1", "name": "Warm up", "created_at": 1, "updated_at": 1,
         "blocks": [
@@ -1252,17 +1296,6 @@ async fn chromix_team_session_uploads_format_2_and_blocks_legacy_unpack() {
     t.stop(&id).await;
     assert_eq!(outcomes(&id), [Outcome::Saved(1)]);
     assert_eq!(t.row(&id).await["min_session_format"], 2);
-
-    // A ShardX client rejects the format-2 archive and releases the lease cleanly.
-    let mut s = crate::settings::load().unwrap();
-    s.browser_engine = Some(crate::engine::BrowserEngine::ShardX);
-    crate::settings::save(&s).unwrap();
-    let (start, _) = passes(&t.team_id, &id, false).await.unwrap();
-    let err = open_team(&t.team_id, &start, false).await.err().unwrap().to_string();
-    assert!(err.contains("newer launcher"), "{err}");
-    assert!(t.row(&id).await["open_on"].is_null(), "lease released on refusal");
-    assert_eq!(t.session_rev(&id).await, 1, "server archive untouched");
-    t.assert_nothing_here(&id);
 }
 
 #[cfg(unix)]
@@ -1272,7 +1305,7 @@ async fn chromix_failed_format_1_migration_releases_lease_without_overwriting_ar
     let id = t.profile().await;
     t.read().await;
 
-    // Upload a format-1 (ShardX) archive containing corrupt SQLite files so migration fails.
+    // Upload a format-1 (legacy 158) archive containing corrupt SQLite files so migration fails.
     let src = t.root.path.join("corrupt-v1");
     fs::create_dir_all(src.join("Default/Network")).unwrap();
     fs::write(src.join("Local State"), b"{}").unwrap();
@@ -1281,7 +1314,7 @@ async fn chromix_failed_format_1_migration_releases_lease_without_overwriting_ar
         fs::write(src.join(db), b"not a sqlite database").unwrap();
     }
     let zip = t.root.path.join("v1.zip");
-    pack::pack_for_engine(&src, &zip, BUDGET, crate::engine::BrowserEngine::ShardX).unwrap();
+    pack::pack_legacy_v1(&src, &zip, BUDGET).unwrap();
     let me = TeamClient::for_team(&t.team_id).unwrap();
     me.call(Method::POST, &Team::lease_path(&id), None).await.unwrap();
     assert_eq!(me.upload_session(&format!("/profiles/{id}/session?base_session_rev=0"), &zip, 1).await.unwrap().session_rev, 1);

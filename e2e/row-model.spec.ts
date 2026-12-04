@@ -8,7 +8,7 @@ const active = (page: Page) => page.locator("[role='row'][data-profile-id][data-
 const peek = (page: Page) => page.locator("aside[data-peek]");
 type Launch = { id: string };
 const launches = (page: Page) =>
-  page.evaluate(() => ((window as unknown as { __shardxMockLaunches?: Launch[] }).__shardxMockLaunches ?? []).map((l) => l.id));
+  page.evaluate(() => ((window as unknown as { __monetMockLaunches?: Launch[] }).__monetMockLaunches ?? []).map((l) => l.id));
 /** A row's painted fill: its color and any overlay laid over it. */
 const fill = (page: Page, name: string) =>
   row(page, name).evaluate((el) => `${getComputedStyle(el).backgroundColor} ${getComputedStyle(el).backgroundImage}`);
@@ -28,7 +28,7 @@ test("moving the pointer onto a row makes it the one S acts on, and draws it", a
 });
 
 test("a list that scrolls under a still pointer keeps its target (ruling 7)", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 300; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 300; });
   await openApp(page);
   const target = row(page, "Profile 0005");
   await target.hover();

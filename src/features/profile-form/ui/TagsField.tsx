@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Combobox, Popover, type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { Combobox, Popover, type ComboboxOption } from "@monet/ui-kit";
 import { TagChip } from "../../../shared/ui/TagChip";
 import { PropertyButton, PropertyRow } from "../../../shared/ui/peek";
 import { useT } from "../../../shared/i18n";

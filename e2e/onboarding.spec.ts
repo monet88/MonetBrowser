@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, pressCreate, waitForIdle } from "./support/app";
 
-const empty = (page: Page) => page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+const empty = (page: Page) => page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
 const checklist = (page: Page) => page.getByRole("region", { name: "Get started" });
 const step = (page: Page, name: string) => checklist(page).locator("[data-step]", { hasText: name });
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -53,13 +53,13 @@ test("the steps: add a proxy, create a profile that uses it, start it; then it h
   type S = { order: string[]; profiles: Record<string, { _meta: { proxy_id: string | null } }> };
   await waitForIdle(page);
   const bound = await page.evaluate(() => {
-    const s = (window as unknown as { __shardxMock: { state: S } }).__shardxMock.state;
+    const s = (window as unknown as { __monetMock: { state: S } }).__monetMock.state;
     return s.profiles[s.order[0]]._meta.proxy_id;
   });
   expect(bound).not.toBeNull();
   await step(page, "Start the profile").getByRole("button", { name: /^Start/ }).click();
   await expect(checklist(page)).toHaveCount(0);
-  const launches = await page.evaluate(() => (window as unknown as { __shardxMockLaunches: { proxy_id: string | null }[] }).__shardxMockLaunches);
+  const launches = await page.evaluate(() => (window as unknown as { __monetMockLaunches: { proxy_id: string | null }[] }).__monetMockLaunches);
   expect(launches[0].proxy_id).toBe(bound);
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
@@ -90,7 +90,7 @@ test("the proxy added from the checklist is not left open in Peek", async ({ pag
 test("a fresh install: the checklist's proxy round trip leaves no tip over Profiles, and Proxies still plays its tip later", async ({ page }) => {
   await empty(page);
   await openApp(page, { onboarding: "fresh" });
-  const welcome = page.getByRole("dialog", { name: "Welcome to ShardBrowser" });
+  const welcome = page.getByRole("dialog", { name: "Welcome to MonetBrowser" });
   await expect(welcome).toBeVisible();
   await welcome.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(welcome).toHaveCount(0);
@@ -107,7 +107,7 @@ test("a fresh install: the checklist's proxy round trip leaves no tip over Profi
   await expect(page.locator("[data-tour-card]")).toHaveCount(0);
   await expect(heading(page)).toHaveText("All profiles");
   // The tip that was cut short was not read: the page is still unseen, and its next visit plays it.
-  expect((await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.onboarding")!))).pagesSeen).toEqual([]);
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem("monet.onboarding")!))).pagesSeen).toEqual([]);
   await page.locator("aside [data-nav='proxies']").click();
   const card = page.locator("[data-tour-card]");
   await expect(card).toHaveAttribute("data-step", "proxiesAdd");
@@ -132,7 +132,7 @@ test("an existing install never sees the checklist", async ({ page }) => {
   await openApp(page);
   await expect(rows(page)).toHaveCount(8);
   await expect(checklist(page)).toHaveCount(0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.onboarding")!).state)).toBe("done");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("monet.onboarding")!).state)).toBe("done");
 });
 
 test("emptying the list later shows the plain empty state, not the checklist", async ({ page }) => {
@@ -153,7 +153,7 @@ test("emptying the list later shows the plain empty state, not the checklist", a
 test("steps tick from any path: an imported profile, a start from the palette", async ({ page }) => {
   await empty(page);
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = JSON.stringify([{ name: "Imported one" }]); });
+  await page.evaluate(() => { (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = JSON.stringify([{ name: "Imported one" }]); });
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox", { name: "Search commands" }).fill("import");
   await page.getByRole("option", { name: /^Import profiles/ }).click();
@@ -166,14 +166,14 @@ test("steps tick from any path: an imported profile, a start from the palette", 
 
 test("a broken stored value decides again from the list", async ({ page }) => {
   await empty(page);
-  await page.addInitScript(() => localStorage.setItem("shardx.onboarding", "{nope"));
+  await page.addInitScript(() => localStorage.setItem("monet.onboarding", "{nope"));
   await openApp(page);
   await expect(checklist(page)).toBeVisible();
 });
 
 test("in Chinese", async ({ page }) => {
   await empty(page);
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await expect(page.getByRole("region", { name: "开始使用" })).toContainText("添加代理");
 });
@@ -185,7 +185,7 @@ test("a start that fails doesn't tick the start step; the next one that works do
   await step(page, "Create a profile").getByRole("button", { name: "New profile" }).click();
   await pressCreate(page);
   await expect(rows(page)).toHaveCount(1);
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { launch: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { launch: 1 }; });
   await step(page, "Start the profile").getByRole("button", { name: /^Start/ }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "Mock failure: launch" })).toBeVisible();
   await expect(checklist(page)).toBeVisible();
@@ -204,7 +204,7 @@ test("a skipped proxy step stays skipped after a reload", async ({ page }) => {
 });
 
 test("dev mock: ?mock=empty opens as a fresh install", async ({ page }) => {
-  await page.addInitScript(() => { if (localStorage.getItem("shardx.lang") === null) localStorage.setItem("shardx.lang", "en"); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.lang") === null) localStorage.setItem("monet.lang", "en"); });
   await page.goto("/?mock=empty");
   await expect(checklist(page)).toBeVisible();
   await expect(page).not.toHaveURL(/mock=/);
@@ -233,12 +233,12 @@ test("an install whose profiles are all in the Trash is not fresh (PC-115)", asy
   await openApp(page);
   await page.evaluate(async () => {
     const w = window as unknown as {
-      __shardxMock: { state: { profiles: Record<string, unknown> } };
+      __monetMock: { state: { profiles: Record<string, unknown> } };
       __TAURI_INTERNALS__: { invoke: (cmd: string, args: unknown) => Promise<unknown> };
     };
-    for (const id of Object.keys(w.__shardxMock.state.profiles)) await w.__TAURI_INTERNALS__.invoke("profile_delete", { id });
+    for (const id of Object.keys(w.__monetMock.state.profiles)) await w.__TAURI_INTERNALS__.invoke("profile_delete", { id });
   });
-  await page.evaluate(() => localStorage.removeItem("shardx.onboarding"));
+  await page.evaluate(() => localStorage.removeItem("monet.onboarding"));
   await page.reload();
   // Decided once the list is in: the plain empty state, not the checklist.
   await expect(page.getByText("No profiles yet")).toBeVisible();

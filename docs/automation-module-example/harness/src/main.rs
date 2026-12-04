@@ -72,12 +72,12 @@ impl Host {
 
 fn linker(engine: &Engine) -> Result<Linker<Host>> {
     let mut l = Linker::new(engine);
-    l.func_wrap("shardx", "log", |mut c: Caller<'_, Host>, p: i32, n: i32| {
+    l.func_wrap("monet", "log", |mut c: Caller<'_, Host>, p: i32, n: i32| {
         if let Some(s) = read_string(&mut c, p, n) {
             c.data().rec.lock().unwrap().logs.push(s);
         }
     })?;
-    l.func_wrap("shardx", "do_action", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i64 {
+    l.func_wrap("monet", "do_action", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i64 {
         let Some(text) = read_string(&mut c, p, n) else { return 0 };
         let Ok(action) = serde_json::from_str::<Value>(&text) else { return 0 };
         let (script, idx) = {
@@ -109,7 +109,7 @@ fn linker(engine: &Engine) -> Result<Linker<Host>> {
         });
         write_string(&mut c, &out.to_string())
     })?;
-    l.func_wrap("shardx", "get_var", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i64 {
+    l.func_wrap("monet", "get_var", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i64 {
         let Some(name) = read_string(&mut c, p, n) else { return 0 };
         let st = c.data();
         let v = if st.sees(&name) { st.vars.get(&name).cloned().unwrap_or_default() }
@@ -117,7 +117,7 @@ fn linker(engine: &Engine) -> Result<Linker<Host>> {
         write_string(&mut c, &v)
     })?;
     l.func_wrap(
-        "shardx",
+        "monet",
         "set_var",
         |mut c: Caller<'_, Host>, kp: i32, kn: i32, vp: i32, vn: i32| -> i32 {
             let (Some(k), Some(v)) = (read_string(&mut c, kp, kn), read_string(&mut c, vp, vn))
@@ -135,25 +135,25 @@ fn linker(engine: &Engine) -> Result<Linker<Host>> {
     )?;
     // A clock that only moves when something happens, so a poll loop with a
     // deadline finishes instantly instead of running for real seconds.
-    l.func_wrap("shardx", "now_ms", |c: Caller<'_, Host>| -> i64 { c.data().clock })?;
-    l.func_wrap("shardx", "random", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i32 {
+    l.func_wrap("monet", "now_ms", |c: Caller<'_, Host>| -> i64 { c.data().clock })?;
+    l.func_wrap("monet", "random", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i32 {
         let buf = vec![7u8; n.max(0) as usize];
         let Some(Extern::Memory(mem)) = c.get_export("memory") else { return 1 };
         if mem.write(&mut c, p.max(0) as usize, &buf).is_err() { return 1 }
         0
     })?;
-    l.func_wrap("shardx", "sleep_ms", |mut c: Caller<'_, Host>, ms: i64| {
+    l.func_wrap("monet", "sleep_ms", |mut c: Caller<'_, Host>, ms: i64| {
         c.data_mut().clock += ms.clamp(0, 60_000);
     })?;
-    l.func_wrap("shardx", "should_stop", |_: Caller<'_, Host>| -> i32 { 0 })?;
+    l.func_wrap("monet", "should_stop", |_: Caller<'_, Host>| -> i32 { 0 })?;
     // The state store, in memory: the point is that a module can read back what
     // it wrote, not where the launcher happens to keep it.
-    l.func_wrap("shardx", "state_get", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i64 {
+    l.func_wrap("monet", "state_get", |mut c: Caller<'_, Host>, p: i32, n: i32| -> i64 {
         let Some(key) = read_string(&mut c, p, n) else { return 0 };
         let v = c.data().state.get(&key).cloned().unwrap_or_default();
         write_string(&mut c, &v)
     })?;
-    l.func_wrap("shardx", "state_set",
+    l.func_wrap("monet", "state_set",
         |mut c: Caller<'_, Host>, kp: i32, kn: i32, vp: i32, vn: i32| -> i32 {
             let (Some(k), Some(v)) = (read_string(&mut c, kp, kn), read_string(&mut c, vp, vn))
             else { return 1 };

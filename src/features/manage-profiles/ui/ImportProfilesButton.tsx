@@ -1,4 +1,4 @@
-import { Button, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, Tooltip } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { DownloadIcon } from "../../../shared/icons";
 import { useProfile } from "../../../entities/profile";

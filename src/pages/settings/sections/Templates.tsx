@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Button, IconButton, Switch } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Switch } from "@monet/ui-kit";
 import { AddIcon, DeleteIcon, EditIcon } from "../../../shared/icons";
 import { deferDelete } from "../../../shared/lib/deferDelete";
 import { toast } from "../../../shared/model/toast";

@@ -54,8 +54,8 @@ test("a filter that hides every fingerprint says so and can be cleared", async (
 });
 
 const peek = (page: Page) => page.locator("aside[data-peek='fingerprint']");
-const mockCalls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls[c] ?? 0, cmd);
-const profileCount = (page: Page) => page.evaluate(() => (window as unknown as { __shardxMock: { state: { order: string[] } } }).__shardxMock.state.order.length);
+const mockCalls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls[c] ?? 0, cmd);
+const profileCount = (page: Page) => page.evaluate(() => (window as unknown as { __monetMock: { state: { order: string[] } } }).__monetMock.state.order.length);
 
 test("the card in Peek keeps its own surface and shows one ring, focused or not (owner)", async ({ page }) => {
   await openApp(page, { section: "fingerprints" });
@@ -135,7 +135,7 @@ test("New profile from a fingerprint opens the create form with that fingerprint
   await waitForIdle(page);
   expect(await profileCount(page)).toBe(before + 1);
   const created = await page.evaluate(() => {
-    const s = (window as unknown as { __shardxMock: { state: { order: string[]; profiles: Record<string, { name: string; _meta: { id: string; gpu_preset_id: string } }> } } }).__shardxMock.state;
+    const s = (window as unknown as { __monetMock: { state: { order: string[]; profiles: Record<string, { name: string; _meta: { id: string; gpu_preset_id: string } }> } } }).__monetMock.state;
     const p = s.profiles[s.order[s.order.length - 1]];
     return { ...p._meta, name: p.name };
   });
@@ -189,7 +189,7 @@ test("Use it anyway on that question opens the create form with that fingerprint
 test("removing an imported fingerprint closes its Peek, behind an Undo toast", async ({ page }) => {
   await openApp(page, { section: "fingerprints" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { fingerprints: { id: string; label: string; builtin: boolean }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { fingerprints: { id: string; label: string; builtin: boolean }[] }; save: () => void } }).__monetMock;
     m.state.fingerprints.push({ ...m.state.fingerprints[0], id: "imported-1", label: "Imported macOS", builtin: false });
     m.save();
   });
@@ -219,7 +219,7 @@ test("a built-in fingerprint can't be removed", async ({ page }) => {
 test("Delete removes an imported fingerprint behind Undo; on a built-in one it only says why (F28)", async ({ page }) => {
   await openApp(page, { section: "fingerprints" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { fingerprints: { id: string; label: string; builtin: boolean }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { fingerprints: { id: string; label: string; builtin: boolean }[] }; save: () => void } }).__monetMock;
     m.state.fingerprints.push({ ...m.state.fingerprints[0], id: "imported-1", label: "Imported macOS", builtin: false });
     m.save();
   });
@@ -240,7 +240,7 @@ test("a double click on New profile from this opens the form once and makes noth
   // Fingerprints page does, and here it is slow: the clicks land while it runs.
   await openApp(page, { section: "profiles" });
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { gpu_caps_compat: 3000 };
+    (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { gpu_caps_compat: 3000 };
   });
   await page.locator("aside").getByText("Fingerprints", { exact: true }).click();
   const before = await profileCount(page);
@@ -265,7 +265,7 @@ test("Peek shows the screen's pixel ratio as the fingerprint stores it", async (
 test("an imported fingerprint whose platform is Win32 is filed under Windows", async ({ page }) => {
   await openApp(page, { section: "fingerprints" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { fingerprints: { id: string; label: string; platform: string; builtin: boolean }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { fingerprints: { id: string; label: string; platform: string; builtin: boolean }[] }; save: () => void } }).__monetMock;
     const win = m.state.fingerprints.find((f) => f.id === "win11-rtx4070")!;
     m.state.fingerprints.push({ ...win, id: "imported-win32", label: "Imported Win32", platform: "Win32", builtin: false });
     m.save();

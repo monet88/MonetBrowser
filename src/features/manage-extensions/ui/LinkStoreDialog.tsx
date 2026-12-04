@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Input } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input } from "@monet/ui-kit";
 import {
   extensionName, isStoreLink, normalizeExtensionLink, useExtensionUpdates, type ExtensionEntry, type LinkAsk,
 } from "../../../entities/extension";

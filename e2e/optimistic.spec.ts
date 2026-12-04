@@ -4,7 +4,7 @@ import { appModule, openApp, openEditForm, pressCreate, reloadApp, waitForIdle }
 // Every edit shows before the backend answers and goes back, with a
 // message, when it fails (overview section 2; PERF-13, LQ-03, IFACE-14).
 // Tasks 3 to 7 of the Phase D plan add to this file.
-type M = { __shardxMock: { pending: number; calls: Record<string, number>; emit: (e: string, p: unknown) => void; state: { order: string[]; profiles: Record<string, { name: string }> } } };
+type M = { __monetMock: { pending: number; calls: Record<string, number>; emit: (e: string, p: unknown) => void; state: { order: string[]; profiles: Record<string, { name: string }> } } };
 const SANDBOX = "f62a9d43";
 const ETSY = "aed41005";
 const row = (page: Page, id: string) => page.locator(`[role='row'][data-profile-id='${id}']`);
@@ -19,12 +19,12 @@ async function expectFailure(page: Page, title: string, detail: string) {
 /** Words on a toast. The live region says them too (C24), so a check scoped
  *  to the page would find them twice. */
 const toastText = (page: Page, text: string | RegExp) => page.locator("[data-toast]").getByText(text);
-/** Sets a mock knob (`__shardxMockSlow`, `__shardxMockFail`, …) on the running page. */
+/** Sets a mock knob (`__monetMockSlow`, `__monetMockFail`, …) on the running page. */
 const knob = (page: Page, name: string, value: unknown) =>
   page.evaluate(([n, v]) => { (window as unknown as Record<string, unknown>)[n as string] = v; }, [name, value] as const);
 /** Slow mock calls still in flight. */
-const inFlight = (page: Page) => page.evaluate(() => (window as unknown as M).__shardxMock.pending);
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as M).__shardxMock.calls[c] ?? 0, cmd);
+const inFlight = (page: Page) => page.evaluate(() => (window as unknown as M).__monetMock.pending);
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as M).__monetMock.calls[c] ?? 0, cmd);
 
 type O = typeof import("../src/entities/profile/lib/optimistic");
 
@@ -99,7 +99,7 @@ test("a reload keeps the object of every row that did not change", async ({ page
   });
   expect(unchanged).toBe(true);
   // The backend renames one profile behind the app's back.
-  await page.evaluate((id) => { const m = (window as unknown as M).__shardxMock; m.state.profiles[id].name = "Renamed elsewhere"; }, SANDBOX);
+  await page.evaluate((id) => { const m = (window as unknown as M).__monetMock; m.state.profiles[id].name = "Renamed elsewhere"; }, SANDBOX);
   const kept = await page.evaluate(async (id) => {
     const s = (window as unknown as P).__profile.useProfile;
     const before = s.getState().profiles;
@@ -136,7 +136,7 @@ async function renameInline(page: Page, id: string, name: string) {
 
 test("an inline rename shows at once, before the backend answers", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_save: 3000 });
+  await knob(page, "__monetMockSlow", { profile_save: 3000 });
   await renameInline(page, SANDBOX, "Sandbox two");
   await expect(cell(page, SANDBOX, "name")).toHaveText("Sandbox two", { timeout: 1000 });
   expect(await inFlight(page)).toBeGreaterThan(0);
@@ -147,7 +147,7 @@ test("an inline rename shows at once, before the backend answers", async ({ page
 
 test("a rename the backend refuses goes back, and says what failed", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockFail", { profile_save: 1 });
+  await knob(page, "__monetMockFail", { profile_save: 1 });
   await renameInline(page, SANDBOX, "Sandbox two");
   await expectFailure(page, 'Couldn’t rename “Sandbox”', "Mock failure: profile_save");
   await expect(cell(page, SANDBOX, "name")).toHaveText("Sandbox");
@@ -156,8 +156,8 @@ test("a rename the backend refuses goes back, and says what failed", async ({ pa
 test("a rename that fails does not undo the rename made after it", async ({ page }) => {
   await openApp(page);
   // The first save fails; the second rename is made while the first is on its way.
-  await knob(page, "__shardxMockSlow", { profile_get: 800 });
-  await knob(page, "__shardxMockFail", { profile_save: 1 });
+  await knob(page, "__monetMockSlow", { profile_get: 800 });
+  await knob(page, "__monetMockFail", { profile_save: 1 });
   await renameInline(page, SANDBOX, "First");
   await renameInline(page, SANDBOX, "Second");
   await expect(toastText(page, 'Couldn’t rename “Sandbox”')).toBeVisible();
@@ -168,8 +168,8 @@ test("a rename that fails does not undo the rename made after it", async ({ page
 test("two renames that both fail end on the name the backend has", async ({ page }) => {
   await openApp(page);
   // The second rename is made while the first is on its way; both saves fail.
-  await knob(page, "__shardxMockSlow", { profile_get: 800 });
-  await knob(page, "__shardxMockFail", { profile_save: 2 });
+  await knob(page, "__monetMockSlow", { profile_get: 800 });
+  await knob(page, "__monetMockFail", { profile_save: 2 });
   await renameInline(page, SANDBOX, "First");
   await renameInline(page, SANDBOX, "Second");
   await waitForIdle(page);
@@ -186,11 +186,11 @@ test("a bind that fails while an earlier bind is on its way ends on the earlier 
     await page.getByRole("combobox", { name: "Proxy", exact: true }).last().click();
     await page.getByRole("option", { name: proxy }).click();
   };
-  await knob(page, "__shardxMockSlow", { profile_bind_proxy: 3000 });
+  await knob(page, "__monetMockSlow", { profile_bind_proxy: 3000 });
   await pick(/DC Tokyo/);
   await expect(cell(page, SANDBOX, "proxy")).toContainText("DC Tokyo", { timeout: 1000 });
-  await knob(page, "__shardxMockSlow", {});
-  await knob(page, "__shardxMockFail", { profile_bind_proxy: 1 });
+  await knob(page, "__monetMockSlow", {});
+  await knob(page, "__monetMockFail", { profile_bind_proxy: 1 });
   await pick(/DC New York/);
   await expect(toastText(page, 'Couldn’t change the proxy of “Sandbox”')).toBeVisible();
   await expect(cell(page, SANDBOX, "proxy")).toContainText("DC Tokyo");
@@ -200,18 +200,18 @@ test("a bind that fails while an earlier bind is on its way ends on the earlier 
 
 test("a reload while a rename is on its way keeps the new name", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_save: 3000 });
+  await knob(page, "__monetMockSlow", { profile_save: 3000 });
   await renameInline(page, SANDBOX, "Sandbox two");
   await expect(cell(page, SANDBOX, "name")).toHaveText("Sandbox two", { timeout: 1000 });
   // The API changed something: the app reloads 200 ms after the event.
-  await page.evaluate(() => (window as unknown as M).__shardxMock.emit("store-changed", "profiles"));
+  await page.evaluate(() => (window as unknown as M).__monetMock.emit("store-changed", "profiles"));
   await page.waitForTimeout(700);
   await expect(cell(page, SANDBOX, "name")).toHaveText("Sandbox two");
 });
 
 test("notes typed in the row show at once", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_save: 3000 });
+  await knob(page, "__monetMockSlow", { profile_save: 3000 });
   // Near its left edge: the row's hover actions cover the rest of the Notes
   // cell. The edit starts from the cell's edit button, and Enter saves it
   // (as in profiles-inline-edit.spec.ts).
@@ -228,15 +228,15 @@ test("notes typed in the row show at once", async ({ page }) => {
 test("Pin moves the row into the pinned group at once, and back when it fails", async ({ page }) => {
   await openApp(page);
   const rows = page.locator("[role='row'][data-profile-id]");
-  await knob(page, "__shardxMockSlow", { profile_set_pin: 3000 });
+  await knob(page, "__monetMockSlow", { profile_set_pin: 3000 });
   await row(page, SANDBOX).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Pin", exact: true }).click();
   // Pinned rows sort first: Sandbox joins the two seeded pins.
   await expect(rows.nth(2)).toHaveAttribute("data-profile-id", SANDBOX, { timeout: 1000 });
   expect(await inFlight(page)).toBeGreaterThan(0);
   await waitForIdle(page);
-  await knob(page, "__shardxMockSlow", {});
-  await knob(page, "__shardxMockFail", { profile_set_pin: 1 });
+  await knob(page, "__monetMockSlow", {});
+  await knob(page, "__monetMockFail", { profile_set_pin: 1 });
   await row(page, SANDBOX).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Unpin", exact: true }).click();
   await expectFailure(page, 'Couldn’t unpin “Sandbox”', "Mock failure: profile_set_pin");
@@ -245,7 +245,7 @@ test("Pin moves the row into the pinned group at once, and back when it fails", 
 
 test("a proxy picked in the row shows at once, and the old one comes back when the bind fails", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_bind_proxy: 3000 });
+  await knob(page, "__monetMockSlow", { profile_bind_proxy: 3000 });
   // A double-click edits the cell; a plain click opens Peek (E14, EMIL-12).
   await cell(page, SANDBOX, "proxy").dblclick();
   await page.getByRole("combobox", { name: "Proxy", exact: true }).last().click();
@@ -253,8 +253,8 @@ test("a proxy picked in the row shows at once, and the old one comes back when t
   await expect(cell(page, SANDBOX, "proxy")).toContainText("DC Tokyo", { timeout: 1000 });
   expect(await inFlight(page)).toBeGreaterThan(0);
   await waitForIdle(page);
-  await knob(page, "__shardxMockSlow", {});
-  await knob(page, "__shardxMockFail", { profile_bind_proxy: 1 });
+  await knob(page, "__monetMockSlow", {});
+  await knob(page, "__monetMockFail", { profile_bind_proxy: 1 });
   await cell(page, ETSY, "proxy").dblclick();
   await page.getByRole("combobox", { name: "Proxy", exact: true }).last().click();
   await page.getByRole("option", { name: /DC Tokyo/ }).click();
@@ -265,7 +265,7 @@ test("a proxy picked in the row shows at once, and the old one comes back when t
 test("a name saved in the profile form shows in the list when its save starts", async ({ page }) => {
   await openApp(page);
   const form = await openEditForm(page, "Sandbox");
-  await knob(page, "__shardxMockSlow", { profile_save: 3000 });
+  await knob(page, "__monetMockSlow", { profile_save: 3000 });
   await form.getByRole("textbox", { name: "Name" }).fill("Sandbox from the form");
   // Nothing is written, and the list does not move, until Save.
   await expect(cell(page, SANDBOX, "name")).toHaveText("Sandbox");
@@ -281,7 +281,7 @@ const folder = (page: Page, name: string) => page.locator(`aside [data-folder='$
 test("moving a row out of the Folder you are looking at says where it went, with Undo", async ({ page }) => {
   await openApp(page);
   await folder(page, "Shops").click();
-  await knob(page, "__shardxMockSlow", { profile_set_folder: 3000 });
+  await knob(page, "__monetMockSlow", { profile_set_folder: 3000 });
   await row(page, ETSY).focus();
   await page.keyboard.press("m");
   await page.getByRole("dialog", { name: "Move to folder" }).getByRole("option", { name: /^Ads/ }).click();
@@ -293,7 +293,7 @@ test("moving a row out of the Folder you are looking at says where it went, with
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row(page, ETSY)).toHaveCount(1, { timeout: 1000 });
   await waitForIdle(page);
-  const back = await page.evaluate((id) => (window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { folder: string } }> } } }).__shardxMock.state.profiles[id]._meta.folder, ETSY);
+  const back = await page.evaluate((id) => (window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { folder: string } }> } } }).__monetMock.state.profiles[id]._meta.folder, ETSY);
   expect(back).toBe("Shops");
 });
 
@@ -317,7 +317,7 @@ test("Undo of a move out of the Folder puts the rows back in the list and in the
 
 test("a move that stays in view says nothing: the row shows its new Folder", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_set_folder: 3000 });
+  await knob(page, "__monetMockSlow", { profile_set_folder: 3000 });
   await row(page, SANDBOX).focus();
   await page.keyboard.press("m");
   await page.getByRole("dialog", { name: "Move to folder" }).getByRole("option", { name: /^Ads/ }).click();
@@ -328,7 +328,7 @@ test("a move that stays in view says nothing: the row shows its new Folder", asy
 
 test("a move the backend refuses comes back, and says what failed", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockFail", { profile_set_folder: 1 });
+  await knob(page, "__monetMockFail", { profile_set_folder: 1 });
   await row(page, SANDBOX).focus();
   await page.keyboard.press("m");
   await page.getByRole("dialog", { name: "Move to folder" }).getByRole("option", { name: /^Ads/ }).click();
@@ -344,7 +344,7 @@ test("Assign shows each profile's new proxy before the binds finish", async ({ p
   await dialog.getByRole("checkbox", { name: "Unused only" }).uncheck();
   await dialog.getByRole("option", { name: /^DC Tokyo/ }).click();
   await dialog.getByRole("checkbox", { name: "Allow sharing" }).check();
-  await knob(page, "__shardxMockSlow", { profile_bind_proxy: 3000 });
+  await knob(page, "__monetMockSlow", { profile_bind_proxy: 3000 });
   await dialog.getByRole("button", { name: "Assign 2" }).click();
   for (const id of [SANDBOX, ETSY]) await expect(cell(page, id, "proxy")).toContainText("DC Tokyo", { timeout: 1000 });
   expect(await inFlight(page)).toBeGreaterThan(0);
@@ -365,7 +365,7 @@ async function cloneSandbox(page: Page) {
 
 test("a rename made before the clone finishes lands on the copy", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_clone: 1500 });
+  await knob(page, "__monetMockSlow", { profile_clone: 1500 });
   await cloneSandbox(page);
   await newRow(page).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Rename" }).click();
@@ -374,7 +374,7 @@ test("a rename made before the clone finishes lands on the copy", async ({ page 
   await box.press("Enter");
   await expect(page.locator("[role='row'][data-profile-id]", { hasText: "Early name" })).toHaveCount(1);
   await waitForIdle(page);
-  const names = await page.evaluate(() => { const s = (window as unknown as M).__shardxMock.state; return s.order.map((id) => s.profiles[id].name); });
+  const names = await page.evaluate(() => { const s = (window as unknown as M).__monetMock.state; return s.order.map((id) => s.profiles[id].name); });
   expect(names).toContain("Early name");
   await expect(page.locator("[role='row'][data-profile-id]", { hasText: "Early name" })).not.toHaveAttribute("data-profile-id", /^pending:/);
 });
@@ -394,7 +394,7 @@ test("a new profile that the View hides says so, with Show in list", async ({ pa
 test("import from the clipboard selects what it brought in and shows the first", async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = JSON.stringify([{ name: "Imported one" }, { name: "Imported two" }]);
+    (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = JSON.stringify([{ name: "Imported one" }, { name: "Imported two" }]);
   });
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox", { name: "Search commands" }).fill("import");
@@ -409,7 +409,7 @@ test("an import adds what it brought in to the rows already selected", async ({ 
   await openApp(page);
   await row(page, SANDBOX).locator("[data-cell='checkbox'] input").check({ force: true });
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = JSON.stringify([{ name: "Imported one" }]);
+    (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = JSON.stringify([{ name: "Imported one" }]);
   });
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox", { name: "Search commands" }).fill("import");
@@ -422,7 +422,7 @@ test("an import adds what it brought in to the rows already selected", async ({ 
 
 test("a copy moved to the Trash before its clone finishes goes there, and Undo brings it back", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_clone: 1500 });
+  await knob(page, "__monetMockSlow", { profile_clone: 1500 });
   await cloneSandbox(page);
   const name = (await newRow(page).locator("[data-cell='name']").textContent())!.trim();
   await newRow(page).focus();
@@ -430,7 +430,7 @@ test("a copy moved to the Trash before its clone finishes goes there, and Undo b
   await expect(newRow(page)).toHaveCount(0);
   await expect(toastText(page, `Moved “${name}” to Trash`)).toBeVisible({ timeout: 6000 });
   await waitForIdle(page);
-  expect(await page.evaluate(() => (window as unknown as M).__shardxMock.state.order.length)).toBe(8);
+  expect(await page.evaluate(() => (window as unknown as M).__monetMock.state.order.length)).toBe(8);
   await page.getByRole("button", { name: "Undo" }).click();
   await waitForIdle(page);
   await expect(page.locator("[role='row'][data-profile-id]", { hasText: name })).toHaveCount(1);
@@ -438,7 +438,7 @@ test("a copy moved to the Trash before its clone finishes goes there, and Undo b
 
 test("Clone shows the copy at once, then offers to open it", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_clone: 3000 });
+  await knob(page, "__monetMockSlow", { profile_clone: 3000 });
   await row(page, SANDBOX).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Clone" }).click();
   const copy = page.locator("[role='row'][data-profile-id]", { hasText: "Sandbox (copy)" });
@@ -451,7 +451,7 @@ test("Clone shows the copy at once, then offers to open it", async ({ page }) =>
 
 test("a clone the backend refuses takes its row away and says why", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockFail", { profile_clone: 1 });
+  await knob(page, "__monetMockFail", { profile_clone: 1 });
   await row(page, SANDBOX).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Clone" }).click();
   await expectFailure(page, 'Couldn’t clone “Sandbox”', "Mock failure: profile_clone");
@@ -466,7 +466,7 @@ test("Undo brings rows back at once, where they were", async ({ page }) => {
   await page.keyboard.press("Delete");
   await expect(row(page, ETSY)).toHaveCount(0);
   await waitForIdle(page);
-  await knob(page, "__shardxMockSlow", { trash_restore: 3000 });
+  await knob(page, "__monetMockSlow", { trash_restore: 3000 });
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(ids, { timeout: 1000 }).toEqual(order);
   expect(await inFlight(page)).toBeGreaterThan(0);
@@ -484,7 +484,7 @@ const trashRow = async (page: Page, name: string) => {
 
 test("Restore in the Trash leaves the list at once, then offers Show in list", async ({ page }) => {
   await openApp(page, { section: "trash" });
-  await knob(page, "__shardxMockSlow", { trash_restore: 3000 });
+  await knob(page, "__monetMockSlow", { trash_restore: 3000 });
   const entry = page.locator("main").getByText("Amazon UK old", { exact: true });
   await (await trashRow(page, "Amazon UK old")).getByRole("button", { name: "Restore" }).click();
   await expect(entry).toHaveCount(0, { timeout: 1000 });
@@ -495,7 +495,7 @@ test("Restore in the Trash leaves the list at once, then offers Show in list", a
 
 test("a restore that fails puts the entry back and says why", async ({ page }) => {
   await openApp(page, { section: "trash" });
-  await knob(page, "__shardxMockFail", { trash_restore: 1 });
+  await knob(page, "__monetMockFail", { trash_restore: 1 });
   const entry = page.locator("main").getByText("Amazon UK old", { exact: true });
   await (await trashRow(page, "Amazon UK old")).getByRole("button", { name: "Restore" }).click();
   await expectFailure(page, 'Couldn’t restore “Amazon UK old”', "Mock failure: trash_restore");
@@ -504,7 +504,7 @@ test("a restore that fails puts the entry back and says why", async ({ page }) =
 
 test("a tag and Copy ID on a row still being created land on the new profile", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_clone: 2500 });
+  await knob(page, "__monetMockSlow", { profile_clone: 2500 });
   await cloneSandbox(page);
   const name = (await newRow(page).locator("[data-cell='name']").textContent())!.trim();
   await newRow(page).click({ button: "right" });
@@ -525,7 +525,7 @@ test("a tag and Copy ID on a row still being created land on the new profile", a
   await expect(made.locator("[data-cell='tags']")).toContainText("Early tag");
   // Copy ID waited for the real id: never a pending one.
   await expect(toastText(page, "Copied profile ID")).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __shardxMockClipboard?: string }).__shardxMockClipboard)).toBe(id);
+  expect(await page.evaluate(() => (window as unknown as { __monetMockClipboard?: string }).__monetMockClipboard)).toBe(id);
 });
 
 test("a row Undo put back waits for its restore before Start or Peek use it", async ({ page }) => {
@@ -534,7 +534,7 @@ test("a row Undo put back waits for its restore before Start or Peek use it", as
   await page.keyboard.press("Delete");
   await expect(row(page, SANDBOX)).toHaveCount(0);
   await waitForIdle(page);
-  await knob(page, "__shardxMockSlow", { trash_restore: 2000 });
+  await knob(page, "__monetMockSlow", { trash_restore: 2000 });
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(row(page, SANDBOX)).toHaveCount(1, { timeout: 1000 });
   // Peek and Start, while the backend still has the profile in the Trash.
@@ -547,12 +547,12 @@ test("a row Undo put back waits for its restore before Start or Peek use it", as
   // Peek read the restored profile: its title and its fingerprint rows (a read of the stored form).
   await expect(peek(page).getByRole("heading", { name: "Sandbox", level: 2 })).toBeVisible();
   await expect(peek(page).locator("[data-peek-section='fingerprint'] [data-property='os']")).toBeVisible();
-  expect(await page.evaluate((id) => id in (window as unknown as { __shardxMock: { state: { running: Record<string, unknown> } } }).__shardxMock.state.running, SANDBOX)).toBe(true);
+  expect(await page.evaluate((id) => id in (window as unknown as { __monetMock: { state: { running: Record<string, unknown> } } }).__monetMock.state.running, SANDBOX)).toBe(true);
 });
 
 test("an inline rename open when the clone finishes keeps its text and the keyboard", async ({ page }) => {
   await openApp(page);
-  await knob(page, "__shardxMockSlow", { profile_clone: 2000 });
+  await knob(page, "__monetMockSlow", { profile_clone: 2000 });
   await cloneSandbox(page);
   await newRow(page).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Rename" }).click();
@@ -576,7 +576,6 @@ test("an inline rename open when the clone finishes keeps its text and the keybo
 const REAL_ID_ACTIONS = [
   { action: "Export cookies", check: { cmd: "cookies_export_to_file" } },
   { action: "Import cookies", check: { cmd: "cookies_import" } },
-  { action: "Launch synced", check: { cmd: "sync_launch" } },
   { action: "Export", check: { effect: "clipboard" } },
   { action: "Regenerate fingerprint", check: { effect: "fingerprint" } },
 ] as const;
@@ -592,31 +591,30 @@ for (const { action, check } of REAL_ID_ACTIONS) {
       w.__sent = [];
       w.__TAURI_INTERNALS__.invoke = (cmd, args, opts) => { w.__sent.push(`${cmd} ${JSON.stringify(args ?? {})}`); return invoke(cmd, args, opts); };
     });
-    await knob(page, "__shardxMockSlow", { profile_clone: 1500 });
+    await knob(page, "__monetMockSlow", { profile_clone: 1500 });
     await cloneSandbox(page);
     const pending = (await newRow(page).getAttribute("data-profile-id"))!;
     const chooser = action === "Import cookies" ? page.waitForEvent("filechooser") : null;
-    await page.evaluate(([a, id, other]) => {
+    await page.evaluate(([a, id]) => {
       type P = { id: string };
       type S = {
         profiles: P[];
         exportCookies: (p: P) => Promise<void>; importCookies: (p: P) => Promise<void>;
-        launchSynced: (ids: string[]) => Promise<boolean>; exportMany: (ids: string[]) => Promise<void>;
+        exportMany: (ids: string[]) => Promise<void>;
         regenerateFingerprints: (ids: string[]) => Promise<number>;
       };
       const s = (window as unknown as { __profile: { useProfile: { getState: () => S } } }).__profile.useProfile.getState();
       const p = s.profiles.find((x) => x.id === id)!;
       if (a === "Export cookies") void s.exportCookies(p);
       else if (a === "Import cookies") void s.importCookies(p);
-      else if (a === "Launch synced") void s.launchSynced([id, other]);
       else if (a === "Export") void s.exportMany([id]);
       else void s.regenerateFingerprints([id]);
-    }, [action, pending, ETSY] as const);
+    }, [action, pending] as const);
     if (action === "Regenerate fingerprint") await page.getByRole("dialog").getByRole("button", { name: "Regenerate" }).click();
     if (chooser) await (await chooser).setFiles({ name: "cookies.json", mimeType: "application/json", buffer: Buffer.from("[]") });
     await waitForIdle(page);
     await expect(newRow(page)).toHaveCount(0);
-    const real = await page.evaluate(() => (window as unknown as M).__shardxMock.state.order.at(-1)!);
+    const real = await page.evaluate(() => (window as unknown as M).__monetMock.state.order.at(-1)!);
     const sent = await page.evaluate(() => (window as unknown as { __sent: string[] }).__sent);
     expect(sent.filter((c) => c.includes("pending:"))).toEqual([]);
     if ("cmd" in check) {
@@ -624,14 +622,14 @@ for (const { action, check } of REAL_ID_ACTIONS) {
       expect(sent.filter((c) => c.startsWith(`${check.cmd} `) && c.includes(real))).not.toHaveLength(0);
     } else if (check.effect === "clipboard") {
       // The clipboard holds the exported profile, under the id the create returned.
-      const copied = await page.evaluate(() => (window as unknown as { __shardxMockClipboard?: string }).__shardxMockClipboard ?? "[]");
+      const copied = await page.evaluate(() => (window as unknown as { __monetMockClipboard?: string }).__monetMockClipboard ?? "[]");
       expect((JSON.parse(copied) as { _meta: { id: string } }[]).map((p) => p._meta.id)).toEqual([real]);
     } else {
       // The real profile now has another device than the one it was copied from.
-      type Stored = { __shardxMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } };
-      const created = await page.evaluate((id) => (window as unknown as Stored).__shardxMock.state.profiles[id]._meta.gpu_preset_id, SANDBOX);
+      type Stored = { __monetMock: { state: { profiles: Record<string, { _meta: { gpu_preset_id: string } }> } } };
+      const created = await page.evaluate((id) => (window as unknown as Stored).__monetMock.state.profiles[id]._meta.gpu_preset_id, SANDBOX);
       await expect
-        .poll(() => page.evaluate((id) => (window as unknown as Stored).__shardxMock.state.profiles[id]._meta.gpu_preset_id, real))
+        .poll(() => page.evaluate((id) => (window as unknown as Stored).__monetMock.state.profiles[id]._meta.gpu_preset_id, real))
         .not.toBe(created);
     }
   });

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Combobox } from "@proxyshard/shardx-ui-kit";
+import { Combobox } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";
 import { storeBus } from "../../../shared/lib/storeBus";

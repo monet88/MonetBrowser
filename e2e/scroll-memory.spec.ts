@@ -3,7 +3,7 @@ import { openApp } from "./support/app";
 import { openSearch } from "./support/search";
 
 // E22a (WIG-06): a page switch keeps each list's place and the Settings tab.
-const many = () => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 300; };
+const many = () => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 300; };
 
 test("the list comes back where it was after a visit to Proxies; a new search starts at the top (WIG-06)", async ({ page }) => {
   await page.addInitScript(many);

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Badge, CopyButton, CountRoll, IconButton, Kbd, NavItem, Popover, Tooltip, cn, useContextMenu, useRovingFocus, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { Badge, CopyButton, CountRoll, IconButton, Kbd, NavItem, Popover, Tooltip, cn, useContextMenu, useRovingFocus, type MenuItem } from "@monet/ui-kit";
 import {
   FolderAddIconApp,
   FOLDER_ICON_GLYPHS,
@@ -11,12 +11,11 @@ import {
   NavExtensionsIcon,
   NavFingerprintsIcon,
   NavSettingsIcon,
-  NavShopIcon,
   NavTrashIcon,
   RouteIcon,
   SearchIcon,
-  ShardLogo,
-  ShardMini,
+  MonetLogo,
+  MonetMini,
   SidebarIcon,
   SpacePersonalIcon,
   SpaceTeamIcon,
@@ -895,7 +894,7 @@ function VersionItem({ compact }: { compact: boolean }) {
       size="small"
       // The app fetches What's new's code ahead when this is reached (App.tsx).
       data-nav="whats-new"
-      icon={<span className="brand-mark flex"><ShardMini /></span>}
+      icon={<span className="brand-mark flex"><MonetMini /></span>}
       label={t("sidebar.launcherVersion", { v: info?.current ?? "…" })}
       collapsed={compact}
       onClick={() => openWhatsNew(true)}
@@ -1010,8 +1009,8 @@ export function Sidebar() {
       >
         {!compact && (
           <span data-brand className="flex items-center gap-2 text-ui font-bold text-text-strong-950">
-            <span className="brand-mark"><ShardLogo /></span>
-            <span>ShardBrowser</span>
+            <span className="brand-mark"><MonetLogo /></span>
+            <span>MonetBrowser</span>
           </span>
         )}
         {/* Not a Tab stop: the sidebar is one (A11Y-14), and this has its
@@ -1056,7 +1055,6 @@ export function Sidebar() {
           <ExtensionsItem compact={compact} />
           <PageItem id="bookmarks" label={t("sidebar.navBookmarks")} icon={<NavBookmarksIcon className="size-3.5" />} compact={compact} />
           <PageItem id="automation" label={t("sidebar.navProjects")} icon={<NavAutomationIcon className="size-3.5" />} compact={compact} />
-          <PageItem id="proxyshard" label={t("sidebar.navAccountShop")} icon={<NavShopIcon className="size-3.5" />} compact={compact} />
         </div>
         {/* The lists that grow with the user's data scroll on their own. */}
         <ScrollArea>

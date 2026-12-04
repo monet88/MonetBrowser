@@ -5,7 +5,7 @@ import { openApp, row } from "./support/app";
 // start and to open its editor; what it seals shows nowhere else.
 type Logged = { cmd: string; args: Record<string, unknown> };
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     log: Logged[];
     calls: Record<string, number>;
     state: { running: Record<string, unknown>; settings: Record<string, unknown>; profiles: Record<string, { _meta: { lock?: unknown } }> };
@@ -16,11 +16,11 @@ const VAULT = "lock-vault";
 const PASSWORD = "vault-pass-1";
 const SANDBOX = "f62a9d43";
 
-const locked = (page: Page) => page.addInitScript(() => { (window as unknown as { __shardxMockLocked: boolean }).__shardxMockLocked = true; });
-const passwordsOn = (page: Page) => page.addInitScript(() => { (window as unknown as { __shardxMockProfilePasswords: boolean }).__shardxMockProfilePasswords = true; });
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__shardxMock.log.filter((l) => l.cmd === c).map((l) => l.args), cmd);
-const running = (page: Page, id: string) => page.evaluate((i) => i in (window as unknown as Mock).__shardxMock.state.running, id);
-const isLocked = (page: Page, id: string) => page.evaluate((i) => !!(window as unknown as Mock).__shardxMock.state.profiles[i]?._meta.lock, id);
+const locked = (page: Page) => page.addInitScript(() => { (window as unknown as { __monetMockLocked: boolean }).__monetMockLocked = true; });
+const passwordsOn = (page: Page) => page.addInitScript(() => { (window as unknown as { __monetMockProfilePasswords: boolean }).__monetMockProfilePasswords = true; });
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__monetMock.log.filter((l) => l.cmd === c).map((l) => l.args), cmd);
+const running = (page: Page, id: string) => page.evaluate((i) => i in (window as unknown as Mock).__monetMock.state.running, id);
+const isLocked = (page: Page, id: string) => page.evaluate((i) => !!(window as unknown as Mock).__monetMock.state.profiles[i]?._meta.lock, id);
 const ask = (page: Page, title: string) => page.getByRole("dialog", { name: title, exact: true });
 const alert = (page: Page, title: string) => page.getByRole("alertdialog", { name: title, exact: true });
 
@@ -155,7 +155,7 @@ test("with the setting on, a new profile can get a password, set as the last ste
   await d.getByRole("button", { name: "Create profile" }).click();
   await expect(d).toHaveCount(0);
   await expect(row(page, "Locked one").locator("[data-protected]")).toBeAttached();
-  const log = await page.evaluate(() => (window as unknown as Mock).__shardxMock.log.map((l) => l.cmd));
+  const log = await page.evaluate(() => (window as unknown as Mock).__monetMock.log.map((l) => l.cmd));
   // Made as ever, then sealed: profile_protect comes after every other write of it.
   const protect = log.lastIndexOf("profile_protect");
   expect(protect).toBeGreaterThan(log.lastIndexOf("profile_save"));
@@ -205,7 +205,7 @@ test("the Settings switch offers passwords, with what it means", async ({ page }
   await expect(page.getByText("Asked at every start. A forgotten password can’t be recovered.")).toBeVisible();
   await sw.click();
   await page.locator("[data-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.settings.profile_passwords)).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Mock).__monetMock.state.settings.profile_passwords)).toBe(true);
   await page.locator("aside [data-nav='profiles']").click();
   await row(page, "Sandbox").click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Set password" })).toBeVisible();

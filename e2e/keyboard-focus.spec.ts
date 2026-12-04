@@ -51,7 +51,7 @@ test("a keyboard press on a sidebar item puts the keyboard on the page; a click 
 });
 
 test("deleting a tag in Settings moves the keyboard to the next Delete, then to the Tags tab", async ({ page }) => {
-  await seed(page, "shardx.tags", {
+  await seed(page, "monet.tags", {
     version: 1,
     tags: [{ id: "t-a", name: "alpha", color: "orange" }, { id: "t-b", name: "beta", color: "green" }],
     byProfile: {},
@@ -78,7 +78,7 @@ test("Retry gives the keyboard to the page, not to nothing (PC-121)", async ({ p
   // The fingerprint library's first load fails once; the app is already up,
   // so nothing else takes the failure. (The Trash is read while Profiles
   // opens, so its page loads nothing new.)
-  await page.evaluate(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { fingerprint_list: 1 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { fingerprint_list: 1 }; });
   await page.locator("aside [data-nav='fingerprints']").click();
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
@@ -97,7 +97,7 @@ test("Cmd+K during a rename, then Esc, gives the keyboard back to the row (PC-10
 });
 
 test("the checklist: after Skip the next step's button has the keyboard; after Hide the list does (PC-117)", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
   await openApp(page);
   const checklist = page.getByRole("region", { name: "Get started" });
   await checklist.getByRole("button", { name: "Skip" }).focus();

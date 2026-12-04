@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Card, Switch } from "@proxyshard/shardx-ui-kit";
+import { Button, Card, Switch } from "@monet/ui-kit";
 import { CopyIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";

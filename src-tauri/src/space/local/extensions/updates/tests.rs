@@ -267,7 +267,7 @@ async fn the_check_finds_a_version_and_tells_of_it_once() {
     r.env.engine = None;
     check(&r.env).await.unwrap();
     let last = r.asked("/service/update2/crx").pop().unwrap().0;
-    assert!(last.contains(&format!("prodversion={}", crate::runtime::CHROMIUM_VERSION)), "{last}");
+    assert!(last.contains(&format!("prodversion={}", crate::runtime::CHROMIX_VERSION)), "{last}");
 }
 
 /// Design п.4: found, downloaded, staged, swapped in at the same path, and
@@ -345,6 +345,9 @@ async fn a_silent_store_times_out_and_an_offline_one_changes_nothing() {
     assert!(e.contains("in time"), "{e}");
     assert_eq!(r.view(&id).state, State::Available);
     assert_eq!(r.item(&id).latest, known.latest);
+
+    // Restore timeout so Windows loopback WSAECONNREFUSED completes before the deadline.
+    r.env.check_timeout = Duration::from_secs(5);
 
     // Nobody listens there.
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();

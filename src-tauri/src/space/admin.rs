@@ -139,7 +139,7 @@ fn local_only(base: &str) -> Option<String> {
 fn invite_from(base: &str, token: &str) -> String {
     if let Some(host) = local_only(base) {
         crate::notify_warning(format!(
-            "This invite starts with {host}, which only this computer reaches: join the team by its network address, or start the server with SHARDBROWSER_TEAM_PUBLIC_URL."
+            "This invite starts with {host}, which only this computer reaches: join the team by its network address, or start the server with MONET_TEAM_PUBLIC_URL."
         ));
     }
     invite(base, token)
@@ -378,7 +378,7 @@ mod tests {
     use super::*;
     use crate::team::{self, Space};
     use serde_json::Value;
-    use shardbrowser_team_server::{Action, NewMember, Scope, TestServer};
+    use monetbrowser_team_server::{Action, NewMember, Scope, TestServer};
 
     /// A real team server in-process, joined from this launcher with its admin token.
     struct Team {
@@ -723,8 +723,8 @@ mod tests {
     #[tokio::test]
     async fn invites_start_with_the_address_the_owner_gave_the_server() {
         let root = crate::store::test_root("team-admin-url").with_config();
-        let mut cfg = shardbrowser_team_server::Config::new(root.path.join("server"));
-        cfg.url = Some(shardbrowser_team_server::PublicUrl::new(Some("https://team.example.com/"), "0.0.0.0:8787").unwrap());
+        let mut cfg = monetbrowser_team_server::Config::new(root.path.join("server"));
+        cfg.url = Some(monetbrowser_team_server::PublicUrl::new(Some("https://team.example.com/"), "0.0.0.0:8787").unwrap());
         let srv = TestServer::start_with(cfg).await.unwrap();
         // Joined by an address only this computer reaches, as on the server's own machine.
         team::join(&srv.url, &srv.admin_token).await.unwrap();

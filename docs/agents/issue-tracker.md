@@ -18,7 +18,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
-**This repo is a fork:** issues and labels live on `monet88/ShardBrowser` (`origin`). `ProxyShard/ShardBrowser` is `upstream` — never file, label, or close anything there. When `gh` auto-resolves to the upstream, pass `-R monet88/ShardBrowser` explicitly.
+**Issue tracker repository:** issues and labels live on `monet88/MonetBrowser`. When `gh` needs an explicit target repository, pass `-R monet88/MonetBrowser`. This repo is a fork; always target `monet88/MonetBrowser` and never create, label, or close issues on upstream.
 
 ## Pull requests as a triage surface
 

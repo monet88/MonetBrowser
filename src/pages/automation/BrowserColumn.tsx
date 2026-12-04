@@ -1,6 +1,6 @@
 import { useScrollingFlag } from "../../shared/lib/useScrollingFlag";
 import { useId, useState, type ReactNode } from "react";
-import { Button, Card, IconButton, Input, TabPanel, Tabs, Tooltip, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, Card, IconButton, Input, TabPanel, Tabs, Tooltip, cn } from "@monet/ui-kit";
 import { scriptRun, type RunState } from "../../entities/automation";
 import type { ProfileMeta } from "../../entities/profile/model/types";
 import { openElsewhere, profileRefusal, startRefusal } from "../../entities/profile";

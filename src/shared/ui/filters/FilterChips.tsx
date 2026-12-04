@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Badge, Button, Tag } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Tag } from "@monet/ui-kit";
 import { useT } from "../../i18n";
 import type { FilterChip } from "./types";
 

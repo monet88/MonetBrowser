@@ -1,6 +1,6 @@
 /// What the palette has run, so what is used comes first (EMIL-16). Frontend
 /// only, in this window's storage: { [result id]: { n: runs, last: ms } }.
-export const RECENT_KEY = "shardx.palette.recent";
+export const RECENT_KEY = "monet.palette.recent";
 /** A use loses half its weight a week (ruling 12). */
 const HALF_LIFE_MS = 7 * 86_400_000;
 /** At most this many ids are kept, the least recent dropped. */

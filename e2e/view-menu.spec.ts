@@ -15,12 +15,12 @@ const PROFILE_SORTS = ["orderAdded", "orderNameAsc", "orderNameDesc", "orderNewe
 const PROXY_SORTS = [EN["profileFilterBar.orderAdded"], ...["orderName", "orderLatency", "orderTested", "orderProfiles"].map((k) => EN[`proxyDisplay.${k}`])];
 
 const drags = (page: Page) => page.evaluate(() =>
-  (window as unknown as { __shardxMock: { windowCalls: string[] } }).__shardxMock.windowCalls.filter((c) => c === "plugin:window|start_dragging").length);
+  (window as unknown as { __monetMock: { windowCalls: string[] } }).__monetMock.windowCalls.filter((c) => c === "plugin:window|start_dragging").length);
 
 /** Windows' move loop: once a press starts a window drag, the system takes the
  *  release, and the page gets neither the mouseup nor the click (as on the owner's report). */
 const windowsMoveLoop = (page: Page) => page.addInitScript(() => {
-  const count = () => (window as unknown as { __shardxMock?: { windowCalls: string[] } }).__shardxMock?.windowCalls
+  const count = () => (window as unknown as { __monetMock?: { windowCalls: string[] } }).__monetMock?.windowCalls
     .filter((c) => c === "plugin:window|start_dragging").length ?? 0;
   let atPress = 0;
   addEventListener("mousedown", () => { atPress = count(); }, true);
@@ -174,8 +174,8 @@ for (const lang of ["en", "ru", "zh"] as const) {
     test(`${lang} at ${size}%: no column note lies over its label, and none runs out of the menu`, async ({ page }) => {
       const L = load(lang);
       await page.addInitScript(([l, s]) => {
-        localStorage.setItem("shardx.lang", l);
-        localStorage.setItem("shardx.interfaceSize", s);
+        localStorage.setItem("monet.lang", l);
+        localStorage.setItem("monet.interfaceSize", s);
       }, [lang, String(size)] as const);
       // Profiles (no tag yet: Tags waits for one), the same inside a folder (Folder is gone there), and Proxies.
       for (const where of ["profiles", "folder", "proxies"] as const) {

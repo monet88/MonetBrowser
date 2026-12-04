@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button, CopyButton, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, CopyButton, cn } from "@monet/ui-kit";
 import { AlertCircleIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { clip } from "../../shared/lib/clipboard";

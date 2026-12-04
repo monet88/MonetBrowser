@@ -62,7 +62,7 @@ test("Esc while Add 1 proxy saves: the proxy is added and no Peek opens after th
   await openImporter(page);
   await importer(page).getByRole("textbox", { name: "Paste one proxy per line" }).fill("socks5://198.51.100.77:1080");
   await importer(page).getByRole("button", { name: "Preview" }).click();
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: { proxy_bulk_save: 800 } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: { proxy_bulk_save: 800 } }));
   await importer(page).getByRole("button", { name: "Add 1 proxy" }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: "Discard your changes?" }).getByRole("button", { name: "Discard" }).click();
@@ -93,22 +93,4 @@ test("the link dialog's field fits its dialog: no sideways scroll", async ({ pag
     return body.scrollWidth - body.clientWidth;
   });
   expect(overflow).toBeLessThanOrEqual(0);
-});
-
-// F11 carry: Enter in a number field that is out of range brings it into
-// range and submits that value, the one the field then shows.
-test("Enter in Buy traffic sends the amount it shows, brought into range", async ({ page }) => {
-  await openApp(page, { section: "proxyshard" });
-  await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { psOrders: unknown[] }; save: () => void } }).__shardxMock;
-    m.state.psOrders.push({ order_id: 50001, product_name: "Standart Residential", cycle_name: "monthly", expires_at: "2026-10-30T00:00:00Z", auto_renewal: false, tag: null });
-    m.save();
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Buy traffic" }).click();
-  const dialog = page.getByRole("dialog", { name: "Buy traffic" });
-  const amount = dialog.getByRole("textbox", { name: "Amount (GB)" });
-  await amount.fill("0");
-  await amount.press("Enter");
-  await expect(page.locator("[data-toast]").filter({ hasText: "Added 1 GB to order #50001" })).toBeVisible();
 });

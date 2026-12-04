@@ -8,7 +8,7 @@ import { openApp } from "./support/app";
 // the projects list alone, and the modules are managed from Add step. No
 // @visual shots.
 
-type Mock = { __shardxMock: { calls: Record<string, number> } };
+type Mock = { __monetMock: { calls: Record<string, number> } };
 
 async function openEditor(page: Page) {
   await openApp(page, { section: "automation" });
@@ -19,7 +19,7 @@ async function openEditor(page: Page) {
 const rows = (page: Page) => page.locator("[role='listitem'][data-row-id]");
 const backButton = (page: Page) => page.locator("main header").getByRole("button", { name: "Projects", exact: true });
 const guard = (page: Page) => page.getByRole("alertdialog", { name: "Save changes to Pricing scrape 6h?" });
-const saves = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.automation_save ?? 0);
+const saves = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.calls.automation_save ?? 0);
 
 /** A change to the draft that leaves no field focused. */
 async function makeUnsaved(page: Page) {

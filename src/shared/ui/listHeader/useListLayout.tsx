@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { cn, Tooltip, type DataListColumn, type DataListLayout, type MenuItem } from "@proxyshard/shardx-ui-kit";
+import { cn, Tooltip, type DataListColumn, type DataListLayout, type MenuItem } from "@monet/ui-kit";
 import { useT } from "../../i18n";
 import {
   defaultSet, fromStored, isDefaultSet, keptWidth, layoutColumns, sameWidths, toStored,
@@ -91,10 +91,10 @@ const textCell = <Row,>(text: (row: Row) => string, role: FontRole) => (row: Row
 /// (`useAutoWidths`: nine rows in ten, a header floor), give way before the
 /// list scrolls sideways, and a cut cell shows whole on hover. Hand the
 /// result to the DataList:
-///   const list = useListLayout({ storageKey: "shardx.trash.layout", defs, items, selectable: true, tail: 72, actionsLabel })
+///   const list = useListLayout({ storageKey: "monet.trash.layout", defs, items, selectable: true, tail: 72, actionsLabel })
 ///   <DataList items={list.items} columns={list.columns} layout={list.layout} … />
 export function useListLayout<Id extends string, Row>({ storageKey, defs, items, sizingRows = items, selectable, tail, actionsLabel, headerHeight = LIST_HEADER_HEIGHT }: {
-  /** Where the choices are saved: `shardx.<list>.layout`. */
+  /** Where the choices are saved: `monet.<list>.layout`. */
   storageKey: string;
   /** A module constant: a new array measures again. */
   defs: readonly ListColumnDef<Id, Row>[];

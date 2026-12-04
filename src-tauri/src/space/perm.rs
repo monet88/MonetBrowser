@@ -497,7 +497,7 @@ pub fn time_left(team_id: &str) -> Option<Duration> {
 }
 
 /// As if this computer slept for `by`: the boot clock moved on, the wall clock did not.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub fn slept(team_id: &str, by: Duration) {
     let mut held = held().write().unwrap_or_else(|e| e.into_inner());
     if let Some(p) = held.get_mut(team_id) {

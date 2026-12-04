@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Checkbox, Modal } from "@proxyshard/shardx-ui-kit";
+import { Button, Checkbox, Modal } from "@monet/ui-kit";
 import { useGpuCompat } from "../../../shared/model/gpuCompat";
 import { useT } from "../../../shared/i18n";
 import type { GpuCompat } from "../../../entities/fingerprint/model/types";

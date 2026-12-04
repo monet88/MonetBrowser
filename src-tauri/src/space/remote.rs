@@ -391,12 +391,93 @@ pub fn row_after(w: &Written, card: Option<Card>, before: Option<&ProfileRow>) -
     }
 }
 
+/// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+fn days_in_month(y: i64, m: i64) -> i64 {
+    match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
+/// An ISO 8601 timestamp (`Z`, offset, or naive UTC) as unix seconds.
+fn parse_iso_ts(s: &str) -> Option<i64> {
+    let s = s.trim();
+    let b = s.as_bytes();
+    if b.len() < 19
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || (b[10] != b'T' && b[10] != b' ')
+        || b[13] != b':'
+        || b[16] != b':'
+    {
+        return None;
+    }
+    let num = |a: usize, z: usize| s.get(a..z)?.parse::<i64>().ok();
+    let (y, m, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    if !(1..=12).contains(&m) || !(1..=days_in_month(y, m)).contains(&d) {
+        return None;
+    }
+    let (hh, mm, ss) = (num(11, 13)?, num(14, 16)?, num(17, 19)?);
+    if !(0..=23).contains(&hh) || !(0..=59).contains(&mm) || !(0..=59).contains(&ss) {
+        return None;
+    }
+    let secs = days_from_civil(y, m, d) * 86400 + hh * 3600 + mm * 60 + ss;
+    let mut rest = &s[19..];
+    if let Some(r) = rest.strip_prefix('.') {
+        rest = r.trim_start_matches(|c: char| c.is_ascii_digit());
+    }
+    let offset = match rest.as_bytes().first() {
+        None => 0,
+        Some(b'Z' | b'z') if rest.len() == 1 => 0,
+        Some(&sign @ (b'+' | b'-')) => {
+            let tz = &rest[1..];
+            let (h_str, m_str) = match tz.as_bytes() {
+                [h1, h2, b':', m1, m2] if [h1, h2, m1, m2].iter().all(|c| c.is_ascii_digit()) => {
+                    (&tz[0..2], Some(&tz[3..5]))
+                }
+                [h1, h2, m1, m2] if [h1, h2, m1, m2].iter().all(|c| c.is_ascii_digit()) => {
+                    (&tz[0..2], Some(&tz[2..4]))
+                }
+                [h1, h2] if h1.is_ascii_digit() && h2.is_ascii_digit() => (&tz[0..2], None),
+                _ => return None,
+            };
+            let h: i64 = h_str.parse().ok()?;
+            let m: i64 = m_str.and_then(|x| x.parse().ok()).unwrap_or(0);
+            if !(0..=23).contains(&h) || !(0..=59).contains(&m) {
+                return None;
+            }
+            let off = h * 3600 + m * 60;
+            if sign == b'+' { off } else { -off }
+        }
+        _ => return None,
+    };
+    Some(secs - offset)
+}
+
 /// A launcher date ("@<unix seconds>", or ISO from older or imported data) as unix seconds.
 pub fn stamp_secs(stamp: Option<&str>) -> Option<u64> {
     let s = stamp?.trim();
     let secs = match s.strip_prefix('@') {
         Some(n) => n.parse::<i64>().ok()?,
-        None => crate::psapi::parse_ts(&Value::String(s.to_string()))?,
+        None => parse_iso_ts(s)?,
     };
     u64::try_from(secs).ok().filter(|&t| t > 0)
 }
@@ -732,7 +813,28 @@ mod tests {
         assert_eq!(stamp_secs(Some("@1700000000")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2023-11-14T22:13:20Z")), Some(1_700_000_000));
         assert_eq!(stamp_secs(Some("2023-11-15T00:13:20+02:00")), Some(1_700_000_000));
-        for junk in [None, Some(""), Some("@"), Some("@-5"), Some("@0"), Some("yesterday")] {
+        assert_eq!(stamp_secs(Some("2023-11-15T00:13:20+0200")), Some(1_700_000_000));
+        assert_eq!(stamp_secs(Some("2023-11-14T17:13:20-05")), Some(1_700_000_000));
+        assert_eq!(stamp_secs(Some("2026-10-21T10:00:00.123456Z")), Some(1_792_576_800));
+        assert_eq!(stamp_secs(Some("2026-10-21 10:00:00")), Some(1_792_576_800));
+        assert_eq!(stamp_secs(Some("2024-02-29T10:00:00Z")), Some(1_709_200_800));
+        for junk in [
+            None,
+            Some(""),
+            Some("@"),
+            Some("@-5"),
+            Some("@0"),
+            Some("yesterday"),
+            Some("2023-99-99T10:00:00Z"),
+            Some("2023-02-29T10:00:00Z"),
+            Some("2023-11-14T25:00:00Z"),
+            Some("2023-11-14T10x00x00Z"),
+            Some("2023-11-14T10:00:00+25:00"),
+            Some("2023-11-14T10:00:00Zjunk"),
+            Some("2023-11-14T10:00:00+0a:00"),
+            Some("2023-11-14T10:00:00+0a00"),
+            Some("2023-11-14T10:00:00-0a"),
+        ] {
             assert_eq!(stamp_secs(junk), None, "{junk:?}");
         }
     }

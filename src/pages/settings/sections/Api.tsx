@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Button, Switch } from "@proxyshard/shardx-ui-kit";
+import { Button, Switch } from "@monet/ui-kit";
 import { DownloadIcon } from "../../../shared/icons";
 import { DetailRow, DetailsCard } from "../../../shared/ui/DetailsCard";
 import { NumField } from "../../../shared/ui/NumField";
 import { toast } from "../../../shared/model/toast";
 import { confirmModal } from "../../../shared/lib/confirm";
-import { withUtm } from "../../../shared/lib/utils";
 import { apiRegenerateToken, apiServerAtStart, mcpDownload, type ApiInfo, type Settings } from "../../../entities/settings";
 import { LoadError } from "../../../shared/ui/ListStates";
 import { useT } from "../../../shared/i18n";
@@ -16,7 +15,7 @@ import { holdSave } from "../useSettingsDraft";
 
 // The one docs page there is (plan ruling 8). A real href gives the link its
 // role and a copyable target; the click opens the system browser.
-const API_DOCS = "https://docs.shardx.com/eng/shardx-launcher-api/binding-and-lifecycle?fallback=true";
+const API_DOCS = "https://github.com/monet88/MonetBrowser#local-api";
 const LOOPBACK = "127.0.0.1";
 
 export function ApiSection({ s, saved, setS, api, setApi, apiError, retryApi }: SettingsProps & {
@@ -77,7 +76,7 @@ export function ApiSection({ s, saved, setS, api, setApi, apiError, retryApi }: 
               <a
                 href={API_DOCS}
                 className="text-primary-text underline underline-offset-2"
-                onClick={(e) => { e.preventDefault(); openUrl(withUtm(API_DOCS)).catch(() => {}); }}
+                onClick={(e) => { e.preventDefault(); openUrl(API_DOCS).catch(() => {}); }}
               >
                 {t("settings.apiLearnMore")}
               </a>

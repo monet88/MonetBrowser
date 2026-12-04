@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Input } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input } from "@monet/ui-kit";
 import { RenameIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { teamError, useTeamAdmin } from "../../../entities/team";

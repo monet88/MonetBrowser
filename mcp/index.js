@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MCP server for the ShardX Launcher.
+// MCP server for MonetBrowser.
 //
 // Bridges an MCP client (Claude, Cursor, …) to:
 //   1. the launcher's local automation HTTP API (profiles, proxies,
@@ -8,16 +8,16 @@
 //      (a stealth-patched Playwright) so the automation stays undetected.
 //
 // Config via env:
-//   SHARDX_API    base URL of the launcher API  (default http://127.0.0.1:40325)
-//   SHARDX_TOKEN  Bearer token from Settings → Automation API  (required)
+//   MONET_API    base URL of the Local API  (default http://127.0.0.1:40325)
+//   MONET_TOKEN  Bearer token from Settings → Local API  (required)
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { chromium } from "patchright";
 
-const API = (process.env.SHARDX_API || "http://127.0.0.1:40325").replace(/\/+$/, "");
-const TOKEN = process.env.SHARDX_TOKEN || "";
+const API = (process.env.MONET_API || "http://127.0.0.1:40325").replace(/\/+$/, "");
+const TOKEN = process.env.MONET_TOKEN || "";
 
 // ---------- HTTP API helper ----------
 
@@ -201,7 +201,7 @@ const text = (v) => ({
   content: [{ type: "text", text: typeof v === "string" ? v : JSON.stringify(v, null, 2) }],
 });
 
-const server = new McpServer({ name: "shardx", version: "0.1.0" });
+const server = new McpServer({ name: "monet", version: "1.0.0" });
 
 // ================= API tools =================
 
@@ -221,7 +221,7 @@ server.tool(
     } catch (e) {
       return text({
         ok: false, api: API,
-        reason: "nothing answered — is the launcher running, and is SHARDX_API right?",
+        reason: "nothing answered — is MonetBrowser running, and is MONET_API right?",
         detail: String(e && e.message ? e.message : e),
       });
     }
@@ -231,7 +231,7 @@ server.tool(
     } catch (e) {
       return text({
         ok: false, api: API, tokenAccepted: false,
-        reason: "the API is up but refused this token — check SHARDX_TOKEN",
+        reason: "the API is up but refused this token — check MONET_TOKEN",
         detail: String(e && e.message ? e.message : e),
       });
     }
@@ -1957,7 +1957,7 @@ server.tool(
 //   * stdio (default) — the MCP client spawns this process and talks over
 //     stdin/stdout.  Standard, works with any client.
 //   * HTTP (when MCP_HTTP_PORT is set) — listens on 127.0.0.1:<port>/mcp so
-//     the ShardX app can host it as a managed child and clients connect by
+//     MonetBrowser can host it as a managed child and clients connect by
 //     URL.  Used by the launcher's "embed MCP" option.
 
 const httpPort = process.env.MCP_HTTP_PORT ? Number(process.env.MCP_HTTP_PORT) : 0;
@@ -1997,7 +1997,7 @@ if (httpPort) {
       });
     })
     .listen(httpPort, "127.0.0.1", () => {
-      console.error(`[shardx-mcp] HTTP transport on http://127.0.0.1:${httpPort}/mcp`);
+      console.error(`[monetbrowser-mcp] HTTP transport on http://127.0.0.1:${httpPort}/mcp`);
     });
 } else {
   await server.connect(new StdioServerTransport());

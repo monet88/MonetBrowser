@@ -8,7 +8,7 @@ use super::*;
 use crate::team;
 use base64::Engine as _;
 use serde_json::{json, Value};
-use shardbrowser_team_server::{Action, Grant, Scope, TestServer};
+use monetbrowser_team_server::{Action, Grant, Scope, TestServer};
 
 fn team_wide(actions: &[Action]) -> Vec<Grant> {
     actions.iter().map(|a| Grant { scope: Scope::Team, action: *a, allow: true }).collect()

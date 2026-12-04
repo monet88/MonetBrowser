@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { IconButton, useContextMenu, useLatched } from "@proxyshard/shardx-ui-kit";
+import { IconButton, useContextMenu, useLatched } from "@monet/ui-kit";
 import { CloseIcon, MoreIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";
 import { useProfile, useProfileUi, useSaving } from "../../entities/profile";
@@ -107,7 +107,7 @@ export function ProfileBulkBar() {
               // The menu host sets aria-expanded while its menu is open.
               aria-haspopup="menu"
               aria-expanded="false"
-              // Launch synced says why it cannot run, in the item (EMIL-05, PC-034).
+              // Overflow bulk actions report their own disabled reasons inside the menu (EMIL-05, PC-034).
               onClick={(e) => more.openFrom(e.currentTarget, menuItemsFor("bulkMore", "profiles", subject))}
             />
             <IconButton

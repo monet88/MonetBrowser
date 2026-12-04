@@ -19,12 +19,12 @@ const BUNDLE = {
   modules: [],
   needs: [],
 };
-type Mock = { __shardxMock: { calls: Record<string, number>; state: { automation: { name: string; blocks: Record<string, any>[] }[] } } };
-const projectNames = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.automation.map((p) => p.name));
-const runs = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.automation_run ?? 0);
+type Mock = { __monetMock: { calls: Record<string, number>; state: { automation: { name: string; blocks: Record<string, any>[] }[] } } };
+const projectNames = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.automation.map((p) => p.name));
+const runs = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.calls.automation_run ?? 0);
 const importFile = (page: Page) =>
-  page.locator("main input[type=file]").setInputFiles({ name: "shared.shardx-project.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(BUNDLE)) });
-const importJson = (page: Page, obj: unknown, name = "bundle.shardx-project.json") =>
+  page.locator("main input[type=file]").setInputFiles({ name: "shared.monet-project.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(BUNDLE)) });
+const importJson = (page: Page, obj: unknown, name = "bundle.monet-project.json") =>
   page.locator("main input[type=file]").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(obj)) });
 /** Deletes a proxy behind the app's back (the API, another window), then reloads the app on the same data. */
 async function dropProxy(page: Page, id: string) {
@@ -35,7 +35,7 @@ async function dropProxy(page: Page, id: string) {
   await page.reload();
   await waitForIdle(page);
 }
-const calls = (page: Page, cmd: string) => page.evaluate((cmd) => (window as unknown as Mock).__shardxMock.calls[cmd] ?? 0, cmd);
+const calls = (page: Page, cmd: string) => page.evaluate((cmd) => (window as unknown as Mock).__monetMock.calls[cmd] ?? 0, cmd);
 
 test("SEC-02: an imported project shows what it reaches before it lands", async ({ page }) => {
   await openApp(page, { section: "automation" });
@@ -64,7 +64,7 @@ test("SEC-02: its first Run shows the review once more", async ({ page }) => {
   await expect(dialog).toContainText("/Users/you/.zshrc");
   await dialog.getByRole("button", { name: "Run" }).click();
   await expect.poll(() => runs(page)).toBe(1);
-  expect(await page.evaluate(() => localStorage.getItem("shardx.automation.unreviewed"))).toBe("[]");
+  expect(await page.evaluate(() => localStorage.getItem("monet.automation.unreviewed"))).toBe("[]");
 });
 
 // Fix round 1, item 2: the Automation page had two more paths onto this
@@ -85,10 +85,10 @@ test("LiveView Start refuses a profile whose proxy was deleted", async ({ page }
 test("Run refuses when a run profile's proxy was deleted", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
-    const proj = w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
+    const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
+    const proj = w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
     proj.blocks.push(...["c31d92f1"].map((id, i) => ({ id: `use-${i}`, kind: "profile.use", label: "", params: { id }, enabled: true, secrets: [], x: 2000, y: 80 + i * 100, on_done: "next", on_fail: "stop" }))); // the run opens FB Ads acc-02
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   await dropProxy(page, "px-jp-1");
   await page.getByText("Pricing scrape 6h", { exact: true }).click();
@@ -130,10 +130,10 @@ test("with the direct-start preference off, LiveView Start asks nothing", async 
 test("Project Run asks before a no-proxy run profile starts, and Cancel runs nothing", async ({ page }) => {
   await openApp(page, { section: "automation", askDirect: true });
   await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
-    const proj = w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
+    const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
+    const proj = w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
     proj.blocks.push(...["f62a9d43"].map((id, i) => ({ id: `use-${i}`, kind: "profile.use", label: "", params: { id }, enabled: true, secrets: [], x: 2000, y: 80 + i * 100, on_done: "next", on_fail: "stop" }))); // the run opens Sandbox: no proxy
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   // The mutation above bypasses the app, so a reload is needed for the
   // editor's own project state (loaded once already) to see it.
@@ -155,10 +155,10 @@ test("Project Run asks before a no-proxy run profile starts, and Cancel runs not
 test("Project Run's question never offers Skip those; Cancel runs nothing", async ({ page }) => {
   await openApp(page, { section: "automation", askDirect: true });
   await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
-    const proj = w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
+    const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
+    const proj = w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
     proj.blocks.push(...["f62a9d43", "aed41005"].map((id, i) => ({ id: `use-${i}`, kind: "profile.use", label: "", params: { id }, enabled: true, secrets: [], x: 2000, y: 80 + i * 100, on_done: "next", on_fail: "stop" }))); // the run opens Sandbox (no proxy) + Etsy craft shop (proxied)
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   await page.reload();
   await waitForIdle(page);
@@ -173,10 +173,10 @@ test("Project Run's question never offers Skip those; Cancel runs nothing", asyn
 test("with the direct-start preference off, Project Run asks nothing", async ({ page }) => {
   await openApp(page, { section: "automation" }); // askDirect defaults false: the preference is off
   await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
-    const proj = w.__shardxMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
+    const w = window as unknown as { __monetMock: { state: { automation: { name: string; blocks: unknown[] }[] }; save: () => void } };
+    const proj = w.__monetMock.state.automation.find((p) => p.name === "Pricing scrape 6h")!;
     proj.blocks.push(...["f62a9d43"].map((id, i) => ({ id: `use-${i}`, kind: "profile.use", label: "", params: { id }, enabled: true, secrets: [], x: 2000, y: 80 + i * 100, on_done: "next", on_fail: "stop" }))); // the run opens Sandbox: no proxy
-    w.__shardxMock.save();
+    w.__monetMock.save();
   });
   await page.reload();
   await waitForIdle(page);
@@ -187,7 +187,7 @@ test("with the direct-start preference off, Project Run asks nothing", async ({ 
 });
 
 const steps = (page: Page, name: string) =>
-  page.evaluate((name) => (window as unknown as Mock).__shardxMock.state.automation.find((p) => p.name === name)?.blocks ?? [], name);
+  page.evaluate((name) => (window as unknown as Mock).__monetMock.state.automation.find((p) => p.name === name)?.blocks ?? [], name);
 /** Manual save (Task 9): recorded steps are stored on Save. The header's
  *  button, not the key: the live view's keys go to its browser. */
 const saveButton = (page: Page) => page.locator("[data-editor-save] button");
@@ -209,7 +209,7 @@ test("SEC-06: typed text is recorded as one secret step with a plain label; a UR
   await page.getByRole("dialog", { name: "“Amazon US seller” is open without automation" })
     .getByRole("button", { name: "Restart" }).click();
   await page.getByRole("button", { name: "Record", exact: true }).click();
-  await page.evaluate(() => (window as unknown as { __shardxMock: { emit: (e: string, p: unknown) => void } }).__shardxMock.emit(
+  await page.evaluate(() => (window as unknown as { __monetMock: { emit: (e: string, p: unknown) => void } }).__monetMock.emit(
     "automation:navigated", { profile_id: "a78a0eea", url: "https://shop.example/login?token=abc123#step2" },
   ));
   const canvas = page.locator("canvas[tabindex='0']");
@@ -258,7 +258,7 @@ test("finding 1 / round2 A+I: a host-only rule matches by host, and its action r
 });
 
 test("round2 I (zh): the rule's action shows in Chinese, never the raw English id", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page, { section: "automation" });
   await importJson(page, RULES_BUNDLE);
   const dialog = page.getByRole("dialog");
@@ -344,7 +344,7 @@ test("finding 3: Alt-only and Control+Alt characters merge into typed text, not 
 
 // Finding 4: reviewLines running outside the try meant a malformed bundle
 // failed silently instead of showing the error toast it used to.
-const imports = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.automation_import ?? 0);
+const imports = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.calls.automation_import ?? 0);
 
 test("finding 4: a malformed bundle shows the error toast and never imports", async ({ page }) => {
   await openApp(page, { section: "automation" });
@@ -438,8 +438,8 @@ test("round2 B: a script.run file path and a module id are both bidi-stripped", 
 
 // Items C + E: profile.delete with no id deletes the profile the project
 // runs on; proxy.swap to "" is a direct connection, said in plain words, and
-// is its own line (not the profile's saved proxy); proxy.residential groups
-// with proxy.set/generate as changing the profile's saved proxy.
+// is its own line (not the profile's saved proxy); proxy.set changes the
+// profile's saved proxy.
 const SELF_AND_PROXY_BUNDLE = {
   format: 1, exported_at: 0,
   project: {
@@ -447,7 +447,7 @@ const SELF_AND_PROXY_BUNDLE = {
     blocks: [
       { id: "s1", kind: "profile.delete", label: "Delete self", params: {}, enabled: true, secrets: [], x: 0, y: 0, on_done: "next", on_fail: "stop" },
       { id: "s2", kind: "proxy.swap", label: "Go direct", params: { proxy: "" }, enabled: true, secrets: ["proxy"], x: 0, y: 60, on_done: "next", on_fail: "stop" },
-      { id: "s3", kind: "proxy.residential", label: "Get residential", params: {}, enabled: true, secrets: [], x: 0, y: 120, on_done: "next", on_fail: "stop" },
+      { id: "s3", kind: "proxy.set", label: "Set proxy", params: { proxy: "socks5://127.0.0.1:1080" }, enabled: true, secrets: [], x: 0, y: 120, on_done: "next", on_fail: "stop" },
     ],
     run: { threads: 1, loops: 1, hours: 0, profiles: [], start: "" },
     rules: [], created_at: 0, updated_at: 0,
@@ -455,7 +455,7 @@ const SELF_AND_PROXY_BUNDLE = {
   modules: [], needs: [],
 };
 
-test("round2 C+E: profile.delete with no id, a direct proxy.swap, and proxy.residential grouped with the saved-proxy line", async ({ page }) => {
+test("round2 C+E: profile.delete with no id, a direct proxy.swap, and proxy.set with the saved-proxy line", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await importJson(page, SELF_AND_PROXY_BUNDLE);
   const dialog = page.getByRole("dialog", { name: 'Review “Self and proxy” before importing' });
@@ -608,11 +608,11 @@ test("a TrafficPanel observed request selects from the keyboard", async ({ page 
 
   // The mock's own event bus stands in for the real one (src/dev/mock/install.ts).
   const profileId = await page.evaluate(() => {
-    const w = window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { id: string }; name: string }> } } };
-    return Object.values(w.__shardxMock.state.profiles).find((p) => p.name === "Sandbox")!._meta.id;
+    const w = window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { id: string }; name: string }> } } };
+    return Object.values(w.__monetMock.state.profiles).find((p) => p.name === "Sandbox")!._meta.id;
   });
   await page.evaluate(({ id }) => {
-    (window as unknown as { __shardxMock: { emit: (event: string, payload: unknown) => void } }).__shardxMock.emit(
+    (window as unknown as { __monetMock: { emit: (event: string, payload: unknown) => void } }).__monetMock.emit(
       "automation:traffic-observed",
       { profile_id: id, params: { request: JSON.stringify({ id: "req-1", phase: "request", url: "https://example.com/a", method: "GET", resource: "xhr" }) } },
     );

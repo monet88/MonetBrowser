@@ -25,7 +25,7 @@ type ThemeContextValue = {
   toggleTheme: () => void
 }
 
-const STORAGE_KEY = 'shardx-ui-kit-theme'
+const STORAGE_KEY = 'monet.ui-kit-theme'
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 

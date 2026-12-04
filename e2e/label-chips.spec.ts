@@ -12,8 +12,8 @@ const LABEL_COLOR_IDS = ["blue", "violet", "magenta", "red", "orange", "yellow",
 const PROFILE_ID = "aed41005"; // Etsy craft shop, folder "Shops"
 
 const seed = (page: Page) => page.addInitScript((ids: readonly string[]) => {
-  localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "folder" } }));
-  localStorage.setItem("shardx.tags", JSON.stringify({
+  localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "folder" } }));
+  localStorage.setItem("monet.tags", JSON.stringify({
     version: 1,
     tags: ids.map((id) => ({ id: `t-${id}`, name: id, color: id })),
     byProfile: { aed41005: ids.map((id) => `t-${id}`) },

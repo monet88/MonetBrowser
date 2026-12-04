@@ -628,7 +628,7 @@ impl Session {
             nonce: m.nonce,
             work,
             own: m.own,
-            engine: m.engine.unwrap_or(crate::engine::BrowserEngine::ShardX),
+            engine: m.engine.unwrap_or(crate::engine::BrowserEngine::Chromix),
             state: Mutex::new(state),
             nudge: Notify::new(),
             renewing: tokio::sync::Mutex::new(()),
@@ -1175,7 +1175,7 @@ fn unpack_into_target(
     fs::create_dir_all(&stage_unpack)?;
     let res = (|| -> Result<()> {
         let unpacked = pack::unpack_for_engine(zip, &stage_unpack, engine)?;
-        let ready = if unpacked.legacy_shardx {
+        let ready = if unpacked.legacy_v1 {
             crate::profile_migration::migrate_staging_dir(&stage_unpack, &stage_migrating)?;
             &stage_migrating
         } else {
@@ -1564,13 +1564,13 @@ pub(super) async fn reap(dir: PathBuf, nonce: &str) -> bool {
 }
 
 /// Whether a profile of `home` is open, opening or closing here.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn open_here(home: &Home, id: &str) -> bool {
     find(home, id).is_some()
 }
 
 /// The lease of a profile open here is renewed now, as at its next turn.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn renew_now(home: &Home, id: &str) {
     if let Some(s) = find(home, id) {
         s.nudge.notify_one();

@@ -5,7 +5,7 @@ import { openApp } from "./support/app";
 // 2026-11-04): Select all in the header, the bar's Delete, one confirm and one
 // backend call. A row still opens its editor on a click.
 type Bm = { id: string; title: string; url: string; folder: string };
-type Mock = { __shardxMock: { state: { bookmarks: Bm[] }; calls: Record<string, number>; emit(event: string, payload: unknown): void } };
+type Mock = { __monetMock: { state: { bookmarks: Bm[] }; calls: Record<string, number>; emit(event: string, payload: unknown): void } };
 
 const grid = (page: Page) => page.getByRole("treegrid", { name: "Bookmarks" });
 const rows = (page: Page) => grid(page).locator("[role='row'][data-row-id]");
@@ -16,14 +16,14 @@ async function pickAll(page: Page) {
   await selectAll(page).check();
 }
 const bar = (page: Page) => page.getByRole("toolbar", { name: /selected/ });
-const calls = (page: Page, name: string) => page.evaluate((n) => (window as unknown as Mock).__shardxMock.calls[n] ?? 0, name);
+const calls = (page: Page, name: string) => page.evaluate((n) => (window as unknown as Mock).__monetMock.calls[n] ?? 0, name);
 const undoToast = (page: Page) => page.locator("[data-toast]").filter({ has: page.getByRole("button", { name: "Undo" }) });
-const stored = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.bookmarks.map((b) => b.id));
+const stored = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.bookmarks.map((b) => b.id));
 
 /** Many more than a screen of rows, as an import leaves. */
 async function seed(page: Page, n: number) {
   await page.evaluate((n) => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     for (let i = 0; i < n; i++) m.state.bookmarks.push({ id: `imp-${i}`, title: `Imported ${i}`, url: `https://site-${i}.example`, folder: "" });
     m.emit("store-changed", "bookmarks");
   }, n);

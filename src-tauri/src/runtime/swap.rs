@@ -54,29 +54,6 @@ pub struct Layout {
 }
 
 impl Layout {
-    pub fn host(base: PathBuf, key: &str) -> Layout {
-        #[cfg(target_os = "macos")]
-        let (root, binary, marker) = (
-            "ShardX-Mac-arm64",
-            "ShardX.app/Contents/MacOS/ShardX",
-            Marker::MacFramework("ShardX"),
-        );
-        #[cfg(target_os = "windows")]
-        let (root, binary, marker) = ("ShardX-Windows", "chrome.exe", Marker::WinManifest);
-        #[cfg(target_os = "linux")]
-        let (root, binary, marker) = ("ShardX-Linux", "chrome", Marker::None);
-        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-        let (root, binary, marker) = ("ShardX-Engine", "shardx", Marker::None);
-        Layout {
-            base,
-            engine: crate::engine::BrowserEngine::ShardX,
-            root: root.into(),
-            zip_top: root.into(),
-            key: key.into(),
-            binary: binary.into(),
-            marker,
-        }
-    }
 
     pub fn chromix(base: PathBuf, key: &str) -> Layout {
         #[cfg(target_os = "macos")]
@@ -302,19 +279,7 @@ impl Ops {
             holders: Box::new(move |live| {
                 let mut h = os::holders(live, &binary);
                 // Profiles started on this engine count even where the scan cannot see them.
-                let use_bundled = if engine == crate::engine::BrowserEngine::ShardX {
-                    crate::settings::load()
-                        .ok()
-                        .and_then(|s| s.browser_path)
-                        .is_none_or(|p| !std::path::Path::new(&p).exists())
-                } else {
-                    true
-                };
-                let tracked = if use_bundled {
-                    crate::process::Tracker::shared().running_count_for(engine)
-                } else {
-                    0
-                };
+                let tracked = crate::process::Tracker::shared().running_count_for(engine);
                 h.untracked = h.browsers.saturating_sub(tracked);
                 h.browsers = h.browsers.max(tracked);
                 h
@@ -369,7 +334,7 @@ pub fn room(ops: &Ops, dir: &Path, need: u64) -> Result<(), Failure> {
         Some(free) if free < need => Err(Failure::new(
             Stage::Space,
             format!(
-                "Not enough free disk space to update the ShardBrowser engine: it needs about {}, and {} is free on the disk with {}. Free up space and try again; the engine you have was not touched.",
+                "Not enough free disk space to update the MonetBrowser engine: it needs about {}, and {} is free on the disk with {}. Free up space and try again; the engine you have was not touched.",
                 mb(need),
                 mb(free),
                 dir.display()
@@ -600,9 +565,9 @@ fn busy(h: Holders, starting: usize) -> Failure {
             if h.processes == 1 { "it" } else { "them" },
         )
     };
-    // Browsers ShardBrowser does not list: left by an earlier session.
+    // Browsers MonetBrowser does not list: left by an earlier session.
     if starting == 0 && n > 0 && h.untracked > 0 {
-        message.push_str(" If ShardBrowser shows none running, one is left from an earlier session: end it in Task Manager (Activity Monitor on a Mac) or restart the computer.");
+        message.push_str(" If MonetBrowser shows none running, one is left from an earlier session: end it in Task Manager (Activity Monitor on a Mac) or restart the computer.");
     }
     Failure { stage: Stage::Busy, message, browsers: n as u32, starting: starting as u32 }
 }
@@ -625,7 +590,7 @@ pub fn swap(layout: &Layout, ops: &Ops, record: &Record) -> Result<(), Failure> 
             // The previous engine, still held: nothing moves until it is back.
             return Err(Failure::new(
                 Stage::Swap,
-                format!("The previous engine in {} could not be put back yet. Close every browser window that ShardBrowser opened and try again.", old.display()),
+                format!("The previous engine in {} could not be put back yet. Close every browser window that MonetBrowser opened and try again.", old.display()),
             ));
         }
         // Not an engine to go back to: a copy an earlier cleanup left.
@@ -655,7 +620,7 @@ pub fn swap(layout: &Layout, ops: &Ops, record: &Record) -> Result<(), Failure> 
             settle(layout);
             return Err(Failure::new(
                 Stage::Swap,
-                format!("The engine folder is in use and could not be replaced ({e}). Close every browser window that ShardBrowser opened, and any program that has that folder open, then try again. The update is kept."),
+                format!("The engine folder is in use and could not be replaced ({e}). Close every browser window that MonetBrowser opened, and any program that has that folder open, then try again. The update is kept."),
             ));
         }
     }
@@ -664,7 +629,7 @@ pub fn swap(layout: &Layout, ops: &Ops, record: &Record) -> Result<(), Failure> 
             // The journal stays: it is what puts the engine back.
             return Err(Failure::new(
                 Stage::Swap,
-                format!("Replacing the engine failed ({e}), and the previous engine could not be put back yet. It is kept in {} and is restored the next time ShardBrowser starts.", old.display()),
+                format!("Replacing the engine failed ({e}), and the previous engine could not be put back yet. It is kept in {} and is restored the next time MonetBrowser starts.", old.display()),
             ));
         }
         settle(layout);

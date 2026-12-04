@@ -1,5 +1,4 @@
-export type BrowserEngine = "chromix" | "chrome" | "shardx";
-export type DefaultEngine = "chromix" | "shardx";
+export type BrowserEngine = "chromix" | "chrome";
 
 export type ChromeValidation = {
   valid: boolean;
@@ -10,17 +9,14 @@ export type ChromeValidation = {
 
 export type EngineStatus = {
   active_engine: BrowserEngine;
-  default_engine: DefaultEngine;
-  chromix_default_build: boolean;
+  default_engine: "chromix";
   chromix_installed: boolean;
   chromix_version: string | null;
-  shardx_installed: boolean;
   detected_chrome_path: string | null;
   chrome_validation: ChromeValidation | null;
 };
 
 export type Settings = {
-  browser_path: string | null;
   browser_engine?: BrowserEngine | null;
   chrome_path?: string | null;
   theme: string;
@@ -36,11 +32,11 @@ export type Settings = {
   screen_resolution_mode?: string | null;
   api_enabled?: boolean;
   api_port?: number;
-  /** Shard Helper: offer to fill forms a generated identity fits. */
+  /** Monet Helper: offer to fill forms a generated identity fits. */
   helper_enabled?: boolean;
   /** Which field kinds it reacts to. Empty means all of them. */
   helper_triggers?: string[];
-  /** Profile's camera is ShardBrowser's rather than the machine's. */
+  /** Profile's camera is MonetBrowser's rather than the machine's. */
   camera_enabled?: boolean;
   /** The profile's name in the address bar and the window title. */
   show_profile_name?: boolean;

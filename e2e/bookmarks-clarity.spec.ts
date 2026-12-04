@@ -7,7 +7,7 @@ import { openSearch } from "./support/search";
 // and the row menu), a long one never stretches the menu, an unfinished
 // address is not saved, and Delete in the menu is quiet until it is aimed at.
 type Bm = { id: string; title: string; url: string; folder: string };
-type Mock = { __shardxMock: { state: { bookmarks: Bm[] }; calls: Record<string, number>; emit(event: string, payload: unknown): void } };
+type Mock = { __monetMock: { state: { bookmarks: Bm[] }; calls: Record<string, number>; emit(event: string, payload: unknown): void } };
 
 const CYRILLIC_URL = encodeURI("https://chromewebstore.google.com/detail/бесплатный-vpn/akcocjjpkmlniicdeemdceeajlmoabhg");
 const READ = "chromewebstore.google.com/detail/бесплатный-vpn/akcocjjpkmlniicdeemdceeajlmoabhg";
@@ -15,7 +15,7 @@ const READ = "chromewebstore.google.com/detail/бесплатный-vpn/akcocjjp
 /** The backend gives an untitled bookmark its own address as its title: so do these. */
 async function add(page: Page, url: string, id: string, title = url) {
   await page.evaluate(([id, title, url]) => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.bookmarks.push({ id, title, url, folder: "" });
     m.emit("store-changed", "bookmarks");
   }, [id, title, url]);
@@ -99,7 +99,7 @@ test("menu is at most 320 px wide", async ({ page }) => {
 
 test("\"https://goog\" fails with \"Enter a full address, like https://example.com\"", async ({ page }) => {
   await openApp(page, { section: "bookmarks" });
-  const count = () => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.bookmarks.length);
+  const count = () => page.evaluate(() => (window as unknown as Mock).__monetMock.state.bookmarks.length);
   const before = await count();
   await page.getByRole("button", { name: "New bookmark" }).first().click();
   const dialog = page.getByRole("dialog", { name: "New bookmark" });
@@ -115,7 +115,7 @@ test("\"https://goog\" fails with \"Enter a full address, like https://example.c
   await expect(url).toBeFocused();
   await expect(dialog).toBeVisible();
   expect(await count()).toBe(before);
-  expect(await page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.bookmark_save ?? 0)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as Mock).__monetMock.calls.bookmark_save ?? 0)).toBe(0);
   // Still unfinished: still said. Whole: gone, and Save saves.
   await url.fill("https://goog");
   await expect(said).toBeVisible();
@@ -198,7 +198,7 @@ test("isFullUrl turns away only what was never finished", async ({ page }) => {
 test("an address the backend took before can keep its address while its title changes", async ({ page }) => {
   await openApp(page, { section: "bookmarks" });
   await add(page, "chrome://flags", "flags");
-  const state = () => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.bookmarks.find((b) => b.id === "flags")!);
+  const state = () => page.evaluate(() => (window as unknown as Mock).__monetMock.state.bookmarks.find((b) => b.id === "flags")!);
   await row(page, "flags").locator("[data-cell='name']").click();
   const dialog = page.getByRole("dialog", { name: "Edit bookmark" });
   await expect(dialog).toHaveAttribute("data-state", "open");
@@ -222,7 +222,7 @@ test("an address the backend took before can keep its address while its title ch
 
 test("a new bookmark takes an intranet address and still refuses a bare word", async ({ page }) => {
   await openApp(page, { section: "bookmarks" });
-  const count = () => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.bookmarks.length);
+  const count = () => page.evaluate(() => (window as unknown as Mock).__monetMock.state.bookmarks.length);
   const before = await count();
   await page.getByRole("button", { name: "New bookmark" }).first().click();
   const dialog = page.getByRole("dialog", { name: "New bookmark" });
@@ -247,6 +247,6 @@ test("a new bookmark takes a bookmarklet and keeps it as written", async ({ page
   await dialog.getByRole("textbox", { name: "Title" }).fill("Show title");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const saved = await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.bookmarks.find((b) => b.title === "Show title"));
+  const saved = await page.evaluate(() => (window as unknown as Mock).__monetMock.state.bookmarks.find((b) => b.title === "Show title"));
   expect(saved?.url).toBe("javascript:alert(document.title)");
 });

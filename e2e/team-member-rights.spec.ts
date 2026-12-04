@@ -10,7 +10,7 @@ import { MEMBER_INVITE, joinTeam, menu, space, toast } from "./support/team";
 type Scope = { kind: "team" } | { kind: "folder"; name: string } | { kind: "profile"; id: string };
 type Grant = { scope: Scope; action: string; allow: boolean };
 type M = {
-  __shardxMock: {
+  __monetMock: {
     log: { cmd: string; args: Record<string, unknown> }[];
     epoch: number;
     teamGrants: (g: Grant[]) => void;
@@ -27,12 +27,12 @@ const row = (page: Page, id: string) => page.locator(`[role='row'][data-profile-
 const peek = (page: Page) => page.locator("aside[data-peek]");
 const item = (page: Page, name: string | RegExp) => menu(page).getByRole("menuitem", { name });
 const callsOf = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as M).__shardxMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
+  page.evaluate((c) => (window as unknown as M).__monetMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
 /** A command sent straight to the mock's backend, its refusal as text. */
 const raw = (page: Page, cmd: string, args: Record<string, unknown>) =>
   page.evaluate(([c, a]) => {
     const w = window as unknown as M;
-    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__shardxMock.epoch }).then(() => "done", (e) => String(e));
+    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__monetMock.epoch }).then(() => "done", (e) => String(e));
   }, [cmd, args] as const);
 
 /** Joined as Dana Kim, holding exactly `grants` once the team has told the launcher. */
@@ -41,7 +41,7 @@ async function asMember(page: Page, grants: Grant[]) {
   await joinTeam(page, MEMBER_INVITE);
   await expect(space(page)).toHaveText("Shops team");
   await expect(row(page, "tp-shop-1")).toBeVisible();
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), grants);
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), grants);
   await waitForIdle(page);
 }
 
@@ -207,7 +207,7 @@ test("a folder's grant covers its profiles only; a team's delete asks first and 
 
 test("a profile open on another device says who has it, and starts here once it is closed there", async ({ page }) => {
   await asMember(page, allow(TEAM, "see", "start"));
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamOpenOn("tp-shop-1", { device_name: "Lee’s laptop", member_name: "Lee Park" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamOpenOn("tp-shop-1", { device_name: "Lee’s laptop", member_name: "Lee Park" }));
   const etsy = row(page, "tp-shop-1");
   await expect(etsy.locator("[data-cell='status']")).toContainText("On Lee’s laptop");
   await expect(etsy.locator("[data-cell='status']")).toContainText("Open on Lee’s laptop by Lee Park, opened 12 min ago. It starts here once it’s closed there.");
@@ -224,7 +224,7 @@ test("a profile open on another device says who has it, and starts here once it 
   expect(await callsOf(page, "launch")).toHaveLength(1);
 
   // Closed there: it starts here.
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamOpenOn("tp-shop-1", null));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamOpenOn("tp-shop-1", null));
   await expect(etsy.locator("[data-cell='status']")).toContainText("Never run");
   await etsy.hover();
   await etsy.getByRole("button", { name: "Start" }).click();
@@ -232,7 +232,7 @@ test("a profile open on another device says who has it, and starts here once it 
 });
 
 test("a personal synced profile open on another computer is taken here with Open here instead", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSync?: string }).__shardxMockSync = "connected"; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSync?: string }).__monetMockSync = "connected"; });
   await openApp(page, { section: "profiles" });
   const office = page.locator("[role='row'][data-profile-id]", { hasText: "Office main" });
   await expect(office.locator("[data-cell='status']")).toContainText("On Work-PC");
@@ -250,7 +250,7 @@ test("a team's own rights rule its bookmarks, proxies, extensions and projects; 
   await joinTeam(page, MEMBER_INVITE);
   // Entering a team leaves its Trash: there is none here.
   await expect(page.locator("main")).toHaveAttribute("data-section", "profiles");
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), allow(TEAM, "see"));
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), allow(TEAM, "see"));
   await waitForIdle(page);
 
   const why = "Needs Create in this team. Ask the team’s admin.";
@@ -274,7 +274,7 @@ test("a team's own rights rule its bookmarks, proxies, extensions and projects; 
   await expect(page.locator("main header").getByRole("button", { name: "New project" })).toHaveAttribute("aria-disabled", "true");
 
   // Create given: the same button works, once the team has told the launcher.
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), allow(TEAM, "see", "create"));
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), allow(TEAM, "see", "create"));
   await page.locator("aside [data-nav='bookmarks']").click();
   await expect(newBookmark).not.toHaveAttribute("aria-disabled", "true");
   await newBookmark.click();

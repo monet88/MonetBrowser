@@ -222,8 +222,6 @@ export function teamDoor(state: MockState, cmd: string, args: Record<string, unk
     }
     case "launch":
       return onProfile(args.profileId, "start") ?? lease(args.profileId);
-    case "sync_launch":
-      return null;
     case "automation_launch":
       return onProfile(args.profileId, "start", "cookies") ?? lease(args.profileId);
     // The CDP pass kept with a running profile, judged at each use (space/mod.rs cdp_pass).
@@ -252,7 +250,7 @@ export function teamDoor(state: MockState, cmd: string, args: Record<string, unk
     }
     case "extension_import": case "extension_import_url":
     case "automation_create": case "automation_duplicate": case "automation_import":
-    case "proxy_bulk_import": case "proxy_bulk_save": case "ps_import_order":
+    case "proxy_bulk_import": case "proxy_bulk_save":
       return onTeam("create");
     case "automation_save":
       return onTeam("edit");

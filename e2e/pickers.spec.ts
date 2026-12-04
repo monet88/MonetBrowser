@@ -6,7 +6,7 @@ import { openApp, openEditForm, storedTags } from "./support/app";
 // creating is the explicit last row or Cmd/Ctrl+Enter.
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 const seedTags = (page: Page, value: unknown) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v));
+  if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v));
 }, value);
 const TAGS = {
   version: 1,
@@ -204,7 +204,7 @@ test("Spread: search, Unused only, and each proxy's last test (IFACE-03)", async
   await list.fill("");
   await dialog.getByRole("checkbox", { name: "Unused only" }).check();
   // Every listed proxy is bound to no profile.
-  await expect(dialog.getByRole("option", { name: /^ProxyShard resi US/ })).toHaveCount(0);
+  await expect(dialog.getByRole("option", { name: /^Residential US/ })).toHaveCount(0);
   // The expired proxy's last test failed, and says so.
   await expect(dialog.getByRole("option", { name: /^Old datacenter/ })).toContainText("Failed");
 });

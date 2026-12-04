@@ -5,7 +5,7 @@ import { foldOverview, openApp, seedATag } from "./support/app";
 // <html>. It replaces the width-driven root font steps. Overlays open at their
 // trigger or pointer, and the layout reacts like a narrower window.
 
-const atSize = (page: Page, n: number) => page.addInitScript((v) => localStorage.setItem("shardx.interfaceSize", String(v)), n);
+const atSize = (page: Page, n: number) => page.addInitScript((v) => localStorage.setItem("monet.interfaceSize", String(v)), n);
 const zoomOf = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).zoom);
 const noPageScroll = (page: Page) =>
   page.evaluate(() => {
@@ -32,7 +32,7 @@ test("Interface size shows at once from Settings, and is stored and survives a r
   await page.locator("[data-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("[data-save-bar]")).toHaveCount(0);
   // Auto is nothing stored.
-  expect(await page.evaluate(() => localStorage.getItem("shardx.interfaceSize"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("monet.interfaceSize"))).toBeNull();
 });
 
 // Owner, 2026-10-23: on 4K at 150% (a 2560 px wide screen) everything was
@@ -77,11 +77,11 @@ for (const [width, height, zoom] of [[1280, 800, "1"], [1024, 680, "1"], [1920, 
 // The old build kept "100" for its "100% (default)": that reads as Auto, once.
 test("a 100 kept by the old build reads as Auto; a 100 picked now stays 100", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
-  await page.addInitScript(() => { if (sessionStorage.getItem("seeded") === null) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("shardx.interfaceSize", "100"); } });
+  await page.addInitScript(() => { if (sessionStorage.getItem("seeded") === null) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("monet.interfaceSize", "100"); } });
   await openApp(page);
   expect(await zoomOf(page)).toBe("1.25");
-  expect(await page.evaluate(() => localStorage.getItem("shardx.interfaceSize"))).toBeNull();
-  await page.evaluate(() => localStorage.setItem("shardx.interfaceSize", "100"));
+  expect(await page.evaluate(() => localStorage.getItem("monet.interfaceSize"))).toBeNull();
+  await page.evaluate(() => localStorage.setItem("monet.interfaceSize", "100"));
   await page.reload();
   await expect.poll(() => zoomOf(page)).toBe("1");
 });

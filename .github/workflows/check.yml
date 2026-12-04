@@ -2,19 +2,88 @@ name: check
 
 on:
   pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui-kit/package-lock.json
       - run: npm ci
       # tsc resolves the kit's types from its build output.
       - run: npm run build:ui-kit
       - run: npm run check
+      - run: npm run check:strip
+      - run: npm --prefix mcp install --no-audit --no-fund --no-package-lock
+      - run: npm run check:mcp
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Linux build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            patchelf
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+            team-server/target
+            crates/team-model/target
+            crates/team-wire/target
+            docs/automation-module-example/target
+            docs/automation-module-example/harness/target
+          key: ${{ matrix.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ matrix.os }}-cargo-
+      - run: cargo clippy --manifest-path crates/team-model/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path crates/team-model/Cargo.toml --locked
+      - run: cargo clippy --manifest-path crates/team-wire/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path crates/team-wire/Cargo.toml --locked
+      - run: cargo clippy --manifest-path team-server/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path team-server/Cargo.toml --locked
+      - run: cargo check --manifest-path docs/automation-module-example/Cargo.toml --locked
+        env:
+          RUSTFLAGS: -D warnings
+      - run: cargo check --manifest-path docs/automation-module-example/harness/Cargo.toml --locked
+        env:
+          RUSTFLAGS: -D warnings
+      # Keep src-tauri on rustc -D warnings; clippy has pre-existing style/test-mutex lints.
+      - name: Ensure frontendDist directory exists for tauri::generate_context!
+        shell: bash
+        run: mkdir -p dist
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+        env:
+          RUSTFLAGS: -D warnings
+      - run: cargo check --manifest-path src-tauri/Cargo.toml --bins --tests --locked
+        env:
+          RUSTFLAGS: -D warnings

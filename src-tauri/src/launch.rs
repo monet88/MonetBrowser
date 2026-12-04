@@ -19,20 +19,19 @@ pub struct LaunchOutcome {
 
 /// Checks whether a live Chromium singleton lock exists for `id` in any engine's UDD.
 pub fn any_engine_lock_is_live(id: &str) -> bool {
-    [
-        BrowserEngine::ShardX,
-        BrowserEngine::Chromix,
-        BrowserEngine::Chrome,
-    ]
-    .into_iter()
-    .any(|eng| {
-        store::user_data_dir_for(id, eng)
-            .is_ok_and(|udd| crate::reset::lock_is_live(&udd))
-    })
+    let engine_live = [BrowserEngine::Chromix, BrowserEngine::Chrome]
+        .into_iter()
+        .any(|eng| {
+            store::user_data_dir_path_for(id, eng)
+                .is_ok_and(|udd| crate::reset::lock_is_live(&udd))
+        });
+    let legacy_live = store::legacy_user_data_dir_path(id)
+        .is_ok_and(|udd| crate::reset::lock_is_live(&udd));
+    engine_live || legacy_live
 }
 
-fn resolve_shardx_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> {
-    let Some(raw) = std::env::var_os("SHARDX_ENGINE") else {
+fn resolve_chromix_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> {
+    let Some(raw) = std::env::var_os("MONET_ENGINE") else {
         return Ok(None);
     };
     let s = raw.to_string_lossy();
@@ -48,10 +47,9 @@ fn resolve_shardx_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> {
                 if c.is_file() {
                     c
                 } else {
-                    anyhow::bail!("SHARDX_ENGINE .app bundle missing Contents/MacOS/Chromium: {}", p.display());
+                    anyhow::bail!("MONET_ENGINE .app bundle missing Contents/MacOS/Chromium: {}", p.display());
                 }
             }
-            BrowserEngine::ShardX => p.join("Contents").join("MacOS").join("ShardX"),
             BrowserEngine::Chrome => p.clone(),
         }
     } else {
@@ -60,16 +58,15 @@ fn resolve_shardx_engine_env(engine: BrowserEngine) -> Result<Option<PathBuf>> {
     if candidate.is_file() {
         Ok(Some(candidate))
     } else {
-        anyhow::bail!("SHARDX_ENGINE path is not an existing file: {}", candidate.display())
+        anyhow::bail!("MONET_ENGINE path is not an existing file: {}", candidate.display())
     }
 }
 
-/// Resolve the executable for `engine`. Never falls back across engines and
-/// strictly ignores `settings.browser_path` in `Chromix` and `Chrome` modes.
+/// Resolve the executable for `engine`. Never falls back across engines.
 pub fn resolve_binary_for(engine: BrowserEngine) -> Result<PathBuf> {
     match engine {
         BrowserEngine::Chromix => {
-            if let Some(env_bin) = resolve_shardx_engine_env(BrowserEngine::Chromix)? {
+            if let Some(env_bin) = resolve_chromix_engine_env(BrowserEngine::Chromix)? {
                 return Ok(env_bin);
             }
             if let Ok(pb) = crate::runtime::binary_for_engine(BrowserEngine::Chromix) {
@@ -105,40 +102,13 @@ pub fn resolve_binary_for(engine: BrowserEngine) -> Result<PathBuf> {
             }
             Ok(PathBuf::from(val.path))
         }
-        BrowserEngine::ShardX => {
-            if let Some(p) = settings::load()?.browser_path {
-                let pb = PathBuf::from(p.trim());
-                if !p.trim().is_empty() && pb.exists() {
-                    return Ok(pb);
-                }
-            }
-            if let Some(env_bin) = resolve_shardx_engine_env(BrowserEngine::ShardX)? {
-                return Ok(env_bin);
-            }
-            if let Ok(pb) = crate::runtime::binary_for_engine(BrowserEngine::ShardX) {
-                if pb.exists() {
-                    return Ok(pb);
-                }
-            }
-            #[cfg(target_os = "macos")]
-            let guess = "/Applications/ShardX.app/Contents/MacOS/ShardX";
-            #[cfg(target_os = "windows")]
-            let guess = "C:\\Program Files\\ShardX\\ShardX.exe";
-            #[cfg(target_os = "linux")]
-            let guess = "/opt/shardx/shardx";
-            let pb = PathBuf::from(guess);
-            if pb.exists() {
-                return Ok(pb);
-            }
-            anyhow::bail!("ShardBrowser browser engine not installed yet — open Settings to download, or configure Browser path manually")
-        }
     }
 }
 
 /// Why a launch is refused while the data lock (migrate.rs) is held.
-pub const LOCKED: &str = "ShardBrowser is moving or resetting its data. Try again when that finishes.";
+pub const LOCKED: &str = "MonetBrowser is moving or resetting its data. Try again when that finishes.";
 /// Why a launch that was under way stops short of starting the browser.
-pub const CANCELLED: &str = "launch cancelled: ShardBrowser is moving or resetting its data.";
+pub const CANCELLED: &str = "launch cancelled: MonetBrowser is moving or resetting its data.";
 
 /// Launches between their first step and their browser being tracked.
 static LAUNCHING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -395,8 +365,6 @@ pub struct LaunchInput {
     udd: PathBuf,
     proxy: Option<proxy::ProxyEntry>,
     extensions: Vec<PathBuf>,
-    /// The folder they live in: a new engine keeps unloaded what it holds that is not passed.
-    library: Option<PathBuf>,
     /// Their library ids, held against an update while the browser runs.
     ext_ids: Vec<String>,
     /// The space's bookmarks; the profile's folder picks its own.
@@ -407,6 +375,28 @@ pub struct LaunchInput {
     /// A team's profile: this machine's own switches must not reopen what the
     /// team keeps shut.
     team: bool,
+}
+
+/// Runs blocking work on Tokio's blocking pool, propagating `store::test_config`
+/// in tests so `config_root()` stays isolated on worker threads.
+async fn run_blocking<F, R>(f: F) -> std::result::Result<R, tokio::task::JoinError>
+where
+    F: FnOnce() -> R + Send + 'static,
+    R: Send + 'static,
+{
+    #[cfg(test)]
+    let cfg = crate::store::test_config();
+    tokio::task::spawn_blocking(move || {
+        #[cfg(test)]
+        {
+            crate::store::with_test_config(cfg, f)
+        }
+        #[cfg(not(test))]
+        {
+            f()
+        }
+    })
+    .await
 }
 
 /// Gathers what starting this profile needs from the space it lives in.
@@ -439,31 +429,16 @@ fn launch_input_for(
     // A protected profile is opened for this start only, and sealed again when its browser closes.
     let (stored, udd, sealed) = if profile::is_protected(profile_id) {
         let pw = password.ok_or_else(|| anyhow::anyhow!(crate::space::profile::PASSWORD_REQUIRED))?;
-        // For Chrome and Chromix, validate constraints on the unlocked JSON
-        // BEFORE unpacking/creating the user-data dir so a refused start
-        // never creates or seals an empty directory.
-        let (mut full, udd, open) = if engine != BrowserEngine::ShardX {
-            let (full, key) = profile::unlock_with_key(profile_id, pw)?;
-            if engine == BrowserEngine::Chrome {
-                let preview_proxy = bound_proxy(&full, profile_id, proxy::get)?;
-                validate_chrome_stored(profile_id, &full, preview_proxy.as_ref(), false)?;
-            } else {
-                validate_chromix_stored(&full)?;
-            }
-            profile::open_protected_with_key_for(profile_id, full, key, engine)?
+        // Validate constraints on the unlocked JSON BEFORE unpacking/creating the
+        // user-data dir so a refused start never creates or seals an empty directory.
+        let (full, key) = profile::unlock_with_key(profile_id, pw)?;
+        if engine == BrowserEngine::Chrome {
+            let preview_proxy = bound_proxy(&full, profile_id, proxy::get)?;
+            validate_chrome_stored(profile_id, &full, preview_proxy.as_ref(), false)?;
         } else {
-            profile::open_protected_for(profile_id, pw, engine)?
-        };
-        // Never stamp Chromium 158 UA/ClientHints onto Chromix/Chrome launches.
-        if engine == BrowserEngine::ShardX {
-            let mut value = serde_json::to_value(&full)?;
-            if crate::runtime::migrate_unlocked(&mut value) {
-                full = serde_json::from_value(value)?;
-                if let Err(e) = open.save(&full) {
-                    eprintln!("[launcher] {profile_id}: migration kept for this start only: {e:#}");
-                }
-            }
+            validate_chromix_stored(&full)?;
         }
+        let (full, udd, open) = profile::open_protected_with_key_for(profile_id, full, key, engine)?;
         (full, udd, Some(open))
     } else {
         (profile::load_raw(profile_id)?, profile::user_data_dir_for(profile_id, engine)?, None)
@@ -500,7 +475,6 @@ fn launch_input_for(
         udd,
         proxy,
         extensions,
-        library: store::extensions_dir().ok().filter(|d| d.is_dir()),
         ext_ids,
         bookmarks,
         exit,
@@ -566,9 +540,6 @@ fn opens_a_shut_door(arg: &str) -> bool {
 struct LaunchOpts<'a> {
     enable_cdp: bool,
     headless: bool,
-    sync_group: Option<&'a str>,
-    bus_port: u16,
-    bus_token: &'a str,
     /// The space a run started in: the start goes there or nowhere.
     space: Option<&'a crate::space::Ticket>,
     /// A protected profile's password (#127).
@@ -581,17 +552,17 @@ struct LaunchOpts<'a> {
 pub async fn launch_for_run(
     space: &crate::space::Ticket,
     profile_id: &str,
-    bus_port: u16,
-    bus_token: &str,
+    _bus_port: u16,
+    _bus_token: &str,
 ) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp: true, headless: false, sync_group: None, bus_port, bus_token, space: Some(space), password: None };
+    let opts = LaunchOpts { enable_cdp: true, headless: false, space: Some(space), password: None };
     launch_using(resolve_binary_for, profile_id, &opts).await
 }
 
 /// Tests' own start: no bus, no password.
 #[cfg(test)]
 pub async fn launch_profile(profile_id: &str, enable_cdp: bool, headless: bool) -> Result<LaunchOutcome> {
-    launch_profile_synced(profile_id, enable_cdp, headless, None, 0, "").await
+    launch_profile_with_bus(profile_id, enable_cdp, headless, 0, "").await
 }
 
 /// A start from the interface or the local API, with the password of a protected profile (#127).
@@ -599,25 +570,23 @@ pub async fn launch_profile_unlocked(
     profile_id: &str,
     enable_cdp: bool,
     headless: bool,
-    bus_port: u16,
-    bus_token: &str,
+    _bus_port: u16,
+    _bus_token: &str,
     password: Option<&str>,
 ) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp, headless, sync_group: None, bus_port, bus_token, space: None, password };
+    let opts = LaunchOpts { enable_cdp, headless, space: None, password };
     launch_using(resolve_binary_for, profile_id, &opts).await
 }
 
-/// As `launch_profile`, but joins the browser to a synchronisation group:
-/// every profile launched under the same `sync_group` mirrors input.
-pub async fn launch_profile_synced(
+/// Start with local bus connection (CDP / live_e2e), no password.
+pub async fn launch_profile_with_bus(
     profile_id: &str,
     enable_cdp: bool,
     headless: bool,
-    sync_group: Option<&str>,
-    bus_port: u16,
-    bus_token: &str,
+    _bus_port: u16,
+    _bus_token: &str,
 ) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp, headless, sync_group, bus_port, bus_token, space: None, password: None };
+    let opts = LaunchOpts { enable_cdp, headless, space: None, password: None };
     launch_using(resolve_binary_for, profile_id, &opts).await
 }
 
@@ -651,7 +620,7 @@ fn validate_chrome_stored(
     }
     if stored.config.get("webrtc").and_then(|v| v.as_str()) == Some("block") {
         anyhow::bail!(
-            "Google Chrome cannot enforce WebRTC \"block\" policy — switch Browser engine to ShardX in Settings or change WebRTC mode to \"tcp_only\" or \"auto\"."
+            "Google Chrome cannot enforce WebRTC \"block\" policy — change WebRTC mode to \"tcp_only\" or \"auto\"."
         );
     }
     Ok(())
@@ -660,7 +629,7 @@ fn validate_chrome_stored(
 fn validate_chromix_stored(stored: &profile::StoredProfile) -> Result<()> {
     if stored.config.get("webrtc").and_then(|v| v.as_str()) == Some("block") {
         anyhow::bail!(
-            "Chromix cannot enforce WebRTC \"block\" policy — switch Browser engine to ShardX in Settings or change WebRTC mode to \"tcp_only\" or \"auto\"."
+            "Chromix cannot enforce WebRTC \"block\" policy — change WebRTC mode to \"tcp_only\" or \"auto\"."
         );
     }
     Ok(())
@@ -676,7 +645,6 @@ fn validate_launch_for_engine(input: &LaunchInput) -> Result<()> {
             input.team,
         ),
         BrowserEngine::Chromix => validate_chromix_stored(&input.stored),
-        BrowserEngine::ShardX => Ok(()),
     }
 }
 
@@ -752,7 +720,7 @@ async fn launch_using(
             if engine == BrowserEngine::Chromix {
                 let mig_id = profile_id.to_string();
                 let mig_pw = opts.password.map(str::to_string);
-                tokio::task::spawn_blocking(move || {
+                run_blocking(move || {
                     let preview = if profile::is_protected(&mig_id) {
                         let pw = mig_pw
                             .as_deref()
@@ -768,7 +736,7 @@ async fn launch_using(
                 .map_err(|e| anyhow::anyhow!("migration task panicked: {e}"))??;
             }
             let pw = opts.password.map(str::to_string);
-            let mut input = tokio::task::spawn_blocking(move || {
+            let mut input = run_blocking(move || {
                 launch_input_for(engine, &start, cookies.as_ref(), pw.as_deref())
             })
             .await
@@ -807,7 +775,6 @@ async fn team_input(engine: BrowserEngine, team: &str, start: &Granted<Start>, c
         udd: opened.udd,
         proxy: opened.proxy,
         extensions,
-        library: Some(opened.ext).filter(|d| d.is_dir()),
         // Unpacked into the team copy, not the library.
         ext_ids: Vec::new(),
         bookmarks: bookmarks::for_start(team, id).await,
@@ -820,14 +787,12 @@ async fn team_input(engine: BrowserEngine, team: &str, start: &Granted<Start>, c
 /// A launch with an engine of the test's own.
 #[cfg(test)]
 pub(crate) async fn launch_with(engine: PathBuf, profile_id: &str, enable_cdp: bool) -> Result<LaunchOutcome> {
-    let opts = LaunchOpts { enable_cdp, headless: false, sync_group: None, bus_port: 0, bus_token: "", space: None, password: None };
+    let opts = LaunchOpts { enable_cdp, headless: false, space: None, password: None };
     launch_using(|_| Ok(engine), profile_id, &opts).await
 }
 
 /// What the command line is made from once the slow steps are done.
 struct Ready<'a> {
-    fp_file: &'a Path,
-    icon: Option<&'a Path>,
     /// The profile as the engine reads it: no `_meta`, "auto" resolved.
     raw: &'a serde_json::Map<String, serde_json::Value>,
     proxy_udp_ok: bool,
@@ -835,10 +800,6 @@ struct Ready<'a> {
     use_real_screen: bool,
     /// Linux with an X display, where windows are pinned to X11.
     x11: bool,
-    /// The engine loads --load-extension under Enhanced Safe Browsing too (patch 0092).
-    ext_alone: bool,
-    /// The proxy has a change-IP link and the launch has the bus (#162).
-    change_ip: bool,
     /// Loopback HTTP/HTTPS proxy relay URL when Chromix runs with authenticated HTTP/HTTPS proxy.
     proxy_relay_url: Option<&'a str>,
     is_macos: bool,
@@ -846,13 +807,6 @@ struct Ready<'a> {
 
 async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) -> Result<LaunchOutcome> {
     let engine = input.engine;
-    // Read off the ShardX engine binary while the proxy is probed; once per engine version.
-    let ext_alone = (engine == BrowserEngine::ShardX
-        && (!input.extensions.is_empty() || input.library.is_some()))
-    .then(|| {
-        let bin = bin.to_path_buf();
-        tokio::task::spawn_blocking(move || crate::runtime::engine_loads_extensions_alone(&bin))
-    });
     // Live UDP probe; QUIC/WebRTC gating uses current capability not stale cache.
     let proxy_udp_ok = if let Some(p) = input.proxy.as_ref() {
         if matches!(p.kind, proxy::ProxyKind::Socks5) {
@@ -929,34 +883,27 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
         }
     }
 
-    let fp_file = input.udd.join("fingerprint.json");
-    if engine == BrowserEngine::ShardX {
-        let json = serde_json::to_string(&raw).context("serialize profile")?;
-        // Pass fingerprint by file path — inline JSON overflows Windows' 32767-char CreateProcess limit.
-        std::fs::write(&fp_file, &json).context("write fingerprint.json")?;
-    } else {
-        // Chromium 157/158 may ignore `--force-webrtc-ip-handling-policy`, so sync
-        // `webrtc.ip_handling_policy` into `<udd>/Default/Preferences` (and clear stale
-        // `disable_non_proxied_udp` when a profile switches back to unrestricted `auto`).
-        let webrtc_mode = raw.get("webrtc").and_then(|v| v.as_str()).unwrap_or("auto");
-        let disable_non_proxied_udp = needs_webrtc_disable_non_proxied_udp(
-            engine,
-            input.proxy.is_some(),
-            proxy_udp_ok,
-            webrtc_mode,
-        );
-        let prefs_udd = input.udd.clone();
-        tokio::task::spawn_blocking(move || {
-            sync_chrome_webrtc_preferences(&prefs_udd, disable_non_proxied_udp)
-        })
-        .await
-        .map_err(|e| anyhow::anyhow!("WebRTC prefs task panicked: {e}"))?
-        .context("write WebRTC preferences")?;
-    }
+    // Chromium 157 may ignore `--force-webrtc-ip-handling-policy`, so sync
+    // `webrtc.ip_handling_policy` into `<udd>/Default/Preferences` (and clear stale
+    // `disable_non_proxied_udp` when a profile switches back to unrestricted `auto`).
+    let webrtc_mode = raw.get("webrtc").and_then(|v| v.as_str()).unwrap_or("auto");
+    let disable_non_proxied_udp = needs_webrtc_disable_non_proxied_udp(
+        engine,
+        input.proxy.is_some(),
+        proxy_udp_ok,
+        webrtc_mode,
+    );
+    let prefs_udd = input.udd.clone();
+    run_blocking(move || {
+        sync_chrome_webrtc_preferences(&prefs_udd, disable_non_proxied_udp)
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!("WebRTC prefs task panicked: {e}"))?
+    .context("write WebRTC preferences")?;
 
     if engine != BrowserEngine::Chrome {
         let key_udd = input.udd.clone();
-        if let Err(e) = tokio::task::spawn_blocking(move || {
+        if let Err(e) = run_blocking(move || {
             crate::space::local::cookies::ensure_os_crypt_key(&key_udd)
         })
         .await
@@ -978,32 +925,6 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
             eprintln!("[launcher] widevine pre-warm skipped: {e}");
         }
     }
-
-    // Per-profile window icon (ShardX only). A failure here is cosmetic, never fatal.
-    let icon = if engine == BrowserEngine::ShardX {
-        let color = input.stored.meta.color.clone().filter(|c| !c.trim().is_empty());
-        match crate::runtime::runtime_dir().and_then(|dir| {
-            if cfg!(test) {
-                anyhow::bail!("no icons in tests");
-            }
-            let name = input
-                .stored
-                .config
-                .get("name")
-                .and_then(|v| v.as_str())
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or(&input.profile_id);
-            crate::profile_icon::ensure_icon(&dir, name, color.as_deref())
-        }) {
-            Ok(path) => Some(path),
-            Err(e) => {
-                eprintln!("[launcher] profile icon unavailable: {e:#}");
-                None
-            }
-        }
-    } else {
-        None
-    };
 
     // Folder bookmarks, written before the browser reads the file: the space's
     // own, so this machine's are never written into a team's profile.
@@ -1031,10 +952,6 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
     } else {
         None
     };
-    let ext_alone = match ext_alone {
-        Some(asked) => asked.await.unwrap_or(false),
-        None => false,
-    };
 
     let mut proxy_relay: Option<crate::proxy_relay::ProxyRelayHandle> = None;
     let mut chromix_socks5_auth: Option<String> = None;
@@ -1054,31 +971,20 @@ async fn start_browser(bin: &Path, input: LaunchInput, opts: &LaunchOpts<'_>) ->
     }
     let proxy_relay_url = proxy_relay.as_ref().map(|h| h.proxy_url());
 
-    let change_ip = (engine == BrowserEngine::ShardX && opts.bus_port != 0)
-        .then(|| change_ip_link(&input))
-        .flatten();
     let args = command_line(
         &input,
         &Ready {
-            fp_file: &fp_file,
-            icon: icon.as_deref(),
             raw: &raw,
             proxy_udp_ok,
             proxy_public_ip: proxy_public_ip.as_deref(),
             use_real_screen,
             x11: cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_some(),
-            ext_alone,
-            change_ip: change_ip.is_some(),
             proxy_relay_url: proxy_relay_url.as_deref(),
             is_macos: cfg!(target_os = "macos"),
         },
         opts,
         &s,
     );
-    match change_ip {
-        Some(proxy_id) => remember_change_ip(&input.profile_id, proxy_id),
-        None => forget_change_ip(&input.profile_id),
-    }
     let LaunchInput { profile_id, udd, exit, cdp: enable_cdp, ext_ids, .. } = input;
     let remote = exit.session();
     // A team's profile has no launch count of its own here.
@@ -1163,51 +1069,14 @@ fn engine_config(stored: &profile::StoredProfile) -> serde_json::Map<String, ser
     raw
 }
 
-/// The engine's command line, in the order the switches have always gone.
-/// The proxy a launch runs on, when it has a change-IP link (#162).
-fn change_ip_link(input: &LaunchInput) -> Option<String> {
-    input.proxy.as_ref().filter(|p| proxy::rotation_get(&p.id).is_some()).map(|p| p.id.clone())
-}
-
-/// The proxy each running profile was started on, with the space's edition then: what its
-/// browser's "Change IP" acts on. A switch of space since makes the ticket refuse.
-static CHANGE_IP: std::sync::Mutex<Option<std::collections::HashMap<String, (String, u64)>>> =
-    std::sync::Mutex::new(None);
-
-fn remember_change_ip(profile_id: &str, proxy_id: String) {
-    let epoch = crate::space::Ticket::now().epoch();
-    let mut g = CHANGE_IP.lock().unwrap();
-    g.get_or_insert_with(Default::default).insert(profile_id.to_string(), (proxy_id, epoch));
-}
-
-fn forget_change_ip(profile_id: &str) {
-    if let Some(m) = CHANGE_IP.lock().unwrap().as_mut() {
-        m.remove(profile_id);
-    }
-}
-
-/// The answer to a browser's {"change_ip":true}, as the line the bus sends back: the same
-/// change the proxy's Change IP button makes, with its permission, then the browser is told
-/// to drop its open connections so the next request leaves through the new IP.
-pub async fn change_ip_from_browser(profile_id: &str) -> serde_json::Value {
-    let target = CHANGE_IP.lock().unwrap().as_ref().and_then(|m| m.get(profile_id).cloned());
-    let outcome: Result<String> = async {
-        let (proxy_id, epoch) =
-            target.ok_or_else(|| anyhow::anyhow!("this profile was not started on a proxy with a Change IP link"))?;
-        let t = crate::space::ticket(Some(epoch)).map_err(|e| anyhow::anyhow!(e.to_string()))?;
-        let out = proxy::change_ip(crate::space::Door("proxy_change_ip"), &t, &proxy_id).await?;
-        crate::notify_store_changed("proxies");
-        match (out.changed, out.after) {
-            (true, Some(after)) => Ok(after.ip),
-            (_, Some(after)) => anyhow::bail!("the provider answered, but the IP is still {}", after.ip),
-            (_, None) => anyhow::bail!("the provider answered, but the new IP could not be read"),
+/// Browser in-process Change IP is no longer wired on Chromix.
+pub async fn change_ip_from_browser(_profile_id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "change_ip_result": {
+            "ok": false,
+            "error": "this profile was not started on a proxy with a Change IP link"
         }
-    }
-    .await;
-    match outcome {
-        Ok(ip) => serde_json::json!({ "reconnect": true, "change_ip_result": { "ok": true, "ip": ip } }),
-        Err(e) => serde_json::json!({ "change_ip_result": { "ok": false, "error": format!("{e:#}") } }),
-    }
+    })
 }
 
 fn arg_flag_name(arg: &str) -> Option<String> {
@@ -1257,7 +1126,7 @@ fn filter_chromix_extra_args(args: Vec<String>, has_proxy: bool) -> Vec<String> 
     strip_filtered_flags(args, |name| {
         name == "user-data-dir"
             || name == "fingerprint-profile"
-            || name.starts_with("shardx-")
+            || name.starts_with("monet-")
             || has_proxy && (name.starts_with("proxy-") || name == "no-proxy-server")
     })
 }
@@ -1268,7 +1137,7 @@ fn filter_chrome_extra_args(args: Vec<String>) -> Vec<String> {
             || name.starts_with("proxy-")
             || name == "no-proxy-server"
             || name == "fingerprint-profile"
-            || name.starts_with("shardx-")
+            || name.starts_with("monet-")
     })
 }
 
@@ -1321,7 +1190,6 @@ fn needs_webrtc_disable_non_proxied_udp(
                 || webrtc_mode == "block"
                 || (has_proxy && !proxy_udp_ok)
         }
-        BrowserEngine::ShardX => false,
     }
 }
 
@@ -1492,7 +1360,7 @@ fn chromix_brand_version(raw: &serde_json::Map<String, serde_json::Value>, brand
         .map(str::trim)
         .filter(|v| !v.is_empty());
     match saved {
-        // Never stamp a mismatched Chrome major (e.g. ShardX 158) onto Chromix 157.
+        // Never stamp a mismatched Chrome major (e.g. 158) onto Chromix 157.
         Some(v) if brand == "Chrome" && v.split('.').next() != Some(chromix_major) => chromix_ver,
         Some(v) => v.to_string(),
         None => chromix_ver,
@@ -1506,7 +1374,6 @@ fn command_line(
     s: &settings::Settings,
 ) -> Vec<String> {
     match input.engine {
-        BrowserEngine::ShardX => command_line_shardx(input, ready, opts, s),
         BrowserEngine::Chromix => command_line_chromix(input, ready, opts, s),
         BrowserEngine::Chrome => command_line_chrome(input, ready, opts, s),
     }
@@ -1827,180 +1694,6 @@ fn command_line_chrome(
     args
 }
 
-fn command_line_shardx(
-    input: &LaunchInput,
-    ready: &Ready,
-    opts: &LaunchOpts,
-    s: &settings::Settings,
-) -> Vec<String> {
-    let mut args: Vec<String> = Vec::new();
-    args.push(format!("--fingerprint-profile={}", ready.fp_file.display()));
-    args.push(format!("--user-data-dir={}", input.udd.display()));
-    if let Some(icon) = ready.icon {
-        args.push(format!("--shardx-profile-icon={}", icon.display()));
-    }
-    // Turned off in Settings, no name in the omnibox or the window title (#126). Otherwise
-    // the same accent behind the omnibox pill, so the icon and the window never disagree
-    // about a profile's colour; left off for "auto", which keeps the toolbar colour.
-    if !s.show_profile_name {
-        args.push("--shardx-hide-profile-name".into());
-    } else if let Some(c) = input.stored.meta.color.as_deref().filter(|c| !c.trim().is_empty()) {
-        args.push(format!("--shardx-profile-pill-color={c}"));
-    }
-    args.push("--no-first-run".into());
-
-    // An older engine drops --load-extension under Enhanced Safe Browsing and needs the same
-    // list as --disable-extensions-except, which also hides the profile's own extensions.
-    if !input.extensions.is_empty() {
-        let joined = input
-            .extensions
-            .iter()
-            .map(|p| p.display().to_string())
-            .collect::<Vec<_>>()
-            .join(",");
-        // A team's profile keeps the list: adding an extension there takes the Cookies right.
-        if !ready.ext_alone || input.team {
-            args.push(format!("--disable-extensions-except={joined}"));
-        }
-        args.push(format!("--load-extension={joined}"));
-    }
-    // A new engine keeps unloaded what the library holds but this start does not pass.
-    if let Some(lib) = input.library.as_ref().filter(|_| ready.ext_alone) {
-        args.push(format!("--shardx-extension-library={}", lib.display()));
-    }
-
-    // Disable WebGPU when profile omits `webgpu` (matches real Linux Chrome).
-    let webgpu_present = ready.raw.get("webgpu").map(|v| !v.is_null()).unwrap_or(false);
-    if !webgpu_present {
-        args.push("--disable-features=WebGPU".into());
-    }
-
-    // Interactive launches: suppress the crash bubble. Restoring the session is
-    // the browser's own "On startup" setting — forcing it here overrode it.
-    if !opts.headless && !input.cdp {
-        args.push("--hide-crash-restore-bubble".into());
-    }
-
-    if let Some(p) = input.proxy.as_ref() {
-        args.push(format!("--proxy-server={}", p.to_proxy_server_arg()));
-
-        // QUIC: enable only when proxy UDP relay verified; rely on Alt-Svc upgrade path.
-        if ready.proxy_udp_ok {
-            args.push("--enable-quic".into());
-            eprintln!(
-                "[launcher] QUIC enabled (Alt-Svc upgrade path): proxy {} UDP relay verified",
-                p.host
-            );
-        } else {
-            args.push("--disable-quic".into());
-            eprintln!("[launcher] QUIC disabled: proxy {} has no working UDP relay", p.host);
-        }
-    }
-
-    // WebRTC IP policy: block / tcp_only / auto (auto = relay if UDP, else tcp_only).
-    let webrtc_mode = ready.raw.get("webrtc").and_then(|v| v.as_str()).unwrap_or("auto");
-    match webrtc_mode {
-        "block" => {
-            args.push("--force-webrtc-ip-handling-policy=disable_non_proxied_udp".into());
-            args.push("--shardx-webrtc-policy=block".into());
-            eprintln!("[launcher] WebRTC blocked (servers stripped, relay-only, UDP off)");
-        }
-        "tcp_only" => {
-            args.push("--force-webrtc-ip-handling-policy=disable_non_proxied_udp".into());
-            args.push("--shardx-webrtc-policy=tcp_only".into());
-            if let Some(ip) = ready.proxy_public_ip {
-                args.push(format!("--shardx-webrtc-public-ip={ip}"));
-            }
-            eprintln!("[launcher] WebRTC: TCP-only (UDP off, TURN over TCP through the proxy)");
-        }
-        _ => {
-            if input.proxy.is_none() {
-                // No proxy bound — let WebRTC use the host network natively
-                // (real IP shows in ICE candidates, which is what the user wants
-                // when they explicitly didn't bind a proxy).
-                eprintln!("[launcher] WebRTC auto -> native (no proxy bound)");
-            } else if !ready.proxy_udp_ok {
-                args.push("--force-webrtc-ip-handling-policy=disable_non_proxied_udp".into());
-                args.push("--shardx-webrtc-policy=tcp_only".into());
-                if let Some(ip) = ready.proxy_public_ip {
-                    args.push(format!("--shardx-webrtc-public-ip={ip}"));
-                }
-                eprintln!("[launcher] WebRTC auto -> TCP-only (no proxied UDP available)");
-            } else {
-                eprintln!("[launcher] WebRTC auto -> through proxy UDP relay");
-            }
-        }
-    }
-
-    // Screen resolution mode: presence-only switch to use host monitor. The
-    // setting is there for macOS profiles; a profile whose resolution the
-    // operator chose is left alone, or the switch would wipe exactly the
-    // screen they asked for.
-    if ready.use_real_screen {
-        args.push("--shardx-real-screen".into());
-    }
-
-    // The bus is the process's link to the launcher, not the group's — the page
-    // helper reports over it on launches that belong to no group at all.
-    if opts.bus_port != 0 {
-        args.push(format!("--shardx-bus=127.0.0.1:{}", opts.bus_port));
-        args.push(format!("--shardx-bus-token={}", opts.bus_token));
-        args.push(format!("--shardx-sync-profile={}", input.profile_id));
-    }
-    if let Some(group) = opts.sync_group {
-        args.push(format!("--shardx-sync-group={group}"));
-    }
-    if s.helper_enabled {
-        // In a group too: the fill travels as a command, not as input, so each
-        // window fills with its own generated person.
-        args.push("--shardx-helper".into());
-    }
-    if s.camera_enabled {
-        // No value — the picture is chosen in the running browser. Without the
-        // switch the machine's own camera answers.
-        args.push("--shardx-camera".into());
-    }
-    // #162: "Change IP" in the browser, and its shortcut, only when the proxy this profile runs
-    // on has the provider's link. The browser asks over the bus; the launcher does the change.
-    if ready.change_ip {
-        args.push("--shardx-change-ip".into());
-        if let Some(key) = s.change_ip_hotkey.as_deref().map(str::trim).filter(|k| !k.is_empty()) {
-            args.push(format!("--shardx-change-ip-key={key}"));
-        }
-    }
-
-    if input.cdp {
-        args.push("--remote-debugging-port=0".into());
-        args.push("--remote-allow-origins=*".into());
-        // Gates the Motion domain, which every automated click and keystroke goes
-        // through. Free when unused: it is absent from Schema.getDomains and /json/protocol.
-        args.push("--shardx-automation".into());
-    }
-
-    if opts.headless {
-        args.push("--headless=new".into());
-    }
-
-    let extra = settings::parse_extra_args(&s.extra_args);
-    let extra = if input.team { team_extra_args(extra) } else { extra };
-
-    // Pin X11 (XWayland under Wayland): a Wayland client may not place its own windows,
-    // so SetBounds moves nothing. Not without DISPLAY — forcing x11 then opens no window.
-    if ready.x11 && !extra.iter().any(|a| a.starts_with("--ozone-platform")) {
-        args.push("--ozone-platform=x11".into());
-    }
-
-    // Answer media questions the Android way. Gated on the profile claiming a phone
-    // as well as on the setting: the flag does nothing in the engine on a desktop one.
-    if input.stored.meta.android_media && profile::claims_mobile(&input.stored.config) {
-        args.push("--shardx-android-media".into());
-    }
-
-    // Operator's own switches, last so they win a repeat.
-    args.extend(extra);
-    args
-}
-
 /// How long a launch waits for the browser to publish its debugging port. Six
 /// seconds was not enough for a cold start on Windows with a large profile.
 const CDP_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
@@ -2283,7 +1976,6 @@ async fn ensure_widevine(proxy: Option<&proxy::ProxyEntry>, engine: BrowserEngin
                     .unwrap_or_else(|| crate::runtime::CHROMIX_VERSION.to_string())
             })
         }
-        BrowserEngine::ShardX => crate::runtime::engine_version(),
         BrowserEngine::Chrome => return,
     };
     let (Ok(cache), Some(chrome)) = (crate::store::widevine_cache_dir(), chrome_ver) else {
@@ -2453,9 +2145,9 @@ mod tests {
         let _serial = crate::migrate::serial();
         assert!(crate::migrate::hold());
         let plain = super::launch_profile("any", true, false).await;
-        let synced = super::launch_profile_synced("any", false, false, Some("g"), 0, "").await;
+        let with_bus = super::launch_profile_with_bus("any", false, false, 0, "").await;
         crate::migrate::release();
-        for r in [plain, synced] {
+        for r in [plain, with_bus] {
             assert_eq!(r.err().map(|e| e.to_string()).as_deref(), Some(super::LOCKED));
         }
     }
@@ -2719,11 +2411,10 @@ mod tests {
         let stored: crate::space::profile::StoredProfile = serde_json::from_value(stored).unwrap();
         LaunchInput {
             profile_id: stored.meta.id.clone(),
-            engine: super::BrowserEngine::ShardX,
-            udd: PathBuf::from(format!("/data/user-data/{}", stored.meta.id)),
+            engine: super::BrowserEngine::Chromix,
+            udd: PathBuf::from(format!("/data/user-data-chromix/{}", stored.meta.id)),
             proxy: proxy.map(|p| serde_json::from_value(p).unwrap()),
             extensions: stored.meta.extensions.iter().map(|id| PathBuf::from(format!("/data/extensions/{id}"))).collect(),
-            library: Some(PathBuf::from("/data/extensions")),
             ext_ids: Vec::new(),
             bookmarks: Vec::new(),
             exit: if stored.meta.temporary { ExitHook::Temporary } else { ExitHook::Local },
@@ -2737,209 +2428,27 @@ mod tests {
         crate::settings::Settings { helper_enabled: true, camera_enabled: true, show_profile_name: true, ..Default::default() }
     }
 
-    /// As launched on an engine from before patch 0092's second part.
     fn argv(input: &LaunchInput, opts: &LaunchOpts, s: &crate::settings::Settings) -> Vec<String> {
-        argv_on(false, input, opts, s)
-    }
-
-    fn argv_on(ext_alone: bool, input: &LaunchInput, opts: &LaunchOpts, s: &crate::settings::Settings) -> Vec<String> {
         let mut raw = input.stored.config.clone();
         raw.remove("_meta");
-        // Spelled out rather than joined, so the snapshot reads the same on Windows.
-        let fp = PathBuf::from(format!("{}/fingerprint.json", input.udd.display()));
-        let icon = PathBuf::from(format!("/runtime/profile-icons/{}.png", input.profile_id));
         let ready = Ready {
-            fp_file: &fp,
-            icon: Some(&icon),
             raw: &raw,
             proxy_udp_ok: false,
             proxy_public_ip: None,
             use_real_screen: false,
             x11: false,
-            ext_alone,
-            change_ip: false,
             proxy_relay_url: None,
             is_macos: cfg!(target_os = "macos"),
         };
         command_line(input, &ready, opts, s)
     }
 
-    /// #162: the in-browser Change IP and its shortcut, only for a proxy with a change-IP link.
-    #[test]
-    fn a_proxy_with_a_change_ip_link_gets_the_button_and_its_shortcut() {
-        let p = input(json!({ "_meta": { "id": "p9", "rev": 1 }, "name": "Rotating" }), None);
-        let raw = p.stored.config.clone();
-        let fp = PathBuf::from("/fp.json");
-        let ready = |change_ip| Ready {
-            fp_file: &fp,
-            icon: None,
-            raw: &raw,
-            proxy_udp_ok: false,
-            proxy_public_ip: None,
-            use_real_screen: false,
-            x11: false,
-            ext_alone: false,
-            change_ip,
-            proxy_relay_url: None,
-            is_macos: cfg!(target_os = "macos"),
-        };
-        let s = crate::settings::Settings { change_ip_hotkey: Some(" Ctrl+Shift+U ".into()), ..settings() };
-        let on = command_line(&p, &ready(true), &UI, &s);
-        assert!(on.contains(&"--shardx-change-ip".to_string()));
-        assert!(on.contains(&"--shardx-change-ip-key=Ctrl+Shift+U".to_string()));
-        let no_key = command_line(&p, &ready(true), &UI, &settings());
-        assert!(no_key.contains(&"--shardx-change-ip".to_string()));
-        assert!(!no_key.iter().any(|a| a.starts_with("--shardx-change-ip-key")));
-        let off = command_line(&p, &ready(false), &UI, &s);
-        assert!(!off.iter().any(|a| a.starts_with("--shardx-change-ip")));
-    }
-
-    const UI: LaunchOpts = LaunchOpts { enable_cdp: false, headless: false, sync_group: None, bus_port: 4242, bus_token: "tok", space: None, password: None };
-
-    /// What the engine was started with before the launch was split up, for
-    /// an ordinary profile started from the list. It must not move.
-    #[test]
-    fn a_plain_profile_starts_with_the_same_command_line() {
-        let p = input(
-            json!({ "_meta": { "id": "p1", "rev": 1, "color": "#3366ff" }, "name": "Plain",
-                    "screen": { "width": 1920, "height": 1080 } }),
-            None,
-        );
-        assert_eq!(
-            argv(&p, &UI, &settings()),
-            [
-                "--fingerprint-profile=/data/user-data/p1/fingerprint.json",
-                "--user-data-dir=/data/user-data/p1",
-                "--shardx-profile-icon=/runtime/profile-icons/p1.png",
-                "--shardx-profile-pill-color=#3366ff",
-                "--no-first-run",
-                "--disable-features=WebGPU",
-                "--hide-crash-restore-bubble",
-                "--shardx-bus=127.0.0.1:4242",
-                "--shardx-bus-token=tok",
-                "--shardx-sync-profile=p1",
-                "--shardx-helper",
-                "--shardx-camera",
-            ]
-        );
-    }
-
-    /// #126: off in Settings, the engine is told to show no name, and the pill colour goes too.
-    #[test]
-    fn the_profile_name_can_be_hidden() {
-        let p = input(json!({ "_meta": { "id": "p3", "rev": 1, "color": "#3366ff" }, "name": "Hidden" }), None);
-        let s = crate::settings::Settings { show_profile_name: false, ..settings() };
-        let args = argv(&p, &UI, &s);
-        assert!(args.iter().any(|a| a == "--shardx-hide-profile-name"));
-        assert!(!args.iter().any(|a| a.starts_with("--shardx-profile-pill-color")));
-    }
-
-    /// The same for an automated start behind a proxy, with everything else on.
-    #[test]
-    fn an_automated_start_keeps_its_command_line() {
-        let mut p = input(
-            json!({ "_meta": { "id": "p2", "rev": 1, "extensions": ["e1", "e2"], "android_media": true },
-                    "name": "Phone", "webrtc": "tcp_only", "webgpu": { "vendor": "x" },
-                    "client_hints": { "mobile": true } }),
-            Some(json!({ "id": "x1", "name": "x", "kind": "http", "host": "127.0.0.1", "port": 9,
-                         "username": "u s", "password": "p@ss" })),
-        );
-        p.cdp = true;
-        let opts = LaunchOpts { enable_cdp: true, headless: true, sync_group: Some("grp"), bus_port: 4243, bus_token: "tok2", space: None, password: None };
-        let s = crate::settings::Settings { extra_args: "--lang=de".into(), ..settings() };
-        assert_eq!(
-            argv(&p, &opts, &s),
-            [
-                "--fingerprint-profile=/data/user-data/p2/fingerprint.json",
-                "--user-data-dir=/data/user-data/p2",
-                "--shardx-profile-icon=/runtime/profile-icons/p2.png",
-                "--no-first-run",
-                "--disable-extensions-except=/data/extensions/e1,/data/extensions/e2",
-                "--load-extension=/data/extensions/e1,/data/extensions/e2",
-                "--proxy-server=http://u%20s:p%40ss@127.0.0.1:9",
-                "--disable-quic",
-                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-                "--shardx-webrtc-policy=tcp_only",
-                "--shardx-bus=127.0.0.1:4243",
-                "--shardx-bus-token=tok2",
-                "--shardx-sync-profile=p2",
-                "--shardx-sync-group=grp",
-                "--shardx-helper",
-                "--shardx-camera",
-                "--remote-debugging-port=0",
-                "--remote-allow-origins=*",
-                "--shardx-automation",
-                "--headless=new",
-                "--shardx-android-media",
-                "--lang=de",
-            ]
-        );
-    }
-
-    /// Asked of the engine binary: a new engine gets no except-list (it hides the profile's
-    /// own Web Store extensions), an old one keeps it, and nothing else on the line moves.
-    #[test]
-    fn only_an_old_engine_gets_the_except_list() {
-        let p = input(json!({ "_meta": { "id": "p5", "rev": 1, "extensions": ["e1", "e2"] } }), None);
-        let except = "--disable-extensions-except=/data/extensions/e1,/data/extensions/e2";
-        let dir = std::env::temp_dir().join(format!("shardx-launch-ext-alone-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let engine = |name: &str, code: &[u8]| {
-            let bin = dir.join(name).join("chrome");
-            std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
-            std::fs::write(&bin, [&[0u8; 64][..], code, &[0u8; 64][..]].concat()).unwrap();
-            crate::runtime::engine_loads_extensions_alone(&bin)
-        };
-        let old = engine("old", b"shardx_command_line_version");
-        let new = engine("new", b"shardx-engine:load-extension-past-gates");
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(!old && new);
-
-        let on_old = argv_on(old, &p, &UI, &settings());
-        let on_new = argv_on(new, &p, &UI, &settings());
-        assert!(on_old.iter().any(|a| a == except), "{on_old:?}");
-        assert!(!on_old.iter().any(|a| a.starts_with("--shardx-extension-library")), "{on_old:?}");
-        assert!(!on_new.iter().any(|a| a.starts_with("--disable-extensions")), "{on_new:?}");
-        // The except-list gives way to the library, right after the extensions.
-        let mut want: Vec<String> = on_old.into_iter().filter(|a| a != except).collect();
-        let at = want.iter().position(|a| a == "--load-extension=/data/extensions/e1,/data/extensions/e2").unwrap();
-        want.insert(at + 1, "--shardx-extension-library=/data/extensions".into());
-        assert_eq!(on_new, want);
-    }
-
-    /// A team's profile keeps the except-list on a new engine too: there an extension of
-    /// one's own would come in past the Cookies right.
-    #[test]
-    fn a_team_profile_keeps_the_except_list_on_a_new_engine() {
-        let mut p = input(json!({ "_meta": { "id": "p6", "rev": 1, "extensions": ["e1"] } }), None);
-        p.team = true;
-        let on_new = argv_on(true, &p, &UI, &settings());
-        for want in [
-            "--disable-extensions-except=/data/extensions/e1",
-            "--load-extension=/data/extensions/e1",
-            "--shardx-extension-library=/data/extensions",
-        ] {
-            assert!(on_new.iter().any(|a| a == want), "{want} missing from {on_new:?}");
-        }
-    }
-
-    /// With nothing to load, a new engine still gets the library: what an old engine left
-    /// there stays unloaded. An old engine, or no library, gets nothing.
-    #[test]
-    fn a_new_engine_gets_the_library_even_with_no_extensions() {
-        let mut p = input(json!({ "_meta": { "id": "p7", "rev": 1 } }), None);
-        let ext = |argv: Vec<String>| -> Vec<String> {
-            argv.into_iter().filter(|a| a.contains("extension")).collect()
-        };
-        assert_eq!(ext(argv_on(true, &p, &UI, &settings())), ["--shardx-extension-library=/data/extensions"]);
-        assert!(ext(argv_on(false, &p, &UI, &settings())).is_empty());
-        p.library = None;
-        assert!(ext(argv_on(true, &p, &UI, &settings())).is_empty());
-    }
+    const UI: LaunchOpts = LaunchOpts { enable_cdp: false, headless: false, space: None, password: None };
 
     /// Debugging follows the Cookies pass the input was made with, not the ask.
     #[test]
     fn no_debugging_port_without_a_cookies_pass() {
+        let _root = crate::store::test_root("launch-no-cdp");
         let p = input(json!({ "_meta": { "id": "p3" } }), None);
         let asked = LaunchOpts { enable_cdp: true, ..UI };
         assert!(!argv(&p, &asked, &settings()).iter().any(|a| a.starts_with("--remote-debugging")));
@@ -2973,6 +2482,7 @@ mod tests {
         assert_eq!(kept, ["--lang=de", "--disable-gpu", "--user-data-directory=kept", "--ozone-platform=wayland"]);
 
         // Applied only to a team's profile; this machine's own keep every switch.
+        let _root = crate::store::test_root("launch-team-switches");
         let s = crate::settings::Settings { extra_args: "--remote-debugging-port=9222 --lang=de".into(), ..settings() };
         let mut p = input(json!({ "_meta": { "id": "p4" } }), None);
         assert!(argv(&p, &UI, &s).contains(&"--remote-debugging-port=9222".to_string()));
@@ -3130,19 +2640,19 @@ mod tests {
         let dir = crate::store::profiles_dir().unwrap();
         let body = json!({ "_meta": { "id": "lp-1" }, "name": "Locked", "notes": "notes-marker-9" });
         std::fs::write(dir.join("lp-1.json"), body.to_string()).unwrap();
-        let udd = crate::store::user_data_root().unwrap().join("lp-1");
+        let udd = crate::store::user_data_dir_for("lp-1", super::BrowserEngine::Chromix).unwrap();
         std::fs::create_dir_all(udd.join("Default")).unwrap();
         std::fs::write(udd.join("Default/Cookies"), b"jar").unwrap();
         crate::space::profile::protect("lp-1", "eight chars").unwrap();
         assert!(!udd.exists());
         let start = || crate::space::perm::start("lp-1").unwrap();
 
-        let refused = super::launch_input_for(super::BrowserEngine::ShardX, &start(), None, None).err().unwrap().to_string();
+        let refused = super::launch_input_for(super::BrowserEngine::Chromix, &start(), None, None).err().unwrap().to_string();
         assert_eq!(refused, crate::space::profile::PASSWORD_REQUIRED);
-        assert!(super::launch_input_for(super::BrowserEngine::ShardX, &start(), None, Some("not it at all")).is_err());
+        assert!(super::launch_input_for(super::BrowserEngine::Chromix, &start(), None, Some("not it at all")).is_err());
         assert!(!udd.exists(), "a refused start opens nothing");
 
-        let input = super::launch_input_for(super::BrowserEngine::ShardX, &start(), None, Some("eight chars")).unwrap();
+        let input = super::launch_input_for(super::BrowserEngine::Chromix, &start(), None, Some("eight chars")).unwrap();
         assert!(matches!(input.exit, ExitHook::Sealed(_)));
         assert_eq!(input.udd, udd);
         assert_eq!(std::fs::read(udd.join("Default/Cookies")).unwrap(), b"jar");
@@ -3192,7 +2702,7 @@ mod tests {
     }
 
     #[test]
-    fn chromix_command_line_translates_fingerprint_and_omits_shardx_flags() {
+    fn chromix_command_line_translates_fingerprint_and_omits_internal_flags() {
         let _root = crate::store::test_root("chromix-command-line");
         let mut p = input(
             json!({
@@ -3237,7 +2747,6 @@ mod tests {
         p.cdp = true;
 
         let raw = p.stored.config.clone();
-        let fp = PathBuf::from("/unused");
         // Verify major-only `brand_version: "158"` and mobile `max_touch_points` pointer/hover flags.
         let mut mobile_raw = raw.clone();
         if let Some(ch) = mobile_raw.get_mut("client_hints").and_then(|v| v.as_object_mut()) {
@@ -3254,15 +2763,11 @@ mod tests {
         let mobile_args = super::command_line(
             &p,
             &super::Ready {
-                fp_file: &fp,
-                icon: None,
                 raw: &mobile_raw,
                 proxy_udp_ok: false,
                 proxy_public_ip: None,
                 use_real_screen: false,
                 x11: false,
-                ext_alone: false,
-                change_ip: false,
                 proxy_relay_url: None,
                 is_macos: false,
             },
@@ -3272,25 +2777,21 @@ mod tests {
         assert!(mobile_args.iter().any(|a| a == "--fingerprint-pointer=coarse"));
         assert!(mobile_args.iter().any(|a| a == "--fingerprint-hover=none"));
         let ready = Ready {
-            fp_file: &fp,
-            icon: None,
             raw: &raw,
             proxy_udp_ok: false,
             proxy_public_ip: Some("203.0.113.5"),
             use_real_screen: false,
             x11: false,
-            ext_alone: false,
-            change_ip: false,
             proxy_relay_url: None,
             is_macos: true,
         };
         let s = crate::settings::Settings {
-            extra_args: "--proxy-server=http://evil --no-proxy-server --lang=fr --shardx-helper --fingerprint-profile=/bad".into(),
+            extra_args: "--proxy-server=http://evil --no-proxy-server --lang=fr --monet-helper --fingerprint-profile=/bad".into(),
             ..settings()
         };
         let args = command_line(&p, &ready, &UI, &s);
         assert!(!args.iter().any(|a| a.starts_with("--fingerprint-profile")), "{args:?}");
-        assert!(!args.iter().any(|a| a.starts_with("--shardx-")), "{args:?}");
+        assert!(!args.iter().any(|a| a.starts_with("--monet-")), "{args:?}");
         assert!(args.contains(&"--user-data-dir=/data/user-data-chromix/cx1".to_string()));
         assert!(args.contains(&"--use-mock-keychain".to_string()));
         assert!(args.contains(&"--fingerprint=998877".to_string()));
@@ -3341,17 +2842,12 @@ mod tests {
         );
         p.engine = super::BrowserEngine::Chromix;
         let raw = p.stored.config.clone();
-        let fp = PathBuf::from("/unused");
         let ready = Ready {
-            fp_file: &fp,
-            icon: None,
             raw: &raw,
             proxy_udp_ok: false,
             proxy_public_ip: None,
             use_real_screen: false,
             x11: false,
-            ext_alone: false,
-            change_ip: false,
             proxy_relay_url: Some("http://127.0.0.1:55555"),
             is_macos: false,
         };
@@ -3381,17 +2877,12 @@ mod tests {
         p.udd = PathBuf::from("/data/user-data-chrome/ch1");
         p.cdp = true;
         let raw = p.stored.config.clone();
-        let fp = PathBuf::from("/unused");
         let ready = Ready {
-            fp_file: &fp,
-            icon: None,
             raw: &raw,
             proxy_udp_ok: false,
             proxy_public_ip: None,
             use_real_screen: false,
             x11: false,
-            ext_alone: false,
-            change_ip: false,
             proxy_relay_url: None,
             is_macos: false,
         };
@@ -3410,7 +2901,7 @@ mod tests {
         assert!(args.contains(&"--lang=en".to_string()));
         assert!(args.contains(&"https://example.com".to_string()));
         assert!(!args.iter().any(|a| a.contains("/bad/dir") || a.contains("http://bad") || a == "--no-proxy-server" || a.starts_with("--proxy-bypass-list")));
-        assert!(!args.iter().any(|a| a.starts_with("--fingerprint") || a.starts_with("--shardx-")));
+        assert!(!args.iter().any(|a| a.starts_with("--fingerprint") || a.starts_with("--monet-")));
     }
 
     #[test]
@@ -3468,11 +2959,11 @@ mod tests {
             body.to_string(),
         )
         .unwrap();
-        let src_default = crate::store::user_data_dir_for(&id, super::BrowserEngine::ShardX)
+        let src_default = crate::store::legacy_user_data_dir(&id)
             .unwrap()
             .join("Default");
         std::fs::create_dir_all(&src_default).unwrap();
-        std::fs::write(src_default.join("Marker"), b"shardx").unwrap();
+        std::fs::write(src_default.join("Marker"), b"legacy-158").unwrap();
 
         let mut s = crate::settings::load().unwrap();
         s.browser_engine = Some(super::BrowserEngine::Chromix);
@@ -3529,7 +3020,6 @@ mod tests {
         p_webrtc.engine = super::BrowserEngine::Chrome;
         let err2 = super::validate_launch_for_engine(&p_webrtc).unwrap_err().to_string();
         assert!(err2.contains("block"), "{err2}");
-        assert!(err2.contains("ShardX"), "{err2}");
         assert!(!err2.contains("Chromix"), "{err2}");
 
         let mut p_team = input(json!({ "_meta": { "id": "ch4" }, "name": "Team" }), None);
@@ -3551,7 +3041,6 @@ mod tests {
             let err = super::validate_launch_for_engine(&p_block).unwrap_err().to_string();
             assert!(err.contains("Chromix"), "{err}");
             assert!(err.contains("block"), "{err}");
-            assert!(err.contains("ShardX"), "{err}");
             assert!(!err.contains("Google Chrome"), "{err}");
         }
 
@@ -3564,43 +3053,31 @@ mod tests {
             assert!(super::validate_launch_for_engine(&p_ok).is_ok());
         }
 
-        let mut p_shardx = input(
-            json!({ "_meta": { "id": "sx-block" }, "name": "ShardXBlock", "webrtc": "block" }),
-            None,
-        );
-        p_shardx.engine = super::BrowserEngine::ShardX;
-        assert!(super::validate_launch_for_engine(&p_shardx).is_ok());
-
-        use super::BrowserEngine::{Chrome, Chromix, ShardX};
+        use super::BrowserEngine::{Chrome, Chromix};
         assert!(super::needs_webrtc_disable_non_proxied_udp(Chromix, false, false, "tcp_only"));
         assert!(!super::needs_webrtc_disable_non_proxied_udp(Chromix, false, false, "auto"));
         assert!(super::needs_webrtc_disable_non_proxied_udp(Chromix, true, false, "auto"));
         assert!(!super::needs_webrtc_disable_non_proxied_udp(Chromix, true, true, "auto"));
         assert!(super::needs_webrtc_disable_non_proxied_udp(Chrome, true, true, "auto"));
-        assert!(!super::needs_webrtc_disable_non_proxied_udp(ShardX, true, false, "tcp_only"));
     }
 
     #[test]
-    fn settings_browser_path_is_ignored_in_chromix_and_chrome_modes() {
-        let _root = crate::store::test_root("ignore-browser-path");
-        let fake_shardx = _root.path.join("fake-shardx.exe");
-        std::fs::write(&fake_shardx, b"not-chrome").unwrap();
+    fn chrome_path_is_validated_in_chrome_mode_and_ignored_in_chromix_mode() {
+        let _root = crate::store::test_root("ignore-chrome-path");
+        let fake_engine = _root.path.join("fake-engine.exe");
+        std::fs::write(&fake_engine, b"not-chrome").unwrap();
 
         let mut s = crate::settings::load().unwrap();
-        s.browser_path = Some(fake_shardx.to_string_lossy().into_owned());
-        s.browser_engine = Some(super::BrowserEngine::ShardX);
-        crate::settings::save(&s).unwrap();
-        assert_eq!(super::resolve_binary_for(super::BrowserEngine::ShardX).unwrap(), fake_shardx);
-
-        // In Chromix/Chrome modes, settings.browser_path must never be picked.
         s.browser_engine = Some(super::BrowserEngine::Chrome);
-        s.chrome_path = Some(fake_shardx.to_string_lossy().into_owned());
+        s.chrome_path = Some(fake_engine.to_string_lossy().into_owned());
         crate::settings::save(&s).unwrap();
         assert!(super::resolve_binary_for(super::BrowserEngine::Chrome).is_err());
 
-        // Chromix mode ignores fake_shardx in browser_path too.
+        // Chromix mode ignores chrome_path too.
+        s.browser_engine = Some(super::BrowserEngine::Chromix);
+        crate::settings::save(&s).unwrap();
         if let Ok(resolved) = super::resolve_binary_for(super::BrowserEngine::Chromix) {
-            assert_ne!(resolved, fake_shardx);
+            assert_ne!(resolved, fake_engine);
         }
     }
 }

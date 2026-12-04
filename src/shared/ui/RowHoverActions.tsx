@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { rowTint, type RowTone } from "./rowFill";
 
 /// Owner feedback 5k: "delete has color on hover but the other buttons

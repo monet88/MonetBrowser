@@ -120,10 +120,9 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bmigration is already running\b/i, "errors.migrationRunning"],
   [/\bis already running\b/i, "errors.alreadyRunning"],
   // Chromix / Google Chrome engine refusals, migration, and mixed-version cutover.
-  [/\bthis profile was moved to chromix\b|\b426 upgrade required\b|\bupdate shardbrowser on this computer to open it\b/i, "errors.sessionMovedToChromix"],
+  [/\bthis profile was moved to chromix\b|\b426 upgrade required\b|\bupdate monetbrowser on this computer to open it\b/i, "errors.sessionMovedToChromix"],
   [/\bthis session was saved for another browser engine\b/i, "errors.sessionWrongEngine"],
-  [/\b(?:start in sync|sync_launch|synchroni[sz]ed launch)\b.*\b(?:chromix|chrome|not supported|not available|refused)\b|\bcannot start profiles in sync\b/i, "errors.syncLaunchUnsupported"],
-  [/\bgoogle chrome cannot be installed by shardbrowser\b|\bgoogle chrome is not a managed runtime binary\b/i, "errors.chromeInstallUnsupported"],
+  [/\bgoogle chrome cannot be installed by monetbrowser\b|\bgoogle chrome is not a managed runtime binary\b/i, "errors.chromeInstallUnsupported"],
   [/\b(?:google )?chrome\b.*\b(?:team profile|team space|not offered for a team)\b|\bteam profiles?\b.*\b(?:google )?chrome\b/i, "errors.chromeTeamRefused"],
   [/\b(?:google )?chrome\b.*\b(?:synced|sync is on|unsynced|cannot be packed|cannot be uploaded)\b|\bsynced profiles?\b.*\b(?:google )?chrome\b/i, "errors.chromeSyncRefused"],
   [/\b(?:google )?chrome\b.*\b(?:proxies?.*(?:authentication|username|password)|proxy auth|authenticated proxy|proxy username|proxy password|cannot honor.*proxy)\b|\bproxy auth\w*\b.*\b(?:google )?chrome\b/i, "errors.chromeProxyAuthRefused"],
@@ -133,7 +132,7 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bgoogle chrome discovery is unsupported on this platform\b/i, "errors.engineNoPlatform"],
   [/\b(?:google )?chrome\b.*\b(?:cannot honor|does not support|unsupported)\b/i, "errors.chromeCapabilityRefused"],
   [
-    /\b(?:google )?chrome\b.*\b(?:not valid|invalid|failed validation|not a valid|not a file|windows \.exe executable|has no version metadata)\b|\b(?:selected executable is not (?:a valid )?(?:google )?chrome|executable is not google chrome|belongs to shardx or chromix|executable carries no windows version resource|failed to read windows version resource|executable has no stringfileinfo metadata|not a valid windows executable|not a macos mach-o executable|not a valid linux elf executable|info\.plist|unexpected --version output.*google chrome|unreadable google chrome version|(?:failed to (?:run|read)|failed waiting for|timed out running) chrome --version|chrome --version exited with status)\b|\bbundle identifier is .* expected 'com\.google\.chrome'/i,
+    /\b(?:google )?chrome\b.*\b(?:not valid|invalid|failed validation|not a valid|not a file|windows \.exe executable|has no version metadata)\b|\b(?:selected executable is not (?:a valid )?(?:google )?chrome|executable is not google chrome|belongs to chromix|executable carries no windows version resource|failed to read windows version resource|executable has no stringfileinfo metadata|not a valid windows executable|not a macos mach-o executable|not a valid linux elf executable|info\.plist|unexpected --version output.*google chrome|unreadable google chrome version|(?:failed to (?:run|read)|failed waiting for|timed out running) chrome --version|chrome --version exited with status)\b|\bbundle identifier is .* expected 'com\.google\.chrome'/i,
     "errors.chromeInvalid",
   ],
   [/\b(?:google )?chrome\b.*\b(?:not found|not installed|missing|cannot be found|does not exist|path is empty)\b|\bno google chrome executable\b/i, "errors.chromeMissing"],
@@ -142,15 +141,15 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bclose profile \S+ before migrating its browser data to chromix\b/i, "errors.closeProfileFirst"],
   [/\balready being migrated to chromix\b/i, "errors.chromixMigrationBusy"],
   [
-    /\b(?:chromix|profile) (?:migration|conversion)\b.*\b(?:failed|could not|cannot|aborted)\b|\b(?:migrating|migrate|convert|promote|unseal|seal)\b.*\bchromix\b|\bsource shardx browser data\b|\bsqlite integrity check(?: prepare)? failed\b|\bis missing the cookies table\b|\bschema verification failed\b|\blogical cookie (?:export|re-import) fallback failed\b|\bcookies schema is unreadable\b|\bverify rebuilt cookies db\b|\b(?:export v11 saved passwords|re-encrypt saved passwords) .* chromix\b|\bcopy .+ -> .+ |\bcopy .+ -> .+$|\bremove empty\b|\b(?:clean|create|read|open|write)\b.*(?:\.migrating|user-data-chromix|\.chromix-migrated\.json)/i,
+    /\b(?:chromix|profile) (?:migration|conversion)\b.*\b(?:failed|could not|cannot|aborted)\b|\b(?:migrating|migrate|convert|promote|unseal|seal)\b.*\bchromix\b|\bsource legacy browser data\b|\bsqlite integrity check(?: prepare)? failed\b|\bis missing the cookies table\b|\bschema verification failed\b|\blogical cookie (?:export|re-import) fallback failed\b|\bcookies schema is unreadable\b|\bverify rebuilt cookies db\b|\b(?:export v11 saved passwords|re-encrypt saved passwords) .* chromix\b|\bcopy .+ -> .+ |\bcopy .+ -> .+$|\bremove empty\b|\b(?:clean|create|read|open|write)\b.*(?:\.migrating|user-data-chromix|\.chromix-migrated\.json)/i,
     "errors.chromixMigrationFailed",
   ],
   [/\b(?:start|bind|read)\b.*\bloopback proxy relay\b|\bproxy relay only supports\b/i, "errors.proxyRelayFailed"],
-  [/\b(?:traffic\.(?:setproxy|observe|mount)|motion\.(?:touch\w*|pinch|setorientation))\b.*\b(?:not supported|unsupported|requires? shardx)\b/i, "errors.automationStepUnsupported"],
+  [/\b(?:traffic\.(?:setproxy|observe|mount)|motion\.(?:touch\w*|pinch|setorientation))\b.*\b(?:not supported|unsupported)\b/i, "errors.automationStepUnsupported"],
   [/\bnot installed yet\b/i, "errors.engineMissing"],
   // A start or a GPU check while the engine folder is swapped (runtime.rs UPDATING).
-  [/\bthe ShardBrowser engine is being updated\b/i, "errors.engineUpdating"],
-  [/\bhost platform has no (?:published (?:shardbrowser|browser) engine archive|pinned chromix release archive|managed engine (?:archive|layout))\b|\bchromix release metadata is missing\b|\bgoogle chrome discovery is unsupported on this platform\b/i, "errors.engineNoPlatform"],
+  [/\bthe MonetBrowser engine is being updated\b/i, "errors.engineUpdating"],
+  [/\bhost platform has no (?:published browser engine archive|pinned chromix release archive|managed engine (?:archive|layout))\b|\bchromix release metadata is missing\b|\bgoogle chrome discovery is unsupported on this platform\b/i, "errors.engineNoPlatform"],
   [/\bbound to a proxy that no longer exists\b/i, "errors.proxyMissing"],
   [/\bauth failed\b|\bno acceptable auth method\b/i, "errors.proxyAuth"],
   [/\btimed out\b|\bos error (?:60|10060)\b/i, "errors.timedOut"],
@@ -188,7 +187,6 @@ const CODES: Readonly<Record<string, string>> = {
   automation_step_unsupported: "errors.automationStepUnsupported",
   session_moved_to_chromix: "errors.sessionMovedToChromix",
   session_wrong_engine: "errors.sessionWrongEngine",
-  sync_launch_unsupported: "errors.syncLaunchUnsupported",
 };
 
 /** The backend's own words, or undefined when there are none to show. */
@@ -224,7 +222,7 @@ export function explainError(e: unknown): string | undefined {
   const room = /\bnot enough free disk space (?:for the update|to unpack it): it needs (?:about )?(\d+) MB,? (?:and )?(\d+) MB is free\b/i.exec(raw);
   if (room) return t("errors.diskSpace", { need: fmtBytes(Number(room[1]) * 2 ** 20), free: fmtBytes(Number(room[2]) * 2 ** 20) });
   // runtime.rs runtime_install, refused for the launcher's version.
-  const old = /\bneeds ShardBrowser Launcher (\S+) or newer\b.*?\byou are on (\S+?)\.(?:\s|$)/i.exec(raw);
+  const old = /\bneeds MonetBrowser (\S+) or newer\b.*?\byou are on (\S+?)\.(?:\s|$)/i.exec(raw);
   if (old) return t("errors.engineNeedsLauncher", { need: old[1], have: old[2] });
   for (const [re, key] of KNOWN) if (re.test(raw)) return t(key);
   return raw;

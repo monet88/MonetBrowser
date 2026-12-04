@@ -8,7 +8,7 @@ import { NOW, openApp, reloadApp } from "./support/app";
 // from a project (Add step, Manage modules). No @visual shots.
 
 type Mock = {
-  __shardxMock: {
+  __monetMock: {
     state: { automation: { id: string; blocks: { id: string; kind: string; label: string; enabled: boolean; on_done: string; on_fail: string; params: object; secrets: string[]; x: number; y: number }[] }[]; modules: unknown[] };
     save: () => void;
     calls: Record<string, number>;
@@ -199,7 +199,7 @@ test("a project card shows its name, description, steps as icons in run order, t
 test("the description takes two lines at most, and says No description in muted text when empty", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     const [pricing, warmup] = m.state.automation as unknown as { id: string; notes: string }[];
     pricing.notes = "word ".repeat(80).trim();
     warmup.notes = "";
@@ -214,7 +214,7 @@ test("the description takes two lines at most, and says No description in muted 
   expect(muted).not.toBe(normal);
   // A long name is cut on one line; the whole name is in its tooltip.
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     (m.state.automation[0] as unknown as { name: string }).name = "A project with a very long name that cannot fit on one line of a card, however wide";
     m.save();
   });
@@ -228,7 +228,7 @@ test("the description takes two lines at most, and says No description in muted 
 test("past six steps the chain says how many more", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     const p = m.state.automation.find((x) => x.id === "proj-pricing")!;
     // After "Post to sheet" on the canvas: the runner orders steps by place,
     // so a step at 0, 0 would sit before the start and never run.
@@ -259,7 +259,7 @@ test("the last run is a word with its time: Finished, Failed, Stopped, or Runnin
 
 test("Run starts the saved project without opening it; the card says where, and Stop is there while it runs", async ({ page }) => {
   await openApp(page, { section: "automation" });
-  const runs = () => page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.automation_run ?? 0);
+  const runs = () => page.evaluate(() => (window as unknown as Mock).__monetMock.calls.automation_run ?? 0);
   const before = await runs();
   const pricing = project(page, "Pricing scrape 6h");
   await pricing.getByRole("button", { name: "Run", exact: true }).click();
@@ -344,7 +344,7 @@ test("Duplicate in the menu makes a copy and opens it; Export downloads the proj
   await pricing.getByRole("button", { name: "More" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: "Export" }).click();
-  expect((await download).suggestedFilename()).toBe("Pricing-scrape-6h.shardx-project.json");
+  expect((await download).suggestedFilename()).toBe("Pricing-scrape-6h.monet-project.json");
   // Its one secret (the sheet token) is left blank in the file, and the toast says so.
   await expect(page.locator("[data-toast]").getByText("Exported. 1 secret left blank", { exact: true })).toBeVisible();
   await pricing.hover();
@@ -359,8 +359,8 @@ test("Duplicate in the menu makes a copy and opens it; Export downloads the proj
 // a change to the project like any other, stored on Save.
 test("renaming the project waits for Save", async ({ page }) => {
   await openApp(page, { section: "automation" });
-  const saves = () => page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.automation_save ?? 0);
-  const storedName = () => page.evaluate(() => ((window as unknown as Mock).__shardxMock.state.automation.find((p) => p.id === "proj-pricing") as unknown as { name: string }).name);
+  const saves = () => page.evaluate(() => (window as unknown as Mock).__monetMock.calls.automation_save ?? 0);
+  const storedName = () => page.evaluate(() => ((window as unknown as Mock).__monetMock.state.automation.find((p) => p.id === "proj-pricing") as unknown as { name: string }).name);
   const sent = await saves();
   const pricing = project(page, "Pricing scrape 6h");
   await pricing.hover();
@@ -406,11 +406,11 @@ test("a module row shows the file name only; the full path is in its tooltip, wi
   await expect(row).not.toContainText("/Users/you");
   await expect(row).toContainText("Run variables rows and sheet");
   await row.locator("[data-module-file]").hover();
-  await expect(page.getByRole("tooltip")).toHaveText("/Users/you/Library/Application Support/ShardX/modules/sheets.wasm");
+  await expect(page.getByRole("tooltip")).toHaveText("/Users/you/Library/Application Support/monetbrowser/modules/sheets.wasm");
   await row.hover();
   await row.getByRole("button", { name: "Copy path" }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "Copied path" })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __shardxMockClipboard?: string }).__shardxMockClipboard)).toBe("/Users/you/Library/Application Support/ShardX/modules/sheets.wasm");
+  expect(await page.evaluate(() => (window as unknown as { __monetMockClipboard?: string }).__monetMockClipboard)).toBe("/Users/you/Library/Application Support/monetbrowser/modules/sheets.wasm");
 });
 
 test("Remove is neutral until its own hover", async ({ page }) => {
@@ -452,7 +452,7 @@ test("Deny clears the request and it stays cleared after a reload", async ({ pag
 test("a module that failed to load shows its error in words", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     (m.state.modules[0] as { error: string }).error = "the file is not a WebAssembly module";
     m.save();
   });
@@ -465,7 +465,7 @@ test("both zero states are the kit's action tile with a one-line hint", async ({
   await openApp(page, { section: "automation" });
   // No modules, one project to reach the dialog from.
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.modules.length = 0;
     m.save();
   });
@@ -478,7 +478,7 @@ test("both zero states are the kit's action tile with a one-line hint", async ({
 
   // No projects.
   await page.evaluate(() => {
-    const m = (window as unknown as Mock).__shardxMock;
+    const m = (window as unknown as Mock).__monetMock;
     m.state.automation.length = 0;
     m.save();
   });
@@ -492,9 +492,9 @@ test("both zero states are the kit's action tile with a one-line hint", async ({
 
 test("the projects count in the header waits for the placeholder rows to go", async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as unknown as { __shardxMockLatency: number; __shardxMockSlow: Record<string, number>; __countBeside?: boolean };
-    w.__shardxMockLatency = 0;
-    w.__shardxMockSlow = { automation_list: 300 };
+    const w = window as unknown as { __monetMockLatency: number; __monetMockSlow: Record<string, number>; __countBeside?: boolean };
+    w.__monetMockLatency = 0;
+    w.__monetMockSlow = { automation_list: 300 };
     new MutationObserver(() => {
       const count = document.querySelector("main header [data-count]");
       if (document.querySelector("[data-loading] [aria-hidden='true']") && count && /\d/.test(count.textContent ?? "")) w.__countBeside = true;
@@ -510,10 +510,10 @@ test("the modules list saves its sort and keeps it after a reload; the projects 
   await openModules(page);
   await page.getByRole("treegrid", { name: "Modules" }).locator("[data-col='file']").click({ button: "right" });
   await page.getByRole("menuitemradio", { name: "Descending" }).click();
-  const modulesSaved = await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.automation.modules.layout") ?? "null"));
+  const modulesSaved = await page.evaluate(() => JSON.parse(localStorage.getItem("monet.automation.modules.layout") ?? "null"));
   expect(modulesSaved).toMatchObject({ sort: { id: "file", dir: "descending" } });
   // Cards have no columns to save: nothing is written for them.
-  expect(await page.evaluate(() => localStorage.getItem("shardx.automation.projects.layout"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("monet.automation.projects.layout"))).toBeNull();
 
   await reloadApp(page);
   const dialog = await openModules(page);
@@ -525,12 +525,12 @@ test("the modules list saves its sort and keeps it after a reload; the projects 
   await backToList(page).click();
   // The projects stay newest first.
   await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem").first()).toContainText("Pricing scrape 6h");
-  expect(await page.evaluate(() => localStorage.getItem("shardx.automation.projects.layout"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("monet.automation.projects.layout"))).toBeNull();
 });
 
 test("a request for a project this computer has and one it does not: Allow grants the known one and the row leaves the pending state", async ({ page }) => {
   await page.addInitScript(() => {
-    (window as unknown as { __shardxMockAsks: { flows: string[] } }).__shardxMockAsks = { flows: ["Pricing scrape 6h", "Ghost project"] };
+    (window as unknown as { __monetMockAsks: { flows: string[] } }).__monetMockAsks = { flows: ["Pricing scrape 6h", "Ghost project"] };
   });
   await openApp(page, { section: "automation" });
   await openModules(page);
@@ -550,6 +550,6 @@ test("a double click on New project makes one project", async ({ page }) => {
   await openApp(page, { section: "automation" });
   await page.getByRole("button", { name: "New project", exact: true }).dblclick();
   await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("New project");
-  const count = await page.evaluate(() => (window as unknown as Mock).__shardxMock.state.automation.filter((p) => (p as unknown as { name: string }).name === "New project").length);
+  const count = await page.evaluate(() => (window as unknown as Mock).__monetMock.state.automation.filter((p) => (p as unknown as { name: string }).name === "New project").length);
   expect(count).toBe(1);
 });

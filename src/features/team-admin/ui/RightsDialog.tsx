@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { DialogModal, SegmentControl, Select } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, SegmentControl, Select } from "@monet/ui-kit";
 import { LockedIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { toast } from "../../../shared/model/toast";

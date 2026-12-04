@@ -1,4 +1,4 @@
-/// Shared UI — thin FSD facade over the Shardx UI Kit plus app-specific
+/// Shared UI — thin FSD facade over the Monet UI Kit plus app-specific
 /// wrappers. Import UI primitives from here, not from the kit directly.
 export {
   Button,
@@ -20,16 +20,16 @@ export {
   DialogModal,
   Pagination,
   cn,
-} from "@proxyshard/shardx-ui-kit";
+} from "@monet/ui-kit";
 export type {
   ButtonProps,
   SelectOption,
   SegmentItem,
   TabItem,
-} from "@proxyshard/shardx-ui-kit";
+} from "@monet/ui-kit";
 
-export { Badge } from "@proxyshard/shardx-ui-kit";
-export type { BadgeProps, BadgeColor, BadgeVariant, BadgeSize } from "@proxyshard/shardx-ui-kit";
+export { Badge } from "@monet/ui-kit";
+export type { BadgeProps, BadgeColor, BadgeVariant, BadgeSize } from "@monet/ui-kit";
 
 export { Field } from "./Field";
 export { NumField } from "./NumField";

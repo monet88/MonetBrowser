@@ -13,7 +13,6 @@ import {
   StopCircleIcon,
   ArrowReloadHorizontalIcon,
   ArrowTurnForwardIcon,
-  Building02Icon,
   Calculator01Icon,
   Camera01Icon,
   CancelCircleIcon,
@@ -57,7 +56,6 @@ import {
   ScanEyeIcon,
   Shield01Icon,
   SmartphoneIcon,
-  SparklesIcon,
   SplitIcon,
   Table01Icon,
   TextAlignLeftIcon,
@@ -95,7 +93,6 @@ export type ParamKind =
   | "key"
   | "select"
   | "textarea"
-  | "resiloc"
   /** A saved project, chosen from a list. */
   | "project"
   /** An entry point inside the project another param names. */
@@ -224,67 +221,6 @@ export const PALETTE: Category[] = [
         label: "palette.proxySet.label",
         about: "palette.proxySet.about",
         params: [{ name: "proxy", label: "palette.proxySet.proxy.label", kind: "text", hint: "palette.proxySet.proxy.hint", secret: true }],
-      },
-      {
-        kind: "proxy.residential",
-        icon: Building02Icon,
-        label: "blockPicker.step.proxyResidential",
-        about: "blockPicker.about.proxyResidential",
-        params: [
-          {
-            name: "plan",
-            label: "palette.proxyResidential.label",
-            kind: "select",
-            options: ["standart", "premium", "unmetered"],
-            default: "standart",
-          },
-          { name: "country", label: "palette.select.country.label", kind: "resiloc", hint: "palette.select.country.hint" },
-          { name: "region", label: "palette.select.region.label", kind: "resiloc", hint: "palette.select.region.hint" },
-          { name: "city", label: "palette.select.city.label", kind: "resiloc", hint: "palette.select.city.hint" },
-          { name: "isp", label: "palette.select.isp.label", kind: "resiloc", hint: "palette.select.isp.hint" },
-          {
-            name: "os",
-            label: "palette.select.label",
-            kind: "select",
-            options: ["", "macos", "windows", "android", "linux", "ios"],
-            hint: "palette.select.os.hint",
-          },
-          {
-            name: "session",
-            label: "palette.select.label",
-            kind: "select",
-            options: ["sticky", "dynamic"],
-            default: "sticky",
-            hint: "palette.select.hint.hint",
-          },
-          {
-            name: "session_mode",
-            label: "palette.select.label",
-            kind: "select",
-            options: ["after 5 sec", "static"],
-            default: "after 5 sec",
-          },
-          {
-            name: "protocol",
-            label: "palette.select.label",
-            kind: "select",
-            options: ["socks5", "http"],
-            default: "socks5",
-          },
-          { name: "relay", label: "palette.select.relay.label", kind: "text", hint: "palette.select.relay.hint" },
-          { name: "into", label: "palette.select.into.label", kind: "text", hint: "palette.select.into.hint" },
-        ],
-      },
-      {
-        kind: "proxy.generate",
-        icon: SparklesIcon,
-        label: "palette.proxyGenerate.label",
-        about: "palette.proxyGenerate.about",
-        params: [
-          { name: "order", label: "palette.proxyGenerate.order.label", kind: "text", hint: "palette.proxyGenerate.order.hint" },
-          { name: "country", label: "palette.proxyGenerate.country.label", kind: "text", hint: "palette.proxyGenerate.country.hint" },
-          { name: "into", label: "palette.proxyGenerate.into.label", kind: "text", hint: "palette.proxyGenerate.into.hint" },
-        ],
       },
     ],
   },

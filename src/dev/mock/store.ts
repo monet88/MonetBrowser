@@ -1,17 +1,17 @@
 // State holder for the mock: one in-memory object, persisted to localStorage
 // so edits made in the UI survive a reload. `?mock=reset` on the URL, or
-// `__shardxMock.reset()` in the console, drops it back to the seed;
+// `__monetMock.reset()` in the console, drops it back to the seed;
 // `?mock=empty` drops it to an empty install.
 import { seed, SEED_VERSION, type MockState } from "./fixtures";
 
-const KEY = "shardx-mock-state";
+const KEY = "monet-mock-state";
 
 export function loadState(): MockState {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("mock");
   // `?mock=empty`: back to the seed, as a fresh install (no profiles,
   // proxies, trash, bookmarks or extensions).
-  if (mode === "empty") (window as { __shardxMockEmpty?: boolean }).__shardxMockEmpty = true;
+  if (mode === "empty") (window as { __monetMockEmpty?: boolean }).__monetMockEmpty = true;
   if (mode === "reset" || mode === "empty") {
     try { localStorage.removeItem(KEY); } catch { /* private mode */ }
     params.delete("mock");

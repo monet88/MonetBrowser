@@ -4,7 +4,7 @@ import { expectScrollsInCard, openApp, pressCreate, seedATag } from "./support/a
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 const peek = (page: Page) => page.locator("aside[data-peek]");
 const calls = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as { __shardxMock: { calls: Record<string, number> } }).__shardxMock.calls[c] ?? 0, cmd);
+  page.evaluate((c) => (window as unknown as { __monetMock: { calls: Record<string, number> } }).__monetMock.calls[c] ?? 0, cmd);
 const SANDBOX = "f62a9d43";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const peekSection = (page: Page, id: string) => peek(page).locator(`[data-peek-section='${id}']`);
@@ -183,7 +183,7 @@ test("Start no longer waits for a flush", async ({ page }) => {
   await row(page, "Sandbox").locator("[data-cell='name']").click();
   await peek(page).getByRole("button", { name: "Start" }).click();
   await expect.poll(() => page.evaluate(() =>
-    (window as unknown as { __shardxMockLaunches?: { id: string; proxy_id: string | null }[] }).__shardxMockLaunches ?? [],
+    (window as unknown as { __monetMockLaunches?: { id: string; proxy_id: string | null }[] }).__monetMockLaunches ?? [],
   )).toEqual([{ id: SANDBOX, proxy_id: null }]);
   expect(await calls(page, "profile_save")).toBe(0);
 });
@@ -246,7 +246,7 @@ test("C opens the form on a new profile in the current Folder; Create profile op
   expect((await peek(page).boundingBox())!.width).toBeLessThanOrEqual(421);
   await expect(page.locator("aside [data-folder='Ads'] [data-count]")).toHaveText("4");
   const created = await page.evaluate(() => {
-    const s = (window as unknown as { __shardxMock: { state: { order: string[]; profiles: Record<string, { name: string; _meta: { proxy_id: string | null; gpu_preset_id: string; folder: string } }> } } }).__shardxMock.state;
+    const s = (window as unknown as { __monetMock: { state: { order: string[]; profiles: Record<string, { name: string; _meta: { proxy_id: string | null; gpu_preset_id: string; folder: string } }> } } }).__monetMock.state;
     return s.profiles[s.order[s.order.length - 1]];
   });
   expect(created._meta.proxy_id).toBeNull();
@@ -294,7 +294,7 @@ test("Copy ID in Peek's … menu copies the ID and says so", async ({ page }) =>
 // every row shares it, and a label wraps only past 40 % of the sheet.
 for (const lang of ["en", "zh", "ru"] as const) {
   test(`Peek's property labels are never cut, one column for all (${lang})`, async ({ page }) => {
-    if (lang !== "en") await page.addInitScript((l) => localStorage.setItem("shardx.lang", l), lang);
+    if (lang !== "en") await page.addInitScript((l) => localStorage.setItem("monet.lang", l), lang);
     await openApp(page);
     await row(page, "Etsy craft shop").focus();
     await page.keyboard.press("Enter");

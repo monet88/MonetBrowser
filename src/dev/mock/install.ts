@@ -33,7 +33,7 @@ type Callback = (payload: unknown) => void;
  *  must settle before the test advances the clock. Tag and folder writes land
  *  at once too: a reload right after one finds it, as in the app. */
 const FAST = new Set([
-  "process_list", "helper_profiles", "automation_run_status", "automation_fleet", "sync_status",
+  "process_list", "helper_profiles", "automation_run_status", "automation_fleet",
   "plugin:event|listen", "plugin:event|unlisten", "plugin:event|emit", "clipboard_write", "clipboard_read",
   "tag_save", "tag_delete", "tag_assign", "tag_import", "folder_add", "folder_meta_set", "folder_import",
 ]);
@@ -94,40 +94,40 @@ function install(): void {
     }
     calls[cmd] = (calls[cmd] ?? 0) + 1;
     log.push({ cmd, args }); if (log.length > 5000) log.shift();
-    // `window.__shardxMockFail = { cmd: n }`: the next n calls of cmd fail.
-    const fails = (window as { __shardxMockFail?: Record<string, number> }).__shardxMockFail;
+    // `window.__monetMockFail = { cmd: n }`: the next n calls of cmd fail.
+    const fails = (window as { __monetMockFail?: Record<string, number> }).__monetMockFail;
     if (fails?.[cmd]) {
       fails[cmd]--;
-      // `window.__shardxMockFailAfter = { cmd: ms }`: such a failure comes
+      // `window.__monetMockFailAfter = { cmd: ms }`: such a failure comes
       // after ms, as a call that fails on its way (a save still in flight).
-      const after = (window as { __shardxMockFailAfter?: Record<string, number> }).__shardxMockFailAfter?.[cmd];
+      const after = (window as { __monetMockFailAfter?: Record<string, number> }).__monetMockFailAfter?.[cmd];
       if (after) await sleep(after);
       throw `Mock failure: ${cmd}`;
     }
-    // `window.__shardxMockFailWith = { cmd: "message" }`: the next call of cmd
+    // `window.__monetMockFailWith = { cmd: "message" }`: the next call of cmd
     // fails with that exact text, so a test can see a known backend message
     // explained (audit Phase G3).
-    const failWith = (window as { __shardxMockFailWith?: Record<string, string> }).__shardxMockFailWith;
+    const failWith = (window as { __monetMockFailWith?: Record<string, string> }).__monetMockFailWith;
     if (failWith && cmd in failWith) {
       const message = failWith[cmd];
       delete failWith[cmd];
       throw message;
     }
-    // `window.__shardxMockGpuCapsHang = true`: the engine's GPU check never answers
+    // `window.__monetMockGpuCapsHang = true`: the engine's GPU check never answers
     // (a VPS without a display). Not counted in flight: the UI must not wait on it.
-    if ((cmd === "gpu_caps" || cmd === "gpu_caps_compat") && (window as { __shardxMockGpuCapsHang?: boolean }).__shardxMockGpuCapsHang) {
+    if ((cmd === "gpu_caps" || cmd === "gpu_caps_compat") && (window as { __monetMockGpuCapsHang?: boolean }).__monetMockGpuCapsHang) {
       return new Promise<never>(() => {});
     }
     // Slow (non-polling) calls in flight, so tests can wait for the UI to settle.
     const slow = !FAST.has(cmd);
     if (slow) pending++;
-    // `window.__shardxMockSlow = { cmd: ms }` holds a command back longer, as
+    // `window.__monetMockSlow = { cmd: ms }` holds a command back longer, as
     // set when the call starts (a test can then make the next call fast).
-    const extra = (window as { __shardxMockSlow?: Record<string, number> }).__shardxMockSlow?.[cmd];
+    const extra = (window as { __monetMockSlow?: Record<string, number> }).__monetMockSlow?.[cmd];
     try {
-      // `window.__shardxMockLatency = ms` replaces the 60 to 180 ms every
+      // `window.__monetMockLatency = ms` replaces the 60 to 180 ms every
       // slow command waits (0: answer at once), for tests of fast loads.
-      const latency = (window as { __shardxMockLatency?: number }).__shardxMockLatency;
+      const latency = (window as { __monetMockLatency?: number }).__monetMockLatency;
       if (slow) await sleep(latency ?? 60 + Math.random() * 120);
       if (extra) await sleep(extra);
       // Across the real IPC both ways are JSON: the app never shares an object
@@ -142,9 +142,9 @@ function install(): void {
       if (door) throw door;
       const out = copy(teamView(state, cmd, await fn(copy(args), ctx)));
       mirror(state);
-      // `window.__shardxMockLate = { cmd: ms }`: the answer is read now and arrives ms later,
+      // `window.__monetMockLate = { cmd: ms }`: the answer is read now and arrives ms later,
       // as a read of a space the launcher has left since.
-      const late = (window as { __shardxMockLate?: Record<string, number> }).__shardxMockLate?.[cmd];
+      const late = (window as { __monetMockLate?: Record<string, number> }).__monetMockLate?.[cmd];
       if (late) await sleep(late);
       return out;
     } catch (e) {
@@ -187,16 +187,7 @@ function install(): void {
     unregisterListener(event: string, id: number) { listeners.get(event)?.delete(id); },
   };
 
-  // Keep dev sessions out of the real analytics stream.
-  let analyticsHits = 0;
-  const realFetch = window.fetch.bind(window);
-  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (/google-analytics\.com|analytics\.google\.com/.test(url)) { analyticsHits++; return Promise.resolve(new Response(null, { status: 204 })); }
-    return realFetch(input, init);
-  }) as typeof window.fetch;
-
-  (window as any).__shardxMock = {
+  (window as any).__monetMock = {
     get state() { return state; },
     /** Slow commands still in flight; 0 once the UI has what it asked for. */
     get pending() { return pending; },
@@ -204,8 +195,6 @@ function install(): void {
     windowArgs,
     calls,
     log,
-    /** Analytics hits the app sent (swallowed here, counted for tests). */
-    get analyticsHits() { return analyticsHits; },
     emit,
     /** The space's edition now. */
     get epoch() { return spaceEpoch(); },
@@ -233,9 +222,9 @@ function install(): void {
   };
 
   // e2e tests raise toasts without a flow that makes one (e2e/toasts.spec.ts).
-  (window as any).__shardxToast = toast;
+  (window as any).__monetToast = toast;
 
-  console.info("%c[mock] ShardBrowser Tauri IPC shim active. Reset: __shardxMock.reset() or ?mock=reset", "color:#535efd;font-weight:600");
+  console.info("%c[mock] MonetBrowser Tauri IPC shim active. Reset: __monetMock.reset() or ?mock=reset", "color:#535efd;font-weight:600");
 }
 
 install();

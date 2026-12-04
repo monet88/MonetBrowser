@@ -243,7 +243,7 @@ mod tests {
 
     #[test]
     fn the_key_file_is_made_once_and_kept() {
-        let dir = std::env::temp_dir().join(format!("shardx-vault-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-vault-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("server.key");

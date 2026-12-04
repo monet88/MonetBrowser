@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
@@ -50,19 +50,16 @@ pub struct Bus {
     state: Arc<Mutex<State>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg(test)]
+#[derive(Debug, Clone)]
 pub struct MemberStatus {
     pub profile: String,
-    pub excluded: bool,
-    /// True for the window that published most recently — the one driving.
-    pub driving: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg(test)]
+#[derive(Debug, Clone)]
 pub struct GroupStatus {
-    pub group: String,
     pub members: Vec<MemberStatus>,
-    pub paused: bool,
 }
 
 #[derive(Deserialize)]
@@ -405,17 +402,6 @@ impl Bus {
         }
     }
 
-    /// Asks every window to close — a browser asked to close writes out its
-    /// session and cookies; a killed process does not.
-    pub fn stop(&self, group: &str) {
-        let st = self.state.lock().unwrap();
-        if let Some(members) = st.groups.get(group) {
-            for m in members {
-                let _ = m.tx.send("{\"close\":true}\n".to_string());
-            }
-        }
-    }
-
     /// What the page helper last found in `profile`, if anything.
     pub fn helper_fields(&self, profile: &str) -> Option<serde_json::Value> {
         self.state.lock().unwrap().helper.get(profile).cloned()
@@ -555,51 +541,19 @@ impl Bus {
         sent
     }
 
-    pub fn set_excluded(&self, group: &str, profile: &str, excluded: bool) {
-        let mut st = self.state.lock().unwrap();
-        if let Some(members) = st.groups.get_mut(group) {
-            for m in members.iter_mut() {
-                if m.profile == profile {
-                    m.excluded = excluded;
-                    // Tell the window too, so it stops performing.
-                    let _ = m.tx.send(format!("{{\"suspended\":{excluded}}}\n"));
-                }
-            }
-        }
-    }
-
+    #[cfg(test)]
     pub fn status(&self, group: &str) -> GroupStatus {
         let st = self.state.lock().unwrap();
-        let driving = st.driving.get(group).copied().unwrap_or(0);
         GroupStatus {
-            group: group.to_string(),
             members: st
                 .groups
                 .get(group)
                 .map(|ms| {
                     ms.iter()
-                        .map(|m| MemberStatus {
-                            profile: m.profile.clone(),
-                            excluded: m.excluded,
-                            driving: m.id == driving,
-                        })
+                        .map(|m| MemberStatus { profile: m.profile.clone() })
                         .collect()
                 })
                 .unwrap_or_default(),
-            paused: *st.paused.get(group).unwrap_or(&false),
-        }
-    }
-
-    /// Suspends or resumes a whole group at once.
-    pub fn set_paused(&self, group: &str, paused: bool) {
-        let st = self.state.lock().unwrap();
-        let mut st = st;
-        st.paused.insert(group.to_string(), paused);
-        if let Some(members) = st.groups.get(group) {
-            let line = format!("{{\"suspended\":{paused}}}\n");
-            for m in members {
-                let _ = m.tx.send(line.clone());
-            }
         }
     }
 }

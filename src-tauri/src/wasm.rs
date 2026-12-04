@@ -170,7 +170,7 @@ fn linker() -> Result<Linker<HostState>> {
     // for by returning an action.
     linker
         .func_wrap(
-        "shardx",
+        "monet",
         "log",
         |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| {
             let Some(Extern::Memory(mem)) = caller.get_export("memory") else { return };
@@ -207,7 +207,7 @@ fn linker() -> Result<Linker<HostState>> {
     // single new concept.
     linker
         .func_wrap(
-            "shardx",
+            "monet",
             "do_action",
             |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| -> i64 {
                 let Some(text) = read_string(&mut caller, ptr, len) else { return 0 };
@@ -248,7 +248,7 @@ fn linker() -> Result<Linker<HostState>> {
     // a module asking for something unset is not an error.
     linker
         .func_wrap(
-            "shardx",
+            "monet",
             "get_var",
             |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| -> i64 {
                 let Some(name) = read_string(&mut caller, ptr, len) else { return 0 };
@@ -270,7 +270,7 @@ fn linker() -> Result<Linker<HostState>> {
     // step ends -- so a module that sets and then acts sees its own value.
     linker
         .func_wrap(
-            "shardx",
+            "monet",
             "set_var",
             |mut caller: Caller<'_, HostState>,
              kptr: i32, klen: i32, vptr: i32, vlen: i32| -> i32 {
@@ -296,7 +296,7 @@ fn linker() -> Result<Linker<HostState>> {
     // "forget this" on the way in, so there is no separate delete.
     linker
         .func_wrap(
-            "shardx",
+            "monet",
             "state_get",
             |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| -> i64 {
                 let Some(key) = read_string(&mut caller, ptr, len) else { return 0 };
@@ -309,7 +309,7 @@ fn linker() -> Result<Linker<HostState>> {
 
     linker
         .func_wrap(
-            "shardx",
+            "monet",
             "state_set",
             |mut caller: Caller<'_, HostState>,
              kptr: i32, klen: i32, vptr: i32, vlen: i32| -> i32 {
@@ -340,7 +340,7 @@ fn linker() -> Result<Linker<HostState>> {
         .map_err(|e| anyhow!("link state_set(): {e}"))?;
 
     linker
-        .func_wrap("shardx", "now_ms", |_: Caller<'_, HostState>| -> i64 {
+        .func_wrap("monet", "now_ms", |_: Caller<'_, HostState>| -> i64 {
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map(|d| d.as_millis() as i64)
@@ -353,7 +353,7 @@ fn linker() -> Result<Linker<HostState>> {
     // fingerprint in itself.
     linker
         .func_wrap(
-            "shardx",
+            "monet",
             "random",
             |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
                 let n = len.max(0) as usize;
@@ -378,7 +378,7 @@ fn linker() -> Result<Linker<HostState>> {
     // Sleeping burns wall-clock, not fuel. A module waiting for a page is
     // doing the right thing and must not be charged for it.
     linker
-        .func_wrap("shardx", "sleep_ms", |_: Caller<'_, HostState>, ms: i64| {
+        .func_wrap("monet", "sleep_ms", |_: Caller<'_, HostState>, ms: i64| {
             let ms = ms.clamp(0, 60_000) as u64;
             std::thread::sleep(std::time::Duration::from_millis(ms));
         })
@@ -388,7 +388,7 @@ fn linker() -> Result<Linker<HostState>> {
     // check this and leave; one that does not is killed by the fuel ceiling,
     // which is a worse way to end.
     linker
-        .func_wrap("shardx", "should_stop", |caller: Caller<'_, HostState>| -> i32 {
+        .func_wrap("monet", "should_stop", |caller: Caller<'_, HostState>| -> i32 {
             let st = caller.data();
             i32::from(
                 st.stop.load(Ordering::Relaxed) || st.abort.load(Ordering::Relaxed),
@@ -1281,7 +1281,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_signal_on_any_thread_does_not_abort_once_the_engine_is_up() {
-        const CHILD: &str = "SHARDX_WASM_SIGNAL_CHILD";
+        const CHILD: &str = "MONET_WASM_SIGNAL_CHILD";
         const NAME: &str = "wasm::tests::a_signal_on_any_thread_does_not_abort_once_the_engine_is_up";
         if std::env::var_os(CHILD).is_some() {
             extern "C" fn nothing(_: libc::c_int) {}
@@ -1313,5 +1313,14 @@ mod tests {
         let said = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
         assert!(out.status.success(), "the child ended with {:?}:\n{said}", out.status);
         assert!(said.contains("1 passed"), "the child ran nothing:\n{said}");
+    }
+
+    #[test]
+    fn host_imports_are_registered_under_monet_module() {
+        let mut store = Store::new(engine(), HostState::plain());
+        let linker = shared_linker().unwrap();
+        for name in ["log", "do_action", "get_var", "set_var", "state_get", "state_set", "now_ms", "random", "sleep_ms", "should_stop"] {
+            assert!(linker.get(&mut store, "monet", name).is_ok(), "missing monet.{name}");
+        }
     }
 }

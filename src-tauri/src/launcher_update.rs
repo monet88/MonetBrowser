@@ -6,7 +6,7 @@
 //! AppImage and the Linux packages carry their bundle type. The portable .exe
 //! carries none; installing over it would leave a second, installed copy, so it
 //! is offered the release page instead (`installable: false`), as is any copy
-//! whose release has no `latest.json`.
+//! whose release has no `latest.json` or whose build omits an updater pubkey.
 
 use std::sync::Mutex;
 
@@ -28,15 +28,27 @@ pub struct LauncherOffer {
 static FOUND: Mutex<Option<Update>> = Mutex::new(None);
 static PACKAGE: Mutex<Option<(String, Vec<u8>)>> = Mutex::new(None);
 
-/// This copy can replace itself: a release build that came in a bundle.
-fn installable() -> bool {
-    !cfg!(debug_assertions) && tauri::utils::platform::bundle_type().is_some()
+/// True when `plugins.updater.pubkey` is configured and non-empty in Tauri config.
+pub(crate) fn has_updater_pubkey(cfg: &tauri::Config) -> bool {
+    cfg.plugins
+        .0
+        .get("updater")
+        .and_then(|v| v.get("pubkey"))
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| !s.trim().is_empty())
+}
+
+/// This copy can replace itself: a release build that came in a bundle and has an updater pubkey.
+fn installable(app: &AppHandle) -> bool {
+    !cfg!(debug_assertions)
+        && tauri::utils::platform::bundle_type().is_some()
+        && has_updater_pubkey(app.config())
 }
 
 #[tauri::command]
 pub async fn launcher_update_offer(app: AppHandle) -> Result<Option<LauncherOffer>, String> {
     let current = app.package_info().version.to_string();
-    if installable() {
+    if installable(&app) {
         match app.updater().map_err(|e| e.to_string())?.check().await {
             Ok(Some(update)) => {
                 let version = update.version.clone();
@@ -113,4 +125,28 @@ pub async fn launcher_update_apply(app: AppHandle) -> Result<(), String> {
         return Err(e.to_string());
     }
     app.restart()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_updater_pubkey;
+
+    #[test]
+    fn updater_pubkey_is_disabled_in_bundled_config_until_configured() {
+        let ctx: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        assert!(!has_updater_pubkey(ctx.config()));
+        assert_eq!(ctx.config().version.as_deref(), Some("1.0.0"));
+        assert_eq!(ctx.config().identifier, "com.monet.browser");
+        assert_eq!(ctx.config().product_name.as_deref(), Some("MonetBrowser"));
+    }
+
+    #[test]
+    fn updater_pubkey_detects_empty_vs_present_key() {
+        let mut cfg: tauri::Config = serde_json::from_str(r#"{"identifier":"com.monet.browser"}"#).unwrap();
+        assert!(!has_updater_pubkey(&cfg));
+        cfg.plugins.0.insert("updater".into(), serde_json::json!({ "pubkey": "   " }));
+        assert!(!has_updater_pubkey(&cfg));
+        cfg.plugins.0.insert("updater".into(), serde_json::json!({ "pubkey": "dW50cnVzdGVk" }));
+        assert!(has_updater_pubkey(&cfg));
+    }
 }

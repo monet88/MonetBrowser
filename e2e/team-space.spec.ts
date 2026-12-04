@@ -7,7 +7,7 @@ import { ADMIN_INVITE, ADMIN_TEAM, joinTeam, menu, space, toast } from "./suppor
 
 type Row = { _meta: { pinned: boolean; folder: string } };
 type M = {
-  __shardxMock: {
+  __monetMock: {
     epoch: number;
     log: { cmd: string; args: Record<string, unknown> }[];
     calls: Record<string, number>;
@@ -22,8 +22,8 @@ type M = {
     teamStatus: (s: { state: string; error?: string }) => void;
     emit: (event: string, payload?: unknown) => void;
   };
-  __shardxMockFailWith?: Record<string, string>;
-  __shardxMockSlow?: Record<string, number>;
+  __monetMockFailWith?: Record<string, string>;
+  __monetMockSlow?: Record<string, number>;
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
 };
 
@@ -35,9 +35,9 @@ const OFFLINE = "error sending request for url (http://ads.example.net:8787/prof
 
 const row = (page: Page, id: string) => page.locator(`[role='row'][data-profile-id='${id}']`);
 const banner = (page: Page) => page.locator("main [data-team-status]");
-const epochNow = (page: Page) => page.evaluate(() => (window as unknown as M).__shardxMock.epoch);
+const epochNow = (page: Page) => page.evaluate(() => (window as unknown as M).__monetMock.epoch);
 /** The arguments of the latest call of `cmd`. */
-const lastArgs = (page: Page, cmd: string) => page.evaluate((c) => [...(window as unknown as M).__shardxMock.log].reverse().find((x) => x.cmd === c)?.args ?? null, cmd);
+const lastArgs = (page: Page, cmd: string) => page.evaluate((c) => [...(window as unknown as M).__monetMock.log].reverse().find((x) => x.cmd === c)?.args ?? null, cmd);
 
 async function pin(page: Page, id: string) {
   await row(page, id).click({ button: "right" });
@@ -86,17 +86,17 @@ test("a write sent after the launcher moved on is refused whole, said plainly, a
   await inTeam(page);
   await row(page, ETSY_MAIN).click({ button: "right" });
   // As live.rs does when the team withdraws access: moved, and the window has not heard yet.
-  await page.evaluate(() => (window as unknown as M).__shardxMock.moveSpace({ kind: "personal" }, { tell: false }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.moveSpace({ kind: "personal" }, { tell: false }));
   await expect(space(page)).toHaveText("Ads team");
   await page.getByRole("menuitem", { name: "Remove from folder", exact: true }).click();
   const said = toast(page, "Couldn’t move “Etsy main”");
-  await expect(said).toContainText("ShardBrowser switched to another space before this was saved, so nothing was written.");
+  await expect(said).toContainText("MonetBrowser switched to another space before this was saved, so nothing was written.");
   // The space is read again: the personal one, its own list, nothing of the team's.
   await expect(space(page)).toHaveText("Personal");
   await expect(row(page, AMAZON)).toBeVisible();
   await expect(row(page, ETSY_MAIN)).toHaveCount(0);
   const written = await page.evaluate((team) => {
-    const s = (window as unknown as M).__shardxMock.state;
+    const s = (window as unknown as M).__monetMock.state;
     return { team: s.spaceData?.[team]?.profiles["tp-shop-1"]?._meta.folder, here: "tp-shop-1" in s.profiles };
   }, ADMIN_TEAM);
   expect(written).toEqual({ team: "Shops", here: false });
@@ -113,9 +113,9 @@ test("the backend's refusal of a team write without the edition is taken for a b
   );
   expect(raw).toBe(NO_EPOCH);
   // Were the app ever to send one: one plain sentence, and a line for whoever fixes it.
-  await page.evaluate((text) => { (window as unknown as M).__shardxMockFailWith = { profile_set_folder: text }; }, NO_EPOCH);
+  await page.evaluate((text) => { (window as unknown as M).__monetMockFailWith = { profile_set_folder: text }; }, NO_EPOCH);
   await unfile(page, ETSY_MAIN);
-  await expect(toast(page, "Couldn’t move “Etsy main”")).toContainText("Nothing was saved: ShardBrowser couldn’t tell which space this was for.");
+  await expect(toast(page, "Couldn’t move “Etsy main”")).toContainText("Nothing was saved: MonetBrowser couldn’t tell which space this was for.");
   await expect.poll(() => errors.some((e) => e.includes("profile_set_folder") && e.includes("(a bug)"))).toBe(true);
   await expect(space(page)).toHaveText("Ads team");
 });
@@ -123,7 +123,7 @@ test("the backend's refusal of a team write without the edition is taken for a b
 test("a team server that stops answering shows as a slim line over the page; writes wait for it", async ({ page }) => {
   await inTeam(page);
   await expect(banner(page)).toHaveCount(0);
-  await page.evaluate((error) => (window as unknown as M).__shardxMock.teamStatus({ state: "offline", error }), OFFLINE);
+  await page.evaluate((error) => (window as unknown as M).__monetMock.teamStatus({ state: "offline", error }), OFFLINE);
   await expect(banner(page)).toHaveAttribute("data-team-status", "offline");
   await expect(banner(page)).toHaveAttribute("role", "status");
   await expect(banner(page)).toContainText("The team server isn’t answering.");
@@ -132,10 +132,10 @@ test("a team server that stops answering shows as a slim line over the page; wri
   await expect(row(page, ETSY_MAIN)).toBeVisible();
   await unfile(page, ETSY_MAIN);
   await expect(toast(page, "Couldn’t move “Etsy main”")).toContainText("The team server isn’t answering. Try again once it’s back.");
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamStatus({ state: "ready" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamStatus({ state: "ready" }));
   await expect(banner(page)).toHaveCount(0);
 
-  await page.evaluate(() => (window as unknown as M).__shardxMock.teamStatus({ state: "refused", error: "this member is switched off on the server" }));
+  await page.evaluate(() => (window as unknown as M).__monetMock.teamStatus({ state: "refused", error: "this member is switched off on the server" }));
   await expect(banner(page)).toHaveAttribute("data-team-status", "refused");
   await expect(banner(page)).toContainText("The team server refused. This member is switched off on the server: ask the team’s admin to switch them on.");
   // The personal space has no team server to wait for.
@@ -145,7 +145,7 @@ test("a team server that stops answering shows as a slim line over the page; wri
 
 test("a team entered while its server is down says nothing was read yet", async ({ page }) => {
   await page.addInitScript((error) => {
-    (window as unknown as { __shardxMockTeamStatus: unknown }).__shardxMockTeamStatus = { state: "offline", error };
+    (window as unknown as { __monetMockTeamStatus: unknown }).__monetMockTeamStatus = { state: "offline", error };
   }, OFFLINE);
   await openApp(page, { section: "proxies" });
   await joinTeam(page, ADMIN_INVITE);
@@ -154,7 +154,7 @@ test("a team entered while its server is down says nothing was read yet", async 
   await page.locator("aside [data-nav='profiles']").click();
   await expect(page.locator("main")).toContainText("Nothing read from the team server yet");
   await expect(page.locator("[role='row'][data-profile-id]")).toHaveCount(0);
-  await page.evaluate(() => (window as unknown as { __shardxMock: { teamStatus: (s: unknown) => void } }).__shardxMock.teamStatus({ state: "ready" }));
+  await page.evaluate(() => (window as unknown as { __monetMock: { teamStatus: (s: unknown) => void } }).__monetMock.teamStatus({ state: "ready" }));
   await expect(page.locator("[role='row'][data-profile-id='tp-ads-1']")).toBeVisible();
 });
 
@@ -162,7 +162,7 @@ test("tags and folders changed elsewhere are read again", async ({ page }) => {
   await openApp(page, { section: "profiles" });
   await expect(row(page, SANDBOX)).toBeVisible();
   await page.evaluate((id) => {
-    const mock = (window as unknown as M).__shardxMock;
+    const mock = (window as unknown as M).__monetMock;
     const s = mock.state;
     s.tags ??= { tags: [], by_profile: {} };
     s.tags.tags.push({ id: "t-elsewhere", name: "Elsewhere", color: "violet" });
@@ -174,7 +174,7 @@ test("tags and folders changed elsewhere are read again", async ({ page }) => {
   const kept = page.locator("aside [data-folder='Kept elsewhere']");
   await expect(kept).toHaveCount(0);
   await page.evaluate(() => {
-    const mock = (window as unknown as M).__shardxMock;
+    const mock = (window as unknown as M).__monetMock;
     mock.state.folders ??= { registry: [], meta: {} };
     mock.state.folders.registry.push("Kept elsewhere");
     mock.emit("store-changed", "folders");
@@ -201,22 +201,22 @@ test("a switch shows nothing of the space left, not even for a moment, on any pa
     requestAnimationFrame(look);
   }, mine);
   // A read of the old space still out as the switch lands (its answer comes last), and slow lists after it.
-  const knob = (name: "__shardxMockSlow" | "__shardxMockLate", ms: Record<string, number>) =>
+  const knob = (name: "__monetMockSlow" | "__monetMockLate", ms: Record<string, number>) =>
     page.evaluate(([n, v]) => { (window as unknown as Record<string, unknown>)[n as string] = v; }, [name, ms] as const);
-  await knob("__shardxMockLate", { profile_list: 4000 });
-  await page.evaluate(() => (window as unknown as M).__shardxMock.emit("store-changed", "profiles"));
-  await expect.poll(() => page.evaluate(() => (window as unknown as M).__shardxMock.log.filter((x) => x.cmd === "profile_list").length)).toBeGreaterThan(1);
+  await knob("__monetMockLate", { profile_list: 4000 });
+  await page.evaluate(() => (window as unknown as M).__monetMock.emit("store-changed", "profiles"));
+  await expect.poll(() => page.evaluate(() => (window as unknown as M).__monetMock.log.filter((x) => x.cmd === "profile_list").length)).toBeGreaterThan(1);
   // Read as the personal space now, it arrives once the team is in use.
   await page.waitForTimeout(400);
-  await knob("__shardxMockLate", {});
-  await knob("__shardxMockSlow", { profile_list: 800, proxy_list: 800, tag_list: 800, folder_list: 800 });
+  await knob("__monetMockLate", {});
+  await knob("__monetMockSlow", { profile_list: 800, proxy_list: 800, tag_list: 800, folder_list: 800 });
   await joinTeam(page, ADMIN_INVITE);
   await expect(space(page)).toHaveAttribute("data-space", "team");
   await expect(row(page, ETSY_MAIN)).toBeVisible();
   await page.waitForTimeout(4000);
   expect(await page.evaluate(() => (window as unknown as { __flashed: string[] }).__flashed)).toEqual([]);
   await expect(page.locator("[role='row'][data-profile-id]")).toHaveCount(8);
-  await knob("__shardxMockSlow", {});
+  await knob("__monetMockSlow", {});
 
   // The other pages: none of the person's own proxies, bookmarks, extensions or projects.
   const pages: [string, string][] = [
@@ -248,7 +248,7 @@ test("unsaved changes are asked about before a switch: Cancel stays, Don’t sav
   await expect(bar).toBeVisible();
 
   // The space already in use moves nothing: no question, the changes stay.
-  const sets = () => page.evaluate(() => (window as unknown as M).__shardxMock.calls.space_set ?? 0);
+  const sets = () => page.evaluate(() => (window as unknown as M).__monetMock.calls.space_set ?? 0);
   const setsBefore = await sets();
   await switchTo(page, "Personal");
   await expect.poll(sets).toBe(setsBefore + 1);
@@ -267,13 +267,13 @@ test("unsaved changes are asked about before a switch: Cancel stays, Don’t sav
   await expect(space(page)).toHaveText("Ads team");
   await expect(bar).toHaveCount(0);
   await expect(tray).toBeChecked({ checked: before });
-  expect(await page.evaluate(() => (window as unknown as M).__shardxMock.calls.settings_save ?? 0)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as M).__monetMock.calls.settings_save ?? 0)).toBe(0);
 
   await tray.click();
   await switchTo(page, "Personal");
   await guard.getByRole("button", { name: "Save", exact: true }).click();
   await expect(space(page)).toHaveText("Personal");
-  await expect.poll(() => page.evaluate(() => (window as unknown as M).__shardxMock.state.settings.minimize_to_tray)).toBe(!before);
+  await expect.poll(() => page.evaluate(() => (window as unknown as M).__monetMock.state.settings.minimize_to_tray)).toBe(!before);
 });
 
 test("joining a team with unsaved changes asks first; Cancel keeps the invite open and joins nothing", async ({ page }) => {
@@ -287,6 +287,6 @@ test("joining a team with unsaved changes asks first; Cancel keeps the invite op
   const guard = page.getByRole("alertdialog", { name: "Save changes to Settings?" });
   await guard.getByRole("button", { name: "Cancel" }).click();
   await expect(join).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as M).__shardxMock.calls.team_join ?? 0)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as M).__monetMock.calls.team_join ?? 0)).toBe(0);
   await expect(space(page)).toHaveText("Personal");
 });

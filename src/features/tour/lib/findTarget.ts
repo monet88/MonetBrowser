@@ -1,4 +1,4 @@
-import { clientScale } from "@proxyshard/shardx-ui-kit";
+import { clientScale } from "@monet/ui-kit";
 import { hasOwn } from "../../../shared/lib/utils";
 import { useNav } from "../../../shared/model/navigation";
 import type { Section } from "../../../shared/types";

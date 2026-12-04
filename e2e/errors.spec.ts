@@ -5,7 +5,7 @@ import { appModule, openApp } from "./support/app";
 // (overview section 2). Tasks 8 to 10 add a test per area.
 export const toasts = (page: Page) => page.locator("[data-toast]");
 export const failNext = (page: Page, cmd: string, n = 1) =>
-  page.evaluate(([c, k]) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { [c as string]: k as number }; }, [cmd, n]);
+  page.evaluate(([c, k]) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { [c as string]: k as number }; }, [cmd, n]);
 
 type Errs = { explainError(e: unknown): string | undefined };
 const explainAll = (page: Page) =>
@@ -13,7 +13,7 @@ const explainAll = (page: Page) =>
     const { explainError } = (window as unknown as { __e: Errs }).__e;
     return [
       explainError(new Error("profile 7f3a2c1e-0000 is already running")),
-      explainError("error sending request for url (https://user-api.shardx.com/me): dns error"),
+      explainError("error sending request for url (https://user-api.monet.com/me): dns error"),
       explainError("expected value at line 1 column 1"),
       explainError({ code: "proxy_missing", message: "proxy p-1 not found" }),
       explainError({ code: "something_new", message: "the raw words" }),
@@ -43,7 +43,7 @@ test("explainError: known failures in words, the rest as the backend wrote it", 
 });
 
 test("explainError speaks Chinese in the Chinese UI", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await appModule(page, "/src/shared/lib/errors.ts", "__e");
   const out = await explainAll(page);
@@ -53,7 +53,7 @@ test("explainError speaks Chinese in the Chinese UI", async ({ page }) => {
 
 test("a known launcher warning is a translated warning that closes after 8 s", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => (window as unknown as { __shardxMock: { emit(e: string, p: unknown): void } }).__shardxMock.emit(
+  await page.evaluate(() => (window as unknown as { __monetMock: { emit(e: string, p: unknown): void } }).__monetMock.emit(
     "launcher-warning",
     "Could not read the proxy's location. Rather than hand a page this computer's timezone, the profile starts on UTC — which few people really keep. Test the proxy again, or set the timezone on the profile yourself.",
   ));
@@ -71,7 +71,7 @@ test("a known launcher warning is a translated warning that closes after 8 s", a
 
 test("an unknown launcher warning keeps the backend's words under a translated title", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => (window as unknown as { __shardxMock: { emit(e: string, p: unknown): void } }).__shardxMock.emit("launcher-warning", "Something new happened."));
+  await page.evaluate(() => (window as unknown as { __monetMock: { emit(e: string, p: unknown): void } }).__monetMock.emit("launcher-warning", "Something new happened."));
   await expect(toasts(page).filter({ hasText: "A profile started with a warning" })).toContainText("Something new happened.");
 });
 
@@ -96,7 +96,7 @@ const profiles = async (page: Page) => {
 };
 
 test("Profiles: a first load that fails is shown in place, not in a toast", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_list: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_list: 1 }; });
   await openApp(page);
   await expect(page.getByRole("button", { name: /Retry|Try again/ })).toBeVisible();
   await expect(toasts(page)).toHaveCount(0);
@@ -130,7 +130,7 @@ test("Profiles: copying the ID can fail, and says so", async ({ page }) => {
 
 test("Profiles: an empty clipboard says what to copy first", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = ""; });
+  await page.evaluate(() => { (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = ""; });
   await page.keyboard.press("ControlOrMeta+k");
   // The E1 registry's name for it: "Import profiles from clipboard".
   await page.getByRole("combobox").fill("import profiles from clipboard");
@@ -139,7 +139,7 @@ test("Profiles: an empty clipboard says what to copy first", async ({ page }) =>
 });
 
 test("Bookmarks: a first load that fails is shown in place, not in a toast", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { bookmark_list: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { bookmark_list: 1 }; });
   await openApp(page, { section: "bookmarks" });
   await expect(page.getByRole("button", { name: /Retry|Try again/ })).toBeVisible();
   await expect(toasts(page)).toHaveCount(0);
@@ -171,7 +171,7 @@ test("Proxies: a failed rename names the proxy", async ({ page }) => {
 test("Trash: restoring something already gone says so in words (PC-071)", async ({ page }) => {
   await openApp(page, { section: "trash" });
   await appModule(page, "/src/entities/trash/index.ts", "__tr");
-  await page.evaluate(() => { (window as unknown as { __shardxMockFailWith: Record<string, string> }).__shardxMockFailWith = { trash_restore: "No such file or directory (os error 2)" }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockFailWith: Record<string, string> }).__monetMockFailWith = { trash_restore: "No such file or directory (os error 2)" }; });
   const name = await page.evaluate(() => {
     type S = { getState(): { items: { id: string; name: string }[]; restore(e: unknown): Promise<void> } };
     const s = (window as unknown as { __tr: { useTrash: S } }).__tr.useTrash.getState();

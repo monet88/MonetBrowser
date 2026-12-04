@@ -132,19 +132,7 @@ export function daysUntil(unixSecs: number): number {
   return Math.max(0, Math.ceil((unixSecs * 1000 - Date.now()) / 86_400_000));
 }
 
-// Single UTM tag appended to every outbound shardx.com link.
-export const UTM_QS = "utm_source=shardx&utm_medium=referral&utm_campaign=shardx-launcher";
-export const withUtm = (url: string) => url + (url.includes("?") ? "&" : "?") + UTM_QS;
-
-// ProxyShard dashboard (account, billing, API key).
-export const DASHBOARD_URL = withUtm("https://dashboard.shardx.com/");
-
-export const GH_REPO_URL = "https://github.com/ProxyShard/ShardBrowser";
-
-// The product site; utm_content names the place in the launcher the click came from.
-export const SITE_HOST = "shardbrowser.com";
-export const siteUrl = (placement: string) =>
-  `https://${SITE_HOST}/?utm_source=launcher&utm_medium=app&utm_campaign=shardbrowser&utm_content=${placement}`;
+export const GH_REPO_URL = "https://github.com/monet88/MonetBrowser";
 
 /// Build accept-language chain (primary → base → English fallback).
 export function deriveAcceptLanguage(loc: string): string {
@@ -160,19 +148,6 @@ export function deriveLanguagesArray(loc: string): string[] {
   if (loc === "en-US") return ["en-US", "en"];
   return [loc, base, "en-US", "en"];
 }
-
-// 12-char lowercase alnum sticky-session id (matches ProxyShard's `sid` form).
-export const randSid = () => {
-  const a = "abcdefghijklmnopqrstuvwxyz0123456789";
-  let s = "";
-  for (let i = 0; i < 12; i++) s += a[Math.floor(Math.random() * a.length)];
-  return s;
-};
-
-export const isDcIsp = (name: string) => /datacenter|isp/i.test(name);
-
-/// available-count product code for a base product name.
-export const availCode = (name: string) => (/datacenter/i.test(name) ? "dc" : /isp/i.test(name) ? "isp" : "");
 
 /// A random id. `crypto.randomUUID` needs a secure context, which a
 /// custom-scheme window is not guaranteed to be.

@@ -21,11 +21,11 @@ test("a new Folder gets the chosen color and icon, and keeps them after a reload
 
 test("folders and looks an older build kept move to the backend once: the keys go, and a second hand-over changes nothing", async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"]));
+    if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"]));
     // The first build's hex color still maps onto the palette.
-    if (localStorage.getItem("shardx.folderMeta") === null) localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "#12b76a", icon: "cart" } }));
+    if (localStorage.getItem("monet.folderMeta") === null) localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "#12b76a", icon: "cart" } }));
   });
-  const legacy = () => page.evaluate(() => [localStorage.getItem("shardx-folders"), localStorage.getItem("shardx.folderMeta")]);
+  const legacy = () => page.evaluate(() => [localStorage.getItem("monet.folders"), localStorage.getItem("monet.folderMeta")]);
   await openApp(page);
   await expect(folder(page, "Empty1")).toBeVisible();
   await expect(folder(page, "Shops").locator("[data-folder-icon]")).toHaveAttribute("data-folder-icon", "cart");
@@ -34,8 +34,8 @@ test("folders and looks an older build kept move to the backend once: the keys g
   expect(await legacy()).toEqual([null, null]);
   // The keys back with other values (an older build run since): handed over, ignored, gone.
   await page.evaluate(() => {
-    localStorage.setItem("shardx-folders", JSON.stringify(["Old"]));
-    localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "red", icon: "folder" } }));
+    localStorage.setItem("monet.folders", JSON.stringify(["Old"]));
+    localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "red", icon: "folder" } }));
   });
   await reloadApp(page);
   await expect(folder(page, "Shops").locator("[data-folder-icon]")).toHaveAttribute("data-folder-icon", "cart");
@@ -45,7 +45,7 @@ test("folders and looks an older build kept move to the backend once: the keys g
 });
 
 test("a renamed Folder's kept entry and look move with it in the backend; a deleted one's go", async ({ page }) => {
-  await page.addInitScript(() => { if (localStorage.getItem("shardx-folders") === null) localStorage.setItem("shardx-folders", JSON.stringify(["Empty1"])); });
+  await page.addInitScript(() => { if (localStorage.getItem("monet.folders") === null) localStorage.setItem("monet.folders", JSON.stringify(["Empty1"])); });
   await openApp(page);
   await folder(page, "Empty1").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit folder" }).click();
@@ -220,8 +220,8 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-type Calls = { __shardxMock: { calls: Record<string, number> } };
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Calls).__shardxMock.calls[c] ?? 0, cmd);
+type Calls = { __monetMock: { calls: Record<string, number> } };
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Calls).__monetMock.calls[c] ?? 0, cmd);
 const deleteFolderDialog = async (page: Page, folder: string) => {
   await page.locator(`aside [data-folder='${folder}']`).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete folder" }).click();
@@ -229,7 +229,7 @@ const deleteFolderDialog = async (page: Page, folder: string) => {
 };
 
 test("deleting a Folder with its profiles stops them, moves them to the Trash, and one Undo brings all back", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "cart" } })));
+  await page.addInitScript(() => localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "cart" } })));
   await openApp(page);
   const dialog = await deleteFolderDialog(page, "Shops");
   await expect(dialog).toContainText("It holds 3 profiles. Keep them in “All profiles”, or move them to Trash with the folder.");
@@ -246,7 +246,7 @@ test("deleting a Folder with its profiles stops them, moves them to the Trash, a
 });
 
 test("when a profile can't be moved to the Trash, the Folder stays with it", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { profile_delete: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { profile_delete: 1 }; });
   await openApp(page);
   const dialog = await deleteFolderDialog(page, "Shops");
   await dialog.getByRole("button", { name: "Move profiles to Trash" }).click();
@@ -286,7 +286,7 @@ test("SEC-14: deleting a Folder named like an object property restores the plain
 });
 
 test("when folder_delete fails after every profile reached the Trash, the Folder stays (kept, now empty) and Undo still restores into it", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = { folder_delete: 1 }; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = { folder_delete: 1 }; });
   await openApp(page);
   const dialog = await deleteFolderDialog(page, "Ads");
   await dialog.getByRole("button", { name: "Move profiles to Trash" }).click();
@@ -305,7 +305,7 @@ test("when folder_delete fails after every profile reached the Trash, the Folder
 });
 
 test("two Folder deletes overlapping (second while the first's Undo toast is still up) each restore only their own folder and profiles", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "cart" } })));
+  await page.addInitScript(() => localStorage.setItem("monet.folderMeta", JSON.stringify({ Shops: { color: "green", icon: "cart" } })));
   await openApp(page);
   const shopsDialog = await deleteFolderDialog(page, "Shops");
   await shopsDialog.getByRole("button", { name: "Move profiles to Trash" }).click();

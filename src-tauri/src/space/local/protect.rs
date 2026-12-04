@@ -56,16 +56,20 @@ pub(in crate::space) fn shows_secrets(stored: &StoredProfile) -> bool {
 pub(crate) fn data_path_for(id: &str, engine: BrowserEngine) -> Result<PathBuf> {
     store::validate_profile_id(id)?;
     let name = match engine {
-        BrowserEngine::ShardX => format!("{id}.data"),
         BrowserEngine::Chromix => format!("{id}.chromix.data"),
         BrowserEngine::Chrome => format!("{id}.chrome.data"),
     };
     Ok(store::protected_dir()?.join(name))
 }
 
+pub(crate) fn legacy_data_path(id: &str) -> Result<PathBuf> {
+    store::validate_profile_id(id)?;
+    Ok(store::protected_dir()?.join(format!("{id}.data")))
+}
+
 #[cfg(test)]
 pub(in crate::space) fn data_path(id: &str) -> Result<PathBuf> {
-    data_path_for(id, BrowserEngine::ShardX)
+    data_path_for(id, BrowserEngine::Chromix)
 }
 
 fn udd_of_for(id: &str, engine: BrowserEngine) -> Result<PathBuf> {
@@ -74,7 +78,7 @@ fn udd_of_for(id: &str, engine: BrowserEngine) -> Result<PathBuf> {
 
 #[cfg(test)]
 fn udd_of(id: &str) -> Result<PathBuf> {
-    udd_of_for(id, BrowserEngine::ShardX)
+    udd_of_for(id, BrowserEngine::Chromix)
 }
 
 fn check_password(password: &str) -> Result<()> {
@@ -171,17 +175,20 @@ pub(crate) fn protect(id: &str, password: &str) -> Result<()> {
     }
     let (lock, key) = seal::new_lock(id, password)?;
     let mut sealed_paths = Vec::new();
-    for engine in BrowserEngine::ALL {
-        let udd = udd_of_for(id, engine)?;
+    let mut targets: Vec<(PathBuf, PathBuf)> = BrowserEngine::ALL
+        .iter()
+        .map(|&engine| Ok((udd_of_for(id, engine)?, data_path_for(id, engine)?)))
+        .collect::<Result<_>>()?;
+    targets.push((store::legacy_user_data_dir_path(id)?, legacy_data_path(id)?));
+    for (udd, dst) in &targets {
         if udd.exists() {
-            let dst = data_path_for(id, engine)?;
-            if let Err(e) = seal::seal_dir(&udd, &dst, id, &key) {
+            if let Err(e) = seal::seal_dir(udd, dst, id, &key) {
                 for p in sealed_paths {
                     let _ = fs::remove_file(p);
                 }
                 return Err(e);
             }
-            sealed_paths.push(dst);
+            sealed_paths.push(dst.clone());
         }
     }
     if let Err(e) = profile::write_raw(&stub_of(&full, &key, &lock)?) {
@@ -190,11 +197,9 @@ pub(crate) fn protect(id: &str, password: &str) -> Result<()> {
         }
         return Err(e);
     }
-    for engine in BrowserEngine::ALL {
-        if let Ok(udd) = udd_of_for(id, engine) {
-            if let Err(e) = wipe(&udd) {
-                eprintln!("[launcher] {id}: failed to wipe plaintext {} after protect: {e:#}", udd.display());
-            }
+    for (udd, _) in &targets {
+        if let Err(e) = wipe(udd) {
+            eprintln!("[launcher] {id}: failed to wipe plaintext {} after protect: {e:#}", udd.display());
         }
     }
     Ok(())
@@ -227,6 +232,21 @@ pub(in crate::space) fn unprotect(id: &str, password: &str) -> Result<()> {
                 }
             }
         }
+    }
+    let legacy_sealed = legacy_data_path(id)?;
+    if legacy_sealed.exists() {
+        let legacy_udd = store::legacy_user_data_dir(id)?;
+        match unseal_into(id, &key, &legacy_sealed, &legacy_udd) {
+            Ok(true) => opened_udds.push(legacy_udd),
+            Ok(false) => {}
+            Err(e) => {
+                for u in opened_udds {
+                    let _ = fs::remove_dir_all(u);
+                }
+                return Err(e);
+            }
+        }
+        unsealed_paths.push(legacy_sealed);
     }
     full.meta.lock = None;
     if let Err(e) = profile::write_raw(&full) {
@@ -271,43 +291,54 @@ pub(in crate::space) fn save_full(full: &StoredProfile, key: &DataKey) -> Result
     profile::write_raw(&stub_of(&next, key, &lock)?)
 }
 
+/// Unseal `sealed` into `udd` via a temporary `.opening` directory if `udd` is absent or empty.
+/// Returns `Ok(true)` if `sealed` was unpacked into `udd`, or `Ok(false)` if `udd` already had data
+/// or `sealed` does not exist.
+fn unseal_into(
+    id: &str,
+    key: &DataKey,
+    sealed: &std::path::Path,
+    udd: &std::path::Path,
+) -> Result<bool> {
+    let is_empty = udd.is_dir()
+        && fs::read_dir(udd)
+            .map(|mut rd| rd.next().is_none())
+            .unwrap_or(false);
+    if (udd.exists() && !is_empty) || !sealed.exists() {
+        return Ok(false);
+    }
+    if is_empty {
+        fs::remove_dir(udd).with_context(|| format!("remove empty {}", udd.display()))?;
+    }
+    let tmp = udd.with_file_name(format!("{id}.opening"));
+    let _ = fs::remove_dir_all(&tmp);
+    let res = (|| -> Result<()> {
+        seal::open_dir(sealed, &tmp, id, key)?;
+        fs::rename(&tmp, udd).with_context(|| format!("place {}", udd.display()))?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = fs::remove_dir_all(&tmp);
+    }
+    res?;
+    Ok(true)
+}
+
 /// The browser data of `id` for `engine`, opened for a start. A non-empty folder already there is
 /// what a crash left while it ran, newer than the archive, and is used as it is; an empty
 /// placeholder directory does not suppress unpacking `sealed`.
 pub(crate) fn open_data_for(id: &str, key: &DataKey, engine: BrowserEngine) -> Result<PathBuf> {
     let udd = udd_of_for(id, engine)?;
-    let is_empty = udd.is_dir()
-        && fs::read_dir(&udd)
-            .map(|mut rd| rd.next().is_none())
-            .unwrap_or(false);
-    if !udd.exists() || is_empty {
-        let sealed = data_path_for(id, engine)?;
-        if sealed.exists() {
-            if is_empty {
-                fs::remove_dir(&udd)
-                    .with_context(|| format!("remove empty {}", udd.display()))?;
-            }
-            let tmp = store::user_data_root_for(engine)?.join(format!("{id}.opening"));
-            let _ = fs::remove_dir_all(&tmp);
-            let res = (|| -> Result<()> {
-                seal::open_dir(&sealed, &tmp, id, key)?;
-                fs::rename(&tmp, &udd).with_context(|| format!("place {}", udd.display()))?;
-                Ok(())
-            })();
-            if res.is_err() {
-                let _ = fs::remove_dir_all(&tmp);
-            }
-            res?;
-        } else if !udd.exists() {
-            fs::create_dir_all(&udd)?;
-        }
+    let sealed = data_path_for(id, engine)?;
+    if !unseal_into(id, key, &sealed, &udd)? && !udd.exists() {
+        fs::create_dir_all(&udd)?;
     }
     Ok(udd)
 }
 
 #[cfg(test)]
 pub(in crate::space) fn open_data(id: &str, key: &DataKey) -> Result<PathBuf> {
-    open_data_for(id, key, BrowserEngine::ShardX)
+    open_data_for(id, key, BrowserEngine::Chromix)
 }
 
 /// Seal the browser data of `id` for `engine` again and remove the plaintext; kept as it is if sealing fails.
@@ -323,7 +354,7 @@ pub(crate) fn seal_data_for(id: &str, key: &DataKey, engine: BrowserEngine) -> R
 
 #[cfg(test)]
 pub(in crate::space) fn seal_data(id: &str, key: &DataKey) -> Result<()> {
-    seal_data_for(id, key, BrowserEngine::ShardX)
+    seal_data_for(id, key, BrowserEngine::Chromix)
 }
 
 /// Profiles left open by a crash: their plaintext is still on disk until the next unlock.
@@ -335,7 +366,8 @@ pub(in crate::space) fn left_open() -> Vec<String> {
         .filter_map(|e| e.path().file_stem().map(|s| s.to_string_lossy().into_owned()))
         .filter(|id| {
             profile::load_raw(id).is_ok_and(|p| is_stored_protected(&p))
-                && BrowserEngine::ALL.iter().any(|&e| udd_of_for(id, e).is_ok_and(|u| u.exists()))
+                && (BrowserEngine::ALL.iter().any(|&e| udd_of_for(id, e).is_ok_and(|u| u.exists()))
+                    || store::legacy_user_data_dir_path(id).is_ok_and(|u| u.exists()))
                 && !crate::process::Tracker::shared().is_running(id)
         })
         .collect()
@@ -356,6 +388,9 @@ pub(in crate::space) fn forget(id: &str) {
         if let Ok(p) = data_path_for(id, engine) {
             let _ = fs::remove_file(p);
         }
+    }
+    if let Ok(p) = legacy_data_path(id) {
+        let _ = fs::remove_file(p);
     }
 }
 
@@ -441,7 +476,6 @@ mod tests {
         let id = "a4-multi";
         profile::write_raw(&plain(id)).unwrap();
         for (eng, marker) in [
-            (BrowserEngine::ShardX, b"sx-jar".as_slice()),
             (BrowserEngine::Chromix, b"cx-jar".as_slice()),
             (BrowserEngine::Chrome, b"gc-jar".as_slice()),
         ] {
@@ -468,7 +502,6 @@ mod tests {
         unprotect(id, "long enough").unwrap();
         assert!(!is_protected(id).unwrap());
         for (eng, marker) in [
-            (BrowserEngine::ShardX, b"sx-jar".as_slice()),
             (BrowserEngine::Chromix, b"cx-jar".as_slice()),
             (BrowserEngine::Chrome, b"gc-jar".as_slice()),
         ] {

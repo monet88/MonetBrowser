@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const KEY = "shardx.reduceMotion";
+const KEY = "monet.reduceMotion";
 
 function readStored(): boolean {
   try { return localStorage.getItem(KEY) === "true"; } catch { return false; }

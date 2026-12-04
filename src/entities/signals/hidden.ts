@@ -5,7 +5,7 @@ import { SIGNAL_KINDS, type Signal, type SignalKind } from "./signals";
 /// direct: per card and per scope (a Folder or a View: a hide in one never
 /// hides or unhides another), each with the subjects it was about. Kept on
 /// this computer, as the list's own layout is.
-const KEY = "shardx.signals.hidden";
+const KEY = "monet.signals.hidden";
 
 /** kind -> scope ("folder:<name>", "view:<id>") -> the hidden subjects. */
 export type HiddenSignals = Partial<Record<SignalKind, Record<string, string[]>>>;

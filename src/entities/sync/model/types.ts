@@ -81,7 +81,7 @@ export type SyncCommand = keyof SyncCommands;
 export const SYNC_CHANGED = "sync-changed";
 
 /// The backend's exact refusals, which the app translates (lib/errors.ts). Every launch
-/// path (launch, sync_launch, automation_launch, the Local API) refuses with `leased`.
+/// path (launch, automation_launch, the Local API) refuses with `leased`.
 export const SYNC_REFUSALS = {
   leased: (device: string) => `this profile is open on ${device}: close it there first`,
   leasedStop: (device: string) => `this profile is open on ${device}: stop syncing it there`,

@@ -34,7 +34,7 @@ let epoch = 1;
 /** Each team's reach, as its last read of the lists found it. */
 const reach: Record<string, TeamStatus> = {};
 
-type Win = { __shardxMockTeamStatus?: Partial<TeamStatus> };
+type Win = { __monetMockTeamStatus?: Partial<TeamStatus> };
 
 /** The space in use, as space_state answers it: personal when its team is gone or shut. */
 export function spaceInUse(state: MockState): Space {
@@ -50,11 +50,11 @@ export function teamInUse(state: MockState): string | null {
   return sp.kind === "team" ? sp.team_id : null;
 }
 
-/** A team's reach; on first asking, what entering it found. `__shardxMockTeamStatus`, set
+/** A team's reach; on first asking, what entering it found. `__monetMockTeamStatus`, set
  *  before, is that answer as given (no `synced_at`: nothing was ever read). */
 function statusOf(team: string): TeamStatus {
   if (!reach[team]) {
-    const asked = (window as Win).__shardxMockTeamStatus;
+    const asked = (window as Win).__monetMockTeamStatus;
     reach[team] = asked?.state ? { ...asked } as TeamStatus : { state: "ready", synced_at: nowSecs() };
   }
   return reach[team];

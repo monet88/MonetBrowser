@@ -37,7 +37,7 @@ pub const NOT_IN_TEAM: &str = "not offered in a team space";
 pub const TEAM_NOT_YET: &str = "not offered for a team's profiles yet";
 /// Why a switch is refused.
 pub const SWITCH_WHILE_STARTING: &str = "a profile is starting: switch spaces once it has started";
-pub const SWITCH_WHILE_MOVING: &str = "ShardBrowser is moving or resetting its data: switch spaces when that finishes";
+pub const SWITCH_WHILE_MOVING: &str = "MonetBrowser is moving or resetting its data: switch spaces when that finishes";
 /// Why a launch is refused while the space changes.
 pub const LAUNCH_WHILE_SWITCHING: &str = "the launcher is switching spaces: start the profile again in a moment";
 
@@ -286,7 +286,7 @@ pub mod profile {
     use std::path::PathBuf;
 
     pub use super::write::{Made, SaveOpts};
-    pub use local::{claimed_screen, claims_mobile, names_a_window, OpenOn, Origin, ProfileMeta, StoredProfile};
+    pub use local::{claims_mobile, names_a_window, OpenOn, Origin, ProfileMeta, StoredProfile};
 
     fn missing_here(id: &str) -> anyhow::Error {
         CmdError::Missing(format!("no profile {id} in your own space")).into()
@@ -333,11 +333,6 @@ pub mod profile {
     }
 
     impl Unsealed {
-        /// An edit made for this start (an engine migration), sealed with the rest.
-        pub fn save(&self, full: &StoredProfile) -> Result<()> {
-            super::local::protect::save_full(full, self.key.as_ref().expect("open"))
-        }
-
         /// Seal now, and say whether it worked; dropping does the same and only logs.
         pub fn seal(mut self) -> Result<()> {
             let key = self.key.take().expect("sealed once");
@@ -537,17 +532,6 @@ pub mod profile {
         Ok(super::local::protect::unlock(id, password)?.0)
     }
 
-
-    /// Protected profile `id` opened for `engine` for one start.
-    pub fn open_protected_for(
-        id: &str,
-        password: &str,
-        engine: crate::engine::BrowserEngine,
-    ) -> Result<(StoredProfile, PathBuf, Unsealed)> {
-        personal_only()?;
-        let (full, key) = super::local::protect::unlock(id, password)?;
-        open_protected_with_key_for(id, full, key, engine)
-    }
 
     /// Unlock `id` with `password` without yet opening its browser data directory.
     pub(crate) fn unlock_with_key(
@@ -1366,10 +1350,9 @@ pub mod cookies {
         let engine = crate::engine::active_engine();
         let udd = crate::store::user_data_dir_path_for(id, engine)?;
         if engine == crate::engine::BrowserEngine::Chromix && is_missing_or_empty(&udd)? {
-            let shardx_udd =
-                crate::store::user_data_dir_path_for(id, crate::engine::BrowserEngine::ShardX)?;
-            if !is_missing_or_empty(&shardx_udd)? {
-                return local::export(&shardx_udd);
+            let legacy_udd = crate::store::legacy_user_data_dir_path(id)?;
+            if !is_missing_or_empty(&legacy_udd)? {
+                return local::export(&legacy_udd);
             }
             return Ok(Vec::new());
         }

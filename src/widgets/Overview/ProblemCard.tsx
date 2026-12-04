@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Badge, Button, cardClass, cn, DismissButton, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, cardClass, cn, DismissButton, Tooltip } from "@monet/ui-kit";
 import { useT } from "../../shared/i18n";
 import type { CardAction, CardModel } from "./useProblemCards";
 

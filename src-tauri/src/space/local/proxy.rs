@@ -48,7 +48,7 @@ impl ProxyEntry {
             && self.password == other.password
     }
 
-    /// Build `--proxy-server=<scheme>://[user:pass@]host:port` for ShardX.
+    /// Build `--proxy-server=<scheme>://[user:pass@]host:port` for Chromix.
     pub fn to_proxy_server_arg(&self) -> String {
         let scheme = match self.kind {
             ProxyKind::Socks5 => "socks5",

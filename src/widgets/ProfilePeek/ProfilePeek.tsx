@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button, IconSwap, Tooltip, usePresence, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, IconSwap, Tooltip, usePresence, useLatched } from "@monet/ui-kit";
 import { EditIcon, PeekIcon, PlayIcon, SpinnerIcon, StopIcon } from "../../shared/icons";
 import { focusProfileRow } from "../../shared/lib/focusRow";
 import { useNow } from "../../shared/lib/useNow";

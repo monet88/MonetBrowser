@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 
 /// One titled part of a Peek, the same on every Peek (UI-18). The title is
 /// the small muted section label (sentence case, owner 2026-10-01), an h3

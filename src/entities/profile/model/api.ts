@@ -33,24 +33,6 @@ export const launchCancel = (profileId: string) => invoke<void>("launch_cancel",
 /** Brings a running profile's browser window to the front, with the keyboard. */
 export const profileFocusWindow = (profileId: string) => invoke<void>("profile_focus_window", { profileId });
 
-/** A group of profiles that mirror each other's input. Returns the group name. */
-export const syncLaunch = (profileIds: string[], group?: string) =>
-  invoke<string>("sync_launch", { profileIds, group });
-
-export type SyncMember = { profile: string; excluded: boolean; driving: boolean };
-export type SyncStatus = { group: string; members: SyncMember[]; paused: boolean };
-export type SyncLayout = "row" | "grid" | "cascade";
-
-export const syncStatus = (group: string) => invoke<SyncStatus>("sync_status", { group });
-export const syncSetPaused = (group: string, paused: boolean) =>
-  invoke<void>("sync_set_paused", { group, paused });
-export const syncArrange = (group: string, layout: SyncLayout) =>
-  invoke<void>("sync_arrange", { group, layout });
-export const syncStop = (group: string) => invoke<void>("sync_stop", { group });
-export const syncSetExcluded = (group: string, profile: string, excluded: boolean) =>
-  invoke<void>("sync_set_excluded", { group, profile, excluded });
-export const syncClosePanel = () => invoke<void>("sync_close_panel");
-
 export type HelperField = { kind: string; select: boolean; x: number; y: number };
 export type HelperReport = { fields: HelperField[] } | null;
 

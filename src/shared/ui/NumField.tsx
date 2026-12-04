@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Input } from "@proxyshard/shardx-ui-kit";
+import { Input } from "@monet/ui-kit";
 import { useT } from "../i18n";
 import { parseNumber as parse } from "../lib/parseNumber";
 import { registerCommittable } from "../lib/commitField";

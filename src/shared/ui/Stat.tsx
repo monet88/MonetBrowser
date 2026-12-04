@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { TrendDownIcon, TrendFlatIcon, TrendUpIcon } from "../icons";
 import { useT } from "../i18n";
 

@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { Badge, cn, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Badge, cn } from "@monet/ui-kit";
 import { loadOverviewRoom, overviewRoomHeight, saveOverviewRoom, setContinueByHand, useOverviewFolds, useProfileUi, viewFolds } from "../../entities/profile";
-import type { PlanUsage, PsOrder } from "../../entities/proxyshard";
 import { useSignalSources, useSignalState } from "../../entities/signals";
-import { PsTopupModal } from "../../features/proxyshard";
 import { useT } from "../../shared/i18n";
 import { focusProfileRow } from "../../shared/lib/focusRow";
-import { useDialogLife } from "../../shared/lib/useDialogLife";
 import { FoldHeading } from "../../shared/ui/FoldHeading";
 import { LIST_HEADER_HEIGHT, LIST_ROW_HEIGHT } from "../../shared/ui/listMetrics";
 import { ContinueRow, CONTINUE_MAX, recentProfiles } from "./ContinueRow";
@@ -14,9 +11,9 @@ import { Fold } from "./Fold";
 import { ProblemCard } from "./ProblemCard";
 import { useProblemCards } from "./useProblemCards";
 
-/** The longest the cards wait for their reads (the proxies' tests, the
- *  timezones they judge, the ProxyShard plans) before what is true so far
- *  shows; a later answer then moves in like any change. */
+/** The longest the cards wait for their reads (the proxies' tests and the
+ *  timezones they judge) before what is true so far shows; a later answer
+ *  then moves in like any change. */
 const SETTLE_CAP_MS = 1_000;
 /** Below this many rows of list room, Continue shows folded (a short window). */
 const SHORT_ROWS = 6;
@@ -69,15 +66,7 @@ export function Overview({ enabled, waiting, row, peekSpace }: {
   const { signals, scopeKey, input } = useSignalState();
   const folds = useOverviewFolds();
 
-  // Top up: the ProxyShard dialog, on the plan's order; it stays through its exit.
-  const [topUp, setTopUp] = useState<PsOrder | null>(null);
-  const topUpLife = useDialogLife(topUp !== null);
-  const topUpShown = useLatched(topUp);
-  const openTopUp = useCallback((plan: PlanUsage) => {
-    if (plan.orderId === null) return;
-    setTopUp({ order_id: plan.orderId, product_name: plan.productName ?? "", cycle_name: "", expires_at: null, auto_renewal: null, tag: null });
-  }, []);
-  const cards = useProblemCards(signals, input, scopeKey, openTopUp);
+  const cards = useProblemCards(signals, input, scopeKey);
   const recent = useMemo(
     () => (enabled ? recentProfiles(input.profiles, input.scopeIds, input.running, input.startFailed) : []),
     [enabled, input.profiles, input.scopeIds, input.running, input.startFailed],
@@ -85,7 +74,7 @@ export function Overview({ enabled, waiting, row, peekSpace }: {
 
   // Settled: the list is in, and the cards' reads are too, or the cap passed.
   const sources = useSignalSources();
-  const readsIn = sources.tests === "done" && sources.locales === "done" && sources.plans === "done";
+  const readsIn = sources.tests === "done" && sources.locales === "done";
   const [capped, setCapped] = useState(false);
   useEffect(() => {
     if (!enabled) return;
@@ -260,9 +249,6 @@ export function Overview({ enabled, waiting, row, peekSpace }: {
           {cards.map((m, i) => <ProblemCard key={m.kind} model={m} fresh={ready && moving} slot={i} onLeave={onLeave} />)}
         </div>
       </Fold>
-      {topUpLife.mounted && topUpShown && (
-        <PsTopupModal key={topUpLife.session} open={topUp !== null} order={topUpShown} onClose={() => setTopUp(null)} onDone={() => setTopUp(null)} />
-      )}
     </div>
   );
 }

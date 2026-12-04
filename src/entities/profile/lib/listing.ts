@@ -83,7 +83,7 @@ export type ProfileSort =
   | "runtime-desc"
   | "status";
 
-const SORT_KEY = "shardx.profiles.sort";
+const SORT_KEY = "monet.profiles.sort";
 
 export const loadSort = (): ProfileSort => {
   try {

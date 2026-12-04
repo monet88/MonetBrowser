@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::local::cookies;
 use crate::engine::BrowserEngine;
 
-/// The format this launcher writes for ShardX; a newer one is refused, not half-read.
+/// Legacy format 1 (pre-Chromix archives) kept for unpacking older team/sync backups.
 const FORMAT: u32 = 1;
 /// The format written for Chromix sessions.
 pub const CHROMIX_FORMAT: u32 = 2;
@@ -127,8 +127,8 @@ pub struct Unpacked {
     pub raw: bool,
     pub cookies: usize,
     pub logins: usize,
-    /// Unpacked from a format-1 (ShardX) archive for Chromix: requires migration before launch.
-    pub legacy_shardx: bool,
+/// Unpacked from a legacy format-1 archive for Chromix: requires migration before launch.
+    pub legacy_v1: bool,
 }
 
 struct Item {
@@ -141,7 +141,6 @@ struct Item {
 /// The archive format number for `engine`, or an error if `engine` cannot sync/share sessions.
 pub fn format_for_engine(engine: BrowserEngine) -> Result<u32> {
     match engine {
-        BrowserEngine::ShardX => Ok(FORMAT),
         BrowserEngine::Chromix => Ok(CHROMIX_FORMAT),
         BrowserEngine::Chrome => bail!("Google Chrome sessions cannot be packed for sync or team sharing"),
     }
@@ -150,21 +149,28 @@ pub fn format_for_engine(engine: BrowserEngine) -> Result<u32> {
 /// Pack the browser data at `udd` into `out`, at most `budget` bytes of it.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn pack(udd: &Path, out: &Path, budget: u64) -> Result<Packed> {
-    pack_for_engine(udd, out, budget, BrowserEngine::ShardX)
+    pack_for_engine(udd, out, budget, BrowserEngine::Chromix)
+}
+
+#[cfg(test)]
+pub fn pack_legacy_v1(udd: &Path, out: &Path, budget: u64) -> Result<Packed> {
+    pack_as_with(udd, out, budget, std::env::consts::OS, FORMAT, None)
 }
 
 /// Pack the browser data at `udd` for `engine` into `out`, at most `budget` bytes of it.
 pub fn pack_for_engine(udd: &Path, out: &Path, budget: u64, engine: BrowserEngine) -> Result<Packed> {
-    pack_as(udd, out, budget, std::env::consts::OS, engine)
+    let format = format_for_engine(engine)?;
+    pack_as_with(udd, out, budget, std::env::consts::OS, format, Some("chromix".to_string()))
 }
 
-fn pack_as(udd: &Path, out: &Path, budget: u64, os: &str, engine: BrowserEngine) -> Result<Packed> {
-    let format = format_for_engine(engine)?;
-    let engine_tag = match engine {
-        BrowserEngine::Chromix => Some("chromix".to_string()),
-        BrowserEngine::ShardX => None,
-        BrowserEngine::Chrome => unreachable!(),
-    };
+fn pack_as_with(
+    udd: &Path,
+    out: &Path,
+    budget: u64,
+    os: &str,
+    format: u32,
+    engine_tag: Option<String>,
+) -> Result<Packed> {
     let jar = match cookies::export(udd) {
         Ok(j) => j,
         Err(e) => {
@@ -322,7 +328,7 @@ fn group(rel: &str) -> Option<String> {
 /// machine's key: the raw ones are bound to the machine that wrote them.
 #[cfg(test)]
 pub fn unpack(zip: &Path, udd: &Path) -> Result<Unpacked> {
-    unpack_for_engine(zip, udd, BrowserEngine::ShardX)
+    unpack_for_engine(zip, udd, BrowserEngine::Chromix)
 }
 
 /// Unpack a session for `engine` into `udd`.
@@ -344,16 +350,13 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str, engine: BrowserEngine) -> Re
     if manifest.format == 0 || manifest.format > CHROMIX_FORMAT {
         bail!("this session was saved by a newer launcher: update this one to open it");
     }
-    if manifest.format > FORMAT && engine != BrowserEngine::Chromix {
-        bail!("this session was saved by a newer launcher: switch Browser engine to Chromix or update ShardBrowser to open it");
-    }
     if manifest.format == CHROMIX_FORMAT && manifest.engine.as_deref().is_some_and(|e| e != "chromix") {
         bail!(
             "this session was saved for another browser engine ({})",
             manifest.engine.as_deref().unwrap_or("unknown")
         );
     }
-    let legacy_shardx = manifest.format == FORMAT && engine == BrowserEngine::Chromix;
+    let legacy_v1 = manifest.format == FORMAT && engine == BrowserEngine::Chromix;
     let raw = manifest.os == os && os != "windows";
     let mut total = 0u64;
     for i in 0..zip.len() {
@@ -384,14 +387,14 @@ fn unpack_on(zip_path: &Path, udd: &Path, os: &str, engine: BrowserEngine) -> Re
         }
     }
     if raw {
-        return Ok(Unpacked { raw: true, cookies: 0, logins: 0, legacy_shardx });
+        return Ok(Unpacked { raw: true, cookies: 0, logins: 0, legacy_v1 });
     }
     cookies::forget_key(udd)?;
     let jar: Vec<cookies::Cookie> = read_json(&mut zip, COOKIES)?;
     let jar_n = if jar.is_empty() { 0 } else { cookies::import(udd, &jar)? };
     let logins: Vec<cookies::SavedLogin> = read_json(&mut zip, LOGINS)?;
     let logins_n = cookies::reseal_logins(udd, &logins)?;
-    Ok(Unpacked { raw: false, cookies: jar_n, logins: logins_n, legacy_shardx })
+    Ok(Unpacked { raw: false, cookies: jar_n, logins: logins_n, legacy_v1 })
 }
 
 fn read_json<T: serde::de::DeserializeOwned + Default, R: Read + io::Seek>(
@@ -418,7 +421,7 @@ mod tests {
     use super::*;
 
     fn temp(tag: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("shardx-pack-{tag}-{}", uuid::Uuid::new_v4().simple()));
+        let p = std::env::temp_dir().join(format!("monet-pack-{tag}-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&p).unwrap();
         p
     }
@@ -471,7 +474,7 @@ mod tests {
         {
             let mut z = zip::ZipWriter::new(fs::File::create(&foreign).unwrap());
             let o = zip::write::SimpleFileOptions::default();
-            let manifest = serde_json::json!({ "format": 1, "os": other, "made_at": 1, "launcher": "2.1.0", "cookies": 2, "logins": 1 });
+            let manifest = serde_json::json!({ "format": CHROMIX_FORMAT, "engine": "chromix", "os": other, "made_at": 1, "launcher": "2.1.0", "cookies": 2, "logins": 1 });
             let files: Vec<(&str, Vec<u8>)> = vec![
                 (MANIFEST, manifest.to_string().into_bytes()),
                 (COOKIES, serde_json::to_vec(&jar()).unwrap()),
@@ -497,7 +500,7 @@ mod tests {
 
         let udd = dir.join("udd");
         let got = unpack(&foreign, &udd).unwrap();
-        assert_eq!(got, Unpacked { raw: false, cookies: 2, logins: 1, legacy_shardx: false });
+        assert_eq!(got, Unpacked { raw: false, cookies: 2, logins: 1, legacy_v1: false });
         let back = cookies::export(&udd).unwrap();
         let mut pairs: Vec<_> = back.iter().map(|c| (c.domain.as_str(), c.name.as_str(), c.value.as_str())).collect();
         pairs.sort();
@@ -625,22 +628,20 @@ mod tests {
         assert_eq!(manifest.engine.as_deref(), Some("chromix"));
         drop(z);
 
-        // Legacy ShardX client rejects format 2; Chrome is refused defensively.
-        let err = unpack_for_engine(&zip_v2, &dir.join("udd-shardx"), BrowserEngine::ShardX).unwrap_err().to_string();
-        assert!(err.contains("newer launcher"), "{err}");
+        // Chrome is refused defensively.
         let err = unpack_for_engine(&zip_v2, &dir.join("udd-chrome"), BrowserEngine::Chrome).unwrap_err().to_string();
         assert!(err.contains("Google Chrome"), "{err}");
 
-        // Chromix unpacks format 2 directly without setting legacy_shardx.
+        // Chromix unpacks format 2 directly without setting legacy_v1.
         let got = unpack_for_engine(&zip_v2, &dir.join("udd-chromix"), BrowserEngine::Chromix).unwrap();
-        assert!(!got.legacy_shardx);
+        assert!(!got.legacy_v1);
         assert_eq!(fs::read(dir.join("udd-chromix/Default/Preferences")).unwrap(), br#"{"chromix":1}"#);
 
-        // Chromix unpacking format 1 flags legacy_shardx so open.rs runs verified-copy migration.
+        // Chromix unpacking format 1 flags legacy_v1 so open.rs runs verified-copy migration.
         let zip_v1 = dir.join("v1.zip");
-        pack_for_engine(&src, &zip_v1, 1 << 20, BrowserEngine::ShardX).unwrap();
+        pack_legacy_v1(&src, &zip_v1, 1 << 20).unwrap();
         let got_v1 = unpack_for_engine(&zip_v1, &dir.join("udd-v1"), BrowserEngine::Chromix).unwrap();
-        assert!(got_v1.legacy_shardx);
+        assert!(got_v1.legacy_v1);
 
         fs::remove_dir_all(&dir).unwrap();
     }

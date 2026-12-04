@@ -267,11 +267,8 @@ fn flight() -> &'static Flight {
 /// for the run (an Err at once, so the UI stops waiting); `force` re-asks.
 pub async fn probe(force: bool) -> Result<HostGlCaps> {
     let managed = crate::engine::active_managed_engine();
-    let engine = match managed {
-        crate::engine::BrowserEngine::Chromix => runtime::engine_version_for(managed)
-            .unwrap_or_else(|| runtime::CHROMIX_VERSION.to_string()),
-        _ => runtime::engine_version().unwrap_or_default(),
-    };
+    let engine = runtime::engine_version_for(managed)
+        .unwrap_or_else(|| runtime::CHROMIX_VERSION.to_string());
     let Some(binary) = runtime::binary_for_engine(managed).ok().filter(|b| b.exists()) else {
         // Not remembered: the engine may finish installing later in this run.
         return cached_for(&engine)
@@ -329,7 +326,7 @@ fn parse_answer(raw: &str, engine: &str) -> Result<HostGlCaps> {
 fn scratch_dir() -> PathBuf {
     static N: AtomicU64 = AtomicU64::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("shardx-glcaps-{}-{n}", std::process::id()))
+    std::env::temp_dir().join(format!("monet-glcaps-{}-{n}", std::process::id()))
 }
 
 /// One engine start, bounded by `deadline`. On return the engine and all it
@@ -701,7 +698,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn an_engine_that_never_answers_is_killed_at_the_deadline() {
-        let dir = std::env::temp_dir().join(format!("shardx-glcaps-test-wedged-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-glcaps-test-wedged-{}", std::process::id()));
         let (args, pids) = (dir.join("args"), dir.join("pids"));
         let engine = fake_engine(
             &dir,
@@ -739,7 +736,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn an_engine_that_quits_is_not_waited_out() {
-        let dir = std::env::temp_dir().join(format!("shardx-glcaps-test-quits-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("monet-glcaps-test-quits-{}", std::process::id()));
         let engine = fake_engine(&dir, "exit 3");
         let started = std::time::Instant::now();
         let err = run_probe(&engine, Duration::from_secs(20)).await.unwrap_err();
@@ -749,11 +746,11 @@ mod tests {
     }
 
     /// The installed engine for real, named outright since tests never resolve the
-    /// real runtime: `SHARDX_ENGINE=<binary> cargo test real_engine -- --ignored`.
+    /// real runtime: `MONET_ENGINE=<binary> cargo test real_engine -- --ignored`.
     #[tokio::test]
     #[ignore]
     async fn real_engine_answers() {
-        let engine = std::env::var_os("SHARDX_ENGINE").expect("SHARDX_ENGINE=<the engine binary>");
+        let engine = std::env::var_os("MONET_ENGINE").expect("MONET_ENGINE=<the engine binary>");
         let started = std::time::Instant::now();
         let raw = run_probe(Path::new(&engine), PROBE_DEADLINE).await.unwrap();
         let caps = parse_answer(&raw, "").unwrap();

@@ -109,11 +109,11 @@ test("light theme: the Stop button is the error tint with the error text, 4.5:1 
 // have their own, `bg-bg-popover`) in both
 // themes, no tinted fill; the kind shows only in the icon (the state base
 // tones, 3:1 or better on the raised surface — see below). The mock's
-// `__shardxToast` hook raises one without needing a flow that produces one.
+// `__monetToast` hook raises one without needing a flow that produces one.
 type ToastHook = { info: (t: string) => void; ok: (t: string) => void; err: (t: string) => void };
 const raiseToast = (page: Page, kind: "info" | "ok" | "err", text: string) =>
   page.evaluate(
-    ([k, t]) => (window as unknown as { __shardxToast: ToastHook }).__shardxToast[k as "info" | "ok" | "err"](t),
+    ([k, t]) => (window as unknown as { __monetToast: ToastHook }).__monetToast[k as "info" | "ok" | "err"](t),
     [kind, text],
   );
 
@@ -149,7 +149,7 @@ for (const [kind, text] of [["info", "Mock info toast"], ["ok", "Mock success to
 }
 
 // Fix round 1 (I3): this used to be one test looping both themes on one
-// page. `openApp` only writes `shardx-ui-kit-theme` when the key is absent
+// page. `openApp` only writes `monet.ui-kit-theme` when the key is absent
 // (`e2e/support/app.ts`), so the second `openApp(page, { theme: "dark" })`
 // on the SAME page kept the "light" the ThemeProvider had already stored on
 // the first pass — the "dark" half silently re-checked light. One test per

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Badge, Button, DataList, EmptyState, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, Tooltip } from "@monet/ui-kit";
 import { PageBody, PageHeader } from "../../widgets/PageHeader";
 import { useHeldLoading } from "../../shared/hooks/useHeldLoading";
 import { DeleteIcon, NavTrashIcon, RestoreIcon, SearchIcon } from "../../shared/icons";
@@ -123,7 +123,7 @@ export function TeamTrashPage() {
   }, [items, search]);
   const loading = useHeldLoading(status === "idle" || status === "loading");
   const list = useListLayout({
-    storageKey: "shardx.teamTrash.layout",
+    storageKey: "monet.teamTrash.layout",
     defs: COLUMNS,
     items: shown,
     sizingRows: items,

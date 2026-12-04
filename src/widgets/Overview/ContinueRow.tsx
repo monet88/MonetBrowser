@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from "react";
-import { cardClass, cn, IconButton, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { cardClass, cn, IconButton, Tooltip } from "@monet/ui-kit";
 import { profileStatus, proxyMissing, useProfile, useProfileUi, useSaving, type ProfileMeta } from "../../entities/profile";
 import { useLang, useT } from "../../shared/i18n";
 import { fmtDurationShort } from "../../shared/lib/format";

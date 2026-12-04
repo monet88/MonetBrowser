@@ -1,7 +1,7 @@
 //! Failure modes on the live stack: server restart mid-session, a link cut
 //! during an upload, double starts, close racing a revoke, delete while open,
 //! clock skew, a session near 256 MB, and wrong / revoked / replaced tokens.
-//! Run with SHARDX_LIVE_SET=F (and SHARDX_LIVE_SKEW=<skew.dylib> for the clock
+//! Run with MONET_LIVE_SET=F (and MONET_LIVE_SKEW=<skew.dylib> for the clock
 //! cases; build it from `tools/skew.c`, which says how).
 
 use super::*;
@@ -867,7 +867,7 @@ async fn f8d(w: &mut World) -> R {
 /// F6: clock skew. D's wall clock behind 1 h, ahead 850 s, ahead 1000 s; then the server's jumps 100 s.
 async fn f6(w: &mut World) -> R {
     let Some(lib) = w.skew_lib.clone() else {
-        w.report.check(false, "no SHARDX_LIVE_SKEW shim: clock cases not run");
+        w.report.check(false, "no MONET_LIVE_SKEW shim: clock cases not run");
         return Ok(());
     };
     let m = w.admin.call("admin_member_create", json!({ "name": "Member D" })).await?;
@@ -879,7 +879,7 @@ async fn f6(w: &mut World) -> R {
     let how = harness::Spawn { engine: &engine, fp: &fp, logs: &logs };
     let env = vec![
         ("DYLD_INSERT_LIBRARIES".to_string(), lib.display().to_string()),
-        ("SHARDX_SKEW_FILE".to_string(), w.d_skew.display().to_string()),
+        ("MONET_SKEW_FILE".to_string(), w.d_skew.display().to_string()),
     ];
     let mut d = Dev::spawn_env("Device D", "d", w.out.join("devices/d"), &how, &env).await?;
     d.call("join", json!({ "invite": inv })).await?;
@@ -1129,7 +1129,7 @@ async fn fq(w: &mut World) -> R {
 
 pub(super) async fn run_failures(w: &mut World) {
     let mut w = w;
-    let only = std::env::var("SHARDX_LIVE_ONLY").unwrap_or_default();
+    let only = std::env::var("MONET_LIVE_ONLY").unwrap_or_default();
     let want = |id: &str| only.is_empty() || only.split(',').any(|o| o == id);
     scenario!(w, "T1", "server up; admin joins; two member invites; A and B join (http by IP)", t1);
     scenario!(w, "T2", "grants: A team-wide, B See/Start/Cookies on Shop", t2);

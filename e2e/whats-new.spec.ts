@@ -7,7 +7,7 @@ const latest = (JSON.parse(readFileSync(new URL("../src/widgets/WhatsNewDialog/p
 
 for (const theme of ["dark", "light"] as const) {
   test(`What's new opens by itself on the first run after an update (${theme})`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+    await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
     await openApp(page, { theme });
     const dialog = page.getByRole("dialog", { name: /What’s new/ });
     await expect(dialog).toBeVisible();
@@ -15,7 +15,7 @@ for (const theme of ["dark", "light"] as const) {
   });
 
   test(`What's new, ${theme}`, { tag: "@visual" }, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+    await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
     await openApp(page, { theme });
     await expect(page.getByRole("dialog", { name: /What’s new/ })).toBeVisible();
     await expect(page).toHaveScreenshot(`whats-new-${theme}.png`);
@@ -24,7 +24,7 @@ for (const theme of ["dark", "light"] as const) {
 
 test("the version item in the sidebar opens What's new", async ({ page }) => {
   await openApp(page);
-  await page.getByRole("button", { name: /ShardBrowser v2\.0\.3/ }).click();
+  await page.getByRole("button", { name: /MonetBrowser v1\.0\.0/ }).click();
   await expect(page.getByRole("dialog", { name: /What’s new/ })).toBeVisible();
 });
 

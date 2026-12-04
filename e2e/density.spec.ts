@@ -217,8 +217,8 @@ for (const theme of ["dark", "light"] as const satisfies readonly Theme[]) {
 
     test("Shortcut sheet, command palette, tag picker", async ({ page }) => {
       await page.addInitScript(() => {
-        if (localStorage.getItem("shardx.tags") === null) {
-          localStorage.setItem("shardx.tags", JSON.stringify({ version: 1, tags: [{ id: "t-vip", name: "VIP", color: "violet" }], byProfile: {} }));
+        if (localStorage.getItem("monet.tags") === null) {
+          localStorage.setItem("monet.tags", JSON.stringify({ version: 1, tags: [{ id: "t-vip", name: "VIP", color: "violet" }], byProfile: {} }));
         }
       });
       await openApp(page, { theme });

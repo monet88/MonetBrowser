@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DataList, DialogModal, EmptyState, IconButton, SegmentControl, Tooltip, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, DataList, DialogModal, EmptyState, IconButton, SegmentControl, Tooltip, useLatched } from "@monet/ui-kit";
 import { PageBody, PageHeader } from "../../widgets/PageHeader";
 import { BookmarkBulkBar } from "../../widgets/BookmarkBulkBar";
 import { useStoreChanged } from "../../shared/hooks/useStoreChanged";
@@ -33,7 +33,7 @@ type BookmarkRow = { bookmark: Bookmark; shows: string; place: string };
 // A real table (CRAFT-27, LAYOUT-13): a header row, 36 px rows, the address
 // without its "https://" (whole on hover). The columns size to their content
 // and are the person's to size, move, hide and sort, saved under
-// `shardx.bookmarks.layout` (owner: layouts persist).
+// `monet.bookmarks.layout` (owner: layouts persist).
 const BOOKMARK_COLUMNS: readonly ListColumnDef<BookmarkColumn, BookmarkRow>[] = [
   {
     id: "name", title: (t) => t("bookmarks.colName"), need: 160, min: 140, max: 480, shown: true, hideable: false, movable: false,
@@ -229,7 +229,7 @@ export function BookmarksPage() {
   }, [profilesReady, folder, folders, setFolder]);
 
   const list = useListLayout({
-    storageKey: "shardx.bookmarks.layout",
+    storageKey: "monet.bookmarks.layout",
     defs: BOOKMARK_COLUMNS,
     items: rows,
     // Typing in the search or picking a Folder never moves a column.

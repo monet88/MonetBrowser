@@ -55,7 +55,7 @@ test("typing in the filter never waits for the list", async ({ page }) => {
 
 test("Assign with 1,000 proxies opens within a frame, its list windowed", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProxies: number }).__shardxMockProxies = 1000; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProxies: number }).__monetMockProxies = 1000; });
   await twoThousandByName(page);
   await page.locator("[role='row'][data-profile-id]").first().locator("[data-cell='checkbox'] input").check({ force: true });
   // Click to the painted frame (Phase D ruling F12: a paint, not a

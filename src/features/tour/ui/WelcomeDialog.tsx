@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { Button, Modal, cn } from "@proxyshard/shardx-ui-kit";
+import { Button, Modal, cn } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { announce } from "../../../shared/model/announce";
 import { toast } from "../../../shared/model/toast";

@@ -9,16 +9,13 @@ const peek = (page: Page) => page.locator("aside[data-peek]");
 const noProxyCount = (page: Page) => page.locator("aside [data-view='builtin:no-proxy'] [data-count]");
 type Launch = { id: string; proxy_id: string | null };
 const launched = (page: Page) =>
-  page.evaluate(() => ((window as unknown as { __shardxMockLaunches?: Launch[] }).__shardxMockLaunches ?? []).map((l) => l.id));
+  page.evaluate(() => ((window as unknown as { __monetMockLaunches?: Launch[] }).__monetMockLaunches ?? []).map((l) => l.id));
 const boundTo = (page: Page, profileId: string) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } }).__shardxMock.state.profiles[id]._meta.proxy_id, profileId);
-// sync_launch starts processes directly in the mock, without the
-// __shardxMockLaunches entries a plain launch gets, so a synced start is
-// checked against the mock's own running table instead.
+  page.evaluate((id) => (window as unknown as { __monetMock: { state: { profiles: Record<string, { _meta: { proxy_id: string | null } }> } } }).__monetMock.state.profiles[id]._meta.proxy_id, profileId);
 const isRunning = (page: Page, profileId: string) =>
-  page.evaluate((id) => !!(window as unknown as { __shardxMock: { state: { running: Record<string, unknown> } } }).__shardxMock.state.running[id], profileId);
+  page.evaluate((id) => !!(window as unknown as { __monetMock: { state: { running: Record<string, unknown> } } }).__monetMock.state.running[id], profileId);
 const failNext = (page: Page, cmds: Record<string, number>) =>
-  page.evaluate((c) => { (window as unknown as { __shardxMockFail: Record<string, number> }).__shardxMockFail = c; }, cmds);
+  page.evaluate((c) => { (window as unknown as { __monetMockFail: Record<string, number> }).__monetMockFail = c; }, cmds);
 
 /** Deletes a proxy behind the app's back (the API, another window), then reloads the app on the same data. */
 async function dropProxy(page: Page, id: string) {
@@ -94,51 +91,6 @@ test("bulk Start leaves out a profile whose proxy was deleted and starts the res
   await expect(page.locator("[data-toast]").filter({ hasText: "won’t start" })).toBeVisible();
   await expect.poll(() => launched(page)).toContain("aed41005");
   expect(await launched(page)).not.toContain("c31d92f1");
-});
-
-// Fix round 1, item 1 (critical): Launch synced skipped the guard entirely
-// and sent a proxy-missing profile through sync_launch, onto this computer's
-// own IP, alongside the rest of the fleet.
-test("Launch synced drops a profile whose proxy was deleted and still starts the rest together", async ({ page }) => {
-  await openApp(page);
-  await dropProxy(page, "px-jp-1");
-  for (const name of ["FB Ads acc-02", "Etsy craft shop", "FB Ads acc-01"]) {
-    await row(page, name).locator("[data-cell='checkbox'] input").check({ force: true });
-  }
-  await page.getByRole("toolbar", { name: /selected/ }).getByRole("button", { name: "More bulk actions" }).click();
-  await page.getByRole("menuitem", { name: "Start in sync" }).click();
-  await expect(page.locator("[data-toast]").filter({ hasText: "won’t start" })).toBeVisible();
-  await expect(row(page, "Etsy craft shop").locator("[data-cell='status'] [data-status-label]")).toHaveText("Running", { timeout: 5000 });
-  await expect(row(page, "FB Ads acc-01").locator("[data-cell='status'] [data-status-label]")).toHaveText("Running");
-  await expect(row(page, "FB Ads acc-02").locator("[data-cell='status'] [data-status-label]")).toHaveText("Proxy missing");
-});
-
-// Task 11 fix round 1, item 1 (critical): Launch synced never asked O9a's
-// question, so a no-proxy profile joined the fleet on this computer's real
-// IP unasked, whatever the Settings switch said.
-test("Launch synced asks before a no-proxy profile joins the fleet, and Cancel starts none of the group", async ({ page }) => {
-  await openApp(page, { askDirect: true });
-  for (const name of ["Sandbox", "Etsy craft shop"]) {
-    await row(page, name).locator("[data-cell='checkbox'] input").check({ force: true });
-  }
-  await page.getByRole("toolbar", { name: /selected/ }).getByRole("button", { name: "More bulk actions" }).click();
-  await page.getByRole("menuitem", { name: "Start in sync" }).click();
-  const dialog = page.getByRole("dialog", { name: "1 of these profiles has no proxy" });
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  expect(await isRunning(page, "f62a9d43")).toBe(false); // Sandbox: no proxy
-  expect(await isRunning(page, "aed41005")).toBe(false); // Etsy craft shop: proxied, but the group didn't split
-});
-
-test("with the direct-start preference off, Launch synced asks nothing", async ({ page }) => {
-  await openApp(page); // askDirect defaults false: the preference is off
-  for (const name of ["Sandbox", "Etsy craft shop"]) {
-    await row(page, name).locator("[data-cell='checkbox'] input").check({ force: true });
-  }
-  await page.getByRole("toolbar", { name: /selected/ }).getByRole("button", { name: "More bulk actions" }).click();
-  await page.getByRole("menuitem", { name: "Start in sync" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect.poll(() => isRunning(page, "f62a9d43")).toBe(true);
-  await expect.poll(() => isRunning(page, "aed41005")).toBe(true);
 });
 
 // Fix round 1, item 5: the Proxies side's own "no proxy" scope used
@@ -257,7 +209,7 @@ test("the Settings switch stops the question", async ({ page }) => {
 });
 
 test("no question when there are no proxies at all", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockEmpty: boolean }).__shardxMockEmpty = true; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockEmpty: boolean }).__monetMockEmpty = true; });
   await openApp(page, { askDirect: true });
   const checklist = page.getByRole("region", { name: "Get started" });
   await checklist.getByRole("button", { name: "Skip" }).click();

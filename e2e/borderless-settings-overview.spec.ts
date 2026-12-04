@@ -38,7 +38,7 @@ const TAGS = {
   byProfile: {},
 };
 const seedTags = (page: Page) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v));
+  if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v));
 }, TAGS);
 
 for (const theme of ["light", "dark"] as Theme[]) {
@@ -71,7 +71,7 @@ for (const theme of ["light", "dark"] as Theme[]) {
 }
 
 test("Settings: the load error is an error-tint tile with its word, no ring", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSettingsLoadError: string }).__shardxMockSettingsLoadError = "unexpected end of file"; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSettingsLoadError: string }).__monetMockSettingsLoadError = "unexpected end of file"; });
   await openApp(page, { section: "settings", theme: "light" });
   const card = page.locator("main").getByText("Settings could not be read.").locator("xpath=..");
   await expect(card).toBeVisible();

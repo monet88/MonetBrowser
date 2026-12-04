@@ -15,9 +15,9 @@ impl Drop for Base {
 }
 
 fn base() -> (Base, Layout) {
-    let dir = std::env::temp_dir().join(format!("shardx-swap-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-swap-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
-    let layout = Layout::host(dir.clone(), "ShardX-Test.zip");
+    let layout = Layout::chromix(dir.clone(), "chromix-test.zip");
     (Base(dir), layout)
 }
 
@@ -141,8 +141,8 @@ fn an_extract_that_fails_half_way_leaves_the_engine() {
     let mut o = ops();
     o.extract = Box::new(|_, dest| {
         // Some of the tree, then the disk fills up.
-        fs::create_dir_all(dest.join("ShardX-Partial")).unwrap();
-        fs::write(dest.join("ShardX-Partial/half.dll"), b"x").unwrap();
+        fs::create_dir_all(dest.join("chromix-partial")).unwrap();
+        fs::write(dest.join("chromix-partial/half.dll"), b"x").unwrap();
         Err(anyhow::anyhow!("No space left on device (os error 28)"))
     });
     let f = stage(&l, &dl, &o).unwrap_err();
@@ -193,11 +193,11 @@ fn a_damaged_archive_is_dropped_and_touches_nothing() {
 fn an_archive_without_the_engine_is_refused() {
     let (_b, l) = base();
     live(&l, "156.0.0.1");
-    zip_of(&l.part(), &[(format!("{}/readme.txt", l.root), b"hi".to_vec())]);
+    zip_of(&l.part(), &[(format!("{}/readme.txt", l.zip_top), b"hi".to_vec())]);
     let dl = keep_download(&l, "etag-x").unwrap();
     let f = stage(&l, &dl, &ops()).unwrap_err();
     assert_eq!(f.stage, Stage::Verify);
-    assert!(f.message.contains(&l.root), "{}", f.message);
+    assert!(f.message.contains(&l.zip_top), "{}", f.message);
     assert_eq!(version_of(&l.live()).as_deref(), Some("156.0.0.1"));
 }
 
@@ -208,10 +208,10 @@ fn a_file_lost_after_unpacking_is_caught() {
     live(&l, "156.0.0.1");
     let dl = download(&l, "157.0.0.1");
     let mut o = ops();
-    let root = l.root.clone();
+    let zip_top = l.zip_top.clone();
     o.extract = Box::new(move |zip, dest| {
         unzip(zip, dest)?;
-        fs::remove_file(dest.join(&root).join("resources/en-US.pak"))?;
+        fs::remove_file(dest.join(&zip_top).join("resources/en-US.pak"))?;
         Ok(())
     });
     let f = stage(&l, &dl, &o).unwrap_err();
@@ -735,12 +735,6 @@ fn the_version_marker_is_read_per_platform() {
     assert_eq!(version_in(&tree, Marker::WinManifest).as_deref(), Some("156.0.7.8"));
     write_tree(
         &tree,
-        &[("ShardX.app/Contents/Frameworks/ShardX Framework.framework/Versions/157.0.1.2/x".into(), vec![1])],
-    );
-    fs::create_dir_all(tree.join("ShardX.app/Contents/Frameworks/ShardX Framework.framework/Versions/Current")).unwrap();
-    assert_eq!(version_in(&tree, Marker::MacFramework("ShardX")).as_deref(), Some("157.0.1.2"));
-    write_tree(
-        &tree,
         &[("Chromium.app/Contents/Frameworks/Chromium Framework.framework/Versions/157.0.8103.78/x".into(), vec![1])],
     );
     fs::create_dir_all(tree.join("Chromium.app/Contents/Frameworks/Chromium Framework.framework/Versions/Current")).unwrap();
@@ -750,14 +744,14 @@ fn the_version_marker_is_read_per_platform() {
 }
 
 #[test]
-fn chromix_zip_prefix_extracts_into_chromix_root_and_preserves_shardx() {
-    let dir = std::env::temp_dir().join(format!("shardx-chromix-swap-{}", uuid::Uuid::new_v4().simple()));
+fn chromix_zip_prefix_extracts_into_chromix_root_and_preserves_other_files() {
+    let dir = std::env::temp_dir().join(format!("monet-chromix-swap-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let _b = Base(dir.clone());
 
-    let shardx = Layout::host(dir.clone(), "ShardX-Test.zip");
-    live(&shardx, "158.0.8127.36");
-    let sentinel = shardx.live().join("shardx-sentinel.txt");
+    let sentinel_dir = dir.join("other-engine");
+    fs::create_dir_all(&sentinel_dir).unwrap();
+    let sentinel = sentinel_dir.join("sentinel.txt");
     fs::write(&sentinel, b"keep-me").unwrap();
 
     let chromix = Layout::chromix(dir.clone(), "chromix-test.zip");
@@ -781,17 +775,17 @@ fn chromix_zip_prefix_extracts_into_chromix_root_and_preserves_shardx() {
         assert_eq!(version_in(&chromix.live(), chromix.marker).as_deref(), Some("157.0.8103.78"));
     }
     assert_eq!(staged.etag, "etag-157.0.8103.78");
-    assert_eq!(fs::read(&sentinel).unwrap(), b"keep-me", "ShardX tree must remain untouched");
+    assert_eq!(fs::read(&sentinel).unwrap(), b"keep-me", "sibling engine tree must remain untouched");
 }
 
 #[test]
-fn chromix_interrupted_swap_recovery_leaves_shardx_untouched() {
-    let dir = std::env::temp_dir().join(format!("shardx-chromix-recover-{}", uuid::Uuid::new_v4().simple()));
+fn chromix_interrupted_swap_recovery_restores_previous_chromix() {
+    let dir = std::env::temp_dir().join(format!("monet-chromix-recover-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let _b = Base(dir.clone());
 
-    let shardx = Layout::host(dir.clone(), "ShardX-Test.zip");
-    live(&shardx, "158.0.8127.36");
+    let sentinel = dir.join("keep.txt");
+    fs::write(&sentinel, b"keep-me").unwrap();
 
     let chromix = Layout::chromix(dir, "chromix-test.zip");
     live(&chromix, "157.0.8103.77");
@@ -818,12 +812,12 @@ fn chromix_interrupted_swap_recovery_leaves_shardx_untouched() {
     sweep(&chromix, &ops());
     assert_eq!(version_of(&chromix.live()).as_deref(), Some("157.0.8103.77"));
     assert!(staged(&chromix).is_some(), "staged Chromix update survives recovery");
-    assert_eq!(version_of(&shardx.live()).as_deref(), Some("158.0.8127.36"));
+    assert_eq!(fs::read(&sentinel).unwrap(), b"keep-me");
 }
 
 #[test]
 fn path_traversal_entry_in_archive_is_refused() {
-    let dir = std::env::temp_dir().join(format!("shardx-zip-slip-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-zip-slip-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&dir).unwrap();
     let _b = Base(dir.clone());
     let chromix = Layout::chromix(dir, "chromix-test.zip");

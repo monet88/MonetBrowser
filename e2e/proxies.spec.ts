@@ -13,7 +13,7 @@ test("proxy rows are single lines, 36 px tall", async ({ page }) => {
 });
 
 test("a thousand proxies: only the rows on screen are rendered, the last is reachable", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProxies: number }).__shardxMockProxies = 1000; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProxies: number }).__monetMockProxies = 1000; });
   await openApp(page, { section: "proxies" });
   await expect(row(page, "DC New York")).toBeVisible();
   expect(await page.locator("[role='row'][data-proxy-id]").count()).toBeLessThan(60);
@@ -23,7 +23,7 @@ test("a thousand proxies: only the rows on screen are rendered, the last is reac
 
 test("arrows move the active row; X selects it; Cmd/Ctrl+A selects all", async ({ page }) => {
   await openApp(page, { section: "proxies" });
-  await row(page, "ProxyShard resi US").locator("[data-cell='type']").click();
+  await row(page, "Residential US").locator("[data-cell='type']").click();
   await page.keyboard.press("ArrowDown");
   await expect(active(page)).toContainText("DC New York");
   await expect(active(page)).toBeFocused();
@@ -115,9 +115,9 @@ const bar = (page: Page) => page.getByRole("toolbar", { name: /selected/ });
 const commitDelete = (page: Page) =>
   page.locator("[data-toast]").filter({ has: page.getByRole("button", { name: "Undo" }) }).getByRole("button", { name: "Dismiss" }).click();
 const tests = (page: Page, id: string) => page.evaluate((id) =>
-  (window as unknown as { __shardxMock: { state: { snapshots: Record<string, unknown[]> } } }).__shardxMock.state.snapshots[id]?.length ?? 0, id);
+  (window as unknown as { __monetMock: { state: { snapshots: Record<string, unknown[]> } } }).__monetMock.state.snapshots[id]?.length ?? 0, id);
 const exists = (page: Page, id: string) => page.evaluate((id) =>
-  (window as unknown as { __shardxMock: { state: { proxies: { id: string }[] } } }).__shardxMock.state.proxies.some((p) => p.id === id), id);
+  (window as unknown as { __monetMock: { state: { proxies: { id: string }[] } } }).__monetMock.state.proxies.some((p) => p.id === id), id);
 
 test("selecting shows a floating bar; its Test tests each selected proxy", async ({ page }) => {
   await openApp(page, { section: "proxies" });
@@ -168,7 +168,7 @@ test("T tests the active proxy; Delete deletes it behind Undo", async ({ page })
 
 test("Import proxies from clipboard lives in the header's More actions menu", async ({ page }) => {
   await openApp(page, { section: "proxies" });
-  await page.evaluate(() => { (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = "socks5://1.2.3.4:1080"; });
+  await page.evaluate(() => { (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = "socks5://1.2.3.4:1080"; });
   await expect(page.locator("main header").getByRole("button", { name: "Import", exact: true })).toHaveCount(0);
   await page.locator("main header").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Import proxies from clipboard" }).click();
@@ -202,7 +202,7 @@ test("proxies that differ only by password are all added; an identical one is sk
 
   // From the clipboard too: one more password is one more proxy, a known one is not.
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = "gate.example.net:7000:alice:pw_session-a1\ngate.example.net:7000:alice:pw_session-c3";
+    (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = "gate.example.net:7000:alice:pw_session-a1\ngate.example.net:7000:alice:pw_session-c3";
   });
   await page.locator("main header").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Import proxies from clipboard" }).click();

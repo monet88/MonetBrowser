@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, IconButton, Menu, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Button, IconButton, Menu, Tooltip } from "@monet/ui-kit";
 import type { Project, RunSettings, RunState } from "../../entities/automation";
 import { BackIcon, ComputerIcon, MoreIcon, PlayIcon, SpinnerIcon, StopIcon } from "../../shared/icons";
 import { keyCaps } from "../../shared/commands";

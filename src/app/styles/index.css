@@ -1,14 +1,14 @@
 /* ============================================================================
- * App global styles — built on the Shardx UI Kit design system.
+ * App global styles — built on the Monet UI Kit design system.
  * Tokens (palette, semantic theme vars, typography) come from the kit;
  * this file only wires Tailwind, scans the kit dist for used utilities,
  * and adds app-chrome basics (scrollbars, base font).
  * ==========================================================================*/
 @import "tailwindcss";
-@import "@proxyshard/shardx-ui-kit/tokens.css";
+@import "@monet/ui-kit/tokens.css";
 
 /* Generate Tailwind utilities used inside the kit's prebuilt components. */
-@source "../../../node_modules/@proxyshard/shardx-ui-kit/dist";
+@source "../../../node_modules/@monet/ui-kit/dist";
 
 /* The launcher's spacing scale (owner, 2026-09-28: nothing larger than before
    Phase B). Before the kit's 4 px `--spacing`, a step here was 0.25rem at the
@@ -114,7 +114,7 @@
      widths still read the rem: Tailwind's container
      sizes (the Tooltip's `max-w-xs`, the Modal's default `max-w-lg`,
      ConfirmHost's `max-w-md`), ExtensionPicker's `max-w-[13rem]`,
-     SyncPanel's `max-w-[9rem]` and the dialogs'
+     and the dialogs'
      `max-w-[calc(var(--viewport-w)-2rem)]`. UI text is 13/20 (O1, TYPE-02);
      the type roles set everything else. */
   html {

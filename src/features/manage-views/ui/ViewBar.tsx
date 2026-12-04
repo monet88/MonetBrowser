@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Badge, Button, IconButton } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, IconButton } from "@monet/ui-kit";
 import { AddIcon, CloseIcon, CopyIcon, SaveIcon, UndoIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { isMod, overlayHasKeyboard } from "../../../shared/lib/keyboard";

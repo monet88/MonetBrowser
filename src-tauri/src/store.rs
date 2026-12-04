@@ -1,5 +1,5 @@
-// $CONFIG/shardx-launcher/: settings.json, proxies.json, bookmarks.json, and
-// under data_root() — profiles/, user-data/, extensions/, trash/.
+// $CONFIG/monetbrowser/: settings.json, proxies.json, bookmarks.json, and
+// under data_root() — profiles/, user-data-chromix/, user-data-chrome/, extensions/, trash/.
 //
 // data_root() is movable to another disk from Settings; the config files stay
 // put, since that is where the new location is recorded.
@@ -10,11 +10,13 @@ use anyhow::Result;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
+pub(crate) const APP_DIR_NAME: &str = "monetbrowser";
+
 pub fn config_root() -> Result<PathBuf> {
     #[cfg(test)]
     let root = test_config_or_panic("config root");
     #[cfg(not(test))]
-    let root = dirs::config_dir().context("OS config dir unavailable")?.join("shardx-launcher");
+    let root = dirs::config_dir().context("OS config dir unavailable")?.join(APP_DIR_NAME);
     std::fs::create_dir_all(&root)?;
     Ok(root)
 }
@@ -25,7 +27,7 @@ pub fn local_root() -> Result<PathBuf> {
     #[cfg(test)]
     let root = test_config_or_panic("local root").join("local");
     #[cfg(not(test))]
-    let root = dirs::data_local_dir().context("OS local data dir unavailable")?.join("shardx-launcher");
+    let root = dirs::data_local_dir().context("OS local data dir unavailable")?.join(APP_DIR_NAME);
     std::fs::create_dir_all(&root)?;
     Ok(root)
 }
@@ -89,11 +91,6 @@ pub fn validate_profile_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-pub fn user_data_root() -> Result<PathBuf> {
-    data_sub("user-data")
-}
-
 pub fn user_data_root_path_for(engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
     Ok(data_root()?.join(engine.user_data_dir_name()))
 }
@@ -110,6 +107,18 @@ pub fn user_data_root_for(engine: crate::engine::BrowserEngine) -> Result<PathBu
 pub fn user_data_dir_for(id: &str, engine: crate::engine::BrowserEngine) -> Result<PathBuf> {
     validate_profile_id(id)?;
     Ok(user_data_root_for(engine)?.join(id))
+}
+
+/// Legacy pre-cutover `user-data/<id>` folder (for verified-copy migration into Chromix).
+pub fn legacy_user_data_dir_path(id: &str) -> Result<PathBuf> {
+    validate_profile_id(id)?;
+    Ok(data_root()?.join("user-data").join(id))
+}
+
+/// Like `legacy_user_data_dir_path`, ensuring the `user-data` parent directory exists.
+pub fn legacy_user_data_dir(id: &str) -> Result<PathBuf> {
+    validate_profile_id(id)?;
+    Ok(data_sub("user-data")?.join(id))
 }
 
 /// Where Chromium keeps the disk cache of the browser profile at `udd`. On macOS and Linux a
@@ -207,9 +216,6 @@ pub fn automation_path() -> Result<PathBuf> {
     Ok(config_root()?.join("automation.json"))
 }
 
-/// ProxyShard billing-API config (Bearer key). Kept in its own file so the
-/// Settings page (which round-trips the whole Settings struct) can never
-/// clobber the saved key.
 /// What an OS leaves beside our files: macOS's "._name" twins on exFAT and FAT
 /// drives, Finder and Explorer metadata. Never data, so every scan skips it.
 pub fn is_os_litter(name: &std::ffi::OsStr) -> bool {
@@ -219,10 +225,6 @@ pub fn is_os_litter(name: &std::ffi::OsStr) -> bool {
             n.as_ref(),
             ".DS_Store" | ".Spotlight-V100" | ".Trashes" | ".fseventsd" | ".TemporaryItems" | "Thumbs.db" | "desktop.ini"
         )
-}
-
-pub fn psapi_path() -> Result<PathBuf> {
-    Ok(config_root()?.join("psapi.json"))
 }
 
 /// A data root of a test's own, its config dir under it on this thread. Tests
@@ -237,7 +239,7 @@ pub struct TestRoot {
 pub fn test_root(tag: &str) -> TestRoot {
     static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-    let path = std::env::temp_dir().join(format!("shardx-{tag}-{}", uuid::Uuid::new_v4().simple()));
+    let path = std::env::temp_dir().join(format!("monet-{tag}-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&path).expect("make the test's data root");
     set_data_root(Some(path.clone()));
     TEST_CONFIG.with(|c| *c.borrow_mut() = Some(path.join("config")));
@@ -268,6 +270,22 @@ pub fn set_test_config(dir: Option<PathBuf>) {
     TEST_CONFIG.with(|c| *c.borrow_mut() = dir);
 }
 
+/// Runs `f` with `TEST_CONFIG` temporarily set to `dir`, restoring the
+/// worker thread's previous value on return or unwind.
+#[cfg(test)]
+pub(crate) fn with_test_config<R>(dir: Option<PathBuf>, f: impl FnOnce() -> R) -> R {
+    struct Reset(Option<PathBuf>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            set_test_config(self.0.take());
+        }
+    }
+    let prev = test_config();
+    set_test_config(dir);
+    let _reset = Reset(prev);
+    f()
+}
+
 #[cfg(test)]
 impl TestRoot {
     /// Settings-side files under the test's root; test_root does this already,
@@ -295,12 +313,17 @@ mod cache_twin_tests {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn a_profile_in_the_config_folder_has_its_cache_in_the_cache_folder() {
-        let udd = dirs::config_dir().unwrap().join("shardx-launcher/user-data/abc");
-        assert_eq!(browser_cache_twin(&udd), Some(dirs::cache_dir().unwrap().join("shardx-launcher/user-data/abc")));
+        let udd = dirs::config_dir().unwrap().join("monetbrowser/user-data-chromix/abc");
+        assert_eq!(browser_cache_twin(&udd), Some(dirs::cache_dir().unwrap().join("monetbrowser/user-data-chromix/abc")));
     }
 
     #[test]
     fn a_profile_elsewhere_keeps_its_cache_inside() {
-        assert_eq!(browser_cache_twin(std::path::Path::new("/Volumes/Data/shardx/user-data/abc")), None);
+        assert_eq!(browser_cache_twin(std::path::Path::new("/Volumes/Data/monetbrowser/user-data-chromix/abc")), None);
+    }
+
+    #[test]
+    fn app_dir_name_uses_monetbrowser_clean_break() {
+        assert_eq!(super::APP_DIR_NAME, "monetbrowser");
     }
 }

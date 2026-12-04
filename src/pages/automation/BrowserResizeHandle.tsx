@@ -5,7 +5,7 @@ export const BROWSER_MIN = 320;
 export const BROWSER_DEFAULT = 440;
 /** Canvas floor 360, side panel 320 and two 12 px gaps. */
 export const BROWSER_RESERVED = 704;
-const KEY = "shardx.automation.browserWidth";
+const KEY = "monet.automation.browserWidth";
 
 export function loadBrowserWidth(): number {
   try {

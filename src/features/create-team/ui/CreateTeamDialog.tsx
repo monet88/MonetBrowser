@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Button, CopyButton, DialogModal, Input, SegmentControl } from "@proxyshard/shardx-ui-kit";
+import { Button, CopyButton, DialogModal, Input, SegmentControl } from "@monet/ui-kit";
 import { ExternalLinkIcon, SpaceTeamIcon, SyncedIcon } from "../../../shared/icons";
 import { useT } from "../../../shared/i18n";
 import { clip } from "../../../shared/lib/clipboard";

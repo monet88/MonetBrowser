@@ -1,22 +1,21 @@
-# ShardBrowser MCP server
+# MonetBrowser MCP server
 
 An [MCP](https://modelcontextprotocol.io) server that lets an AI client
-(Claude Desktop, Cursor, …) drive the **ShardBrowser Launcher**:
+(Claude Desktop, Cursor, …) drive **MonetBrowser**:
 
-- the local automation **HTTP API** — create/edit/launch/close profiles,
+- the **Local API** (HTTP) — create/edit/launch/close profiles,
   manage proxies, fingerprints, folders and cookies;
 - a launched profile's **browser over CDP**, driven with
   [`patchright`](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-nodejs)
   (a stealth-patched Playwright) so the automation stays undetected.
 
 Requires **Node ≥ 18**. The app itself does **not** run this server — it
-only downloads the source for you (**Settings → MCP server → Download MCP
-server**, pick a folder). You then install deps and register it with your
-MCP client.
+only downloads the source for you (**Settings → Local API → Download MCP**,
+pick a folder). You then install deps and register it with your MCP client.
 
 ### 1. Install deps
 
-`connectOverCDP` only *connects* to the already-running ShardBrowser profile, so
+`connectOverCDP` only *connects* to the already-running MonetBrowser profile, so
 patchright's own Chromium is never needed — install with the browser
 download skipped to keep `node_modules` small:
 
@@ -30,12 +29,12 @@ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 PATCHRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm instal
 ```json
 {
   "mcpServers": {
-    "shardx": {
+    "monet": {
       "command": "node",
       "args": ["/ABSOLUTE/PATH/mcp/index.js"],
       "env": {
-        "SHARDX_API": "http://127.0.0.1:40325",
-        "SHARDX_TOKEN": "<Bearer token from Settings → Automation API>"
+        "MONET_API": "http://127.0.0.1:40325",
+        "MONET_TOKEN": "<Bearer token from Settings → Local API>"
       }
     }
   }
@@ -48,15 +47,15 @@ If you'd rather host it yourself and connect by URL, run it with
 `MCP_HTTP_PORT` set — it then serves at `http://127.0.0.1:<port>/mcp`:
 
 ```bash
-MCP_HTTP_PORT=40326 SHARDX_API=http://127.0.0.1:40325 SHARDX_TOKEN=… node index.js
+MCP_HTTP_PORT=40326 MONET_API=http://127.0.0.1:40325 MONET_TOKEN=… node index.js
 ```
 
 ## Environment
 
 | Var             | Default                  | Notes                                               |
 | --------------- | ------------------------ | --------------------------------------------------- |
-| `SHARDX_API`    | `http://127.0.0.1:40325` | Launcher API base URL.                              |
-| `SHARDX_TOKEN`  | —                        | Bearer token (Settings). Required.                  |
+| `MONET_API`     | `http://127.0.0.1:40325` | Local API base URL.                                 |
+| `MONET_TOKEN`   | —                        | Bearer token (Settings → Local API). Required.      |
 | `MCP_HTTP_PORT` | — (stdio)                | When set, serve HTTP at `127.0.0.1:<port>/mcp`.     |
 
 ## Tools

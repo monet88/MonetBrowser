@@ -13,7 +13,7 @@ import type { TrashEntry } from "../model/types";
 
 /** The Trash list's saved layout: its columns, widths and sort, as every
  *  list's (owner: layouts persist). Its one order control is a column's sort. */
-export const TRASH_LAYOUT_KEY = "shardx.trash.layout";
+export const TRASH_LAYOUT_KEY = "monet.trash.layout";
 
 /// The entries the Trash page shows for a search: by name or Folder. The
 /// page, and the palette acting on the page's selection, read the same.

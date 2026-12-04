@@ -124,7 +124,7 @@ fn a_store_package_gets_its_key_and_the_stores_id() {
 /// Owner's decision 1, with a real store key: the key Phantom ships gives Phantom's id.
 #[test]
 fn the_store_key_gives_the_store_id() {
-    let dir = std::env::temp_dir().join(format!("shardx-ext-key-{}", uuid::Uuid::new_v4().simple()));
+    let dir = std::env::temp_dir().join(format!("monet-ext-key-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("manifest.json"), MANIFEST).unwrap();
     let path_id = chrome_id::chrome_id(&dir).unwrap();
@@ -299,7 +299,7 @@ fn zipped_names(dir: &Path) -> Vec<String> {
 
 #[test]
 fn packages_and_the_digest_leave_out_metadata_and_added() {
-    let dir = std::env::temp_dir().join(format!("shardx-ext-pack-{}", uuid::Uuid::new_v4().simple())).join("x");
+    let dir = std::env::temp_dir().join(format!("monet-ext-pack-{}", uuid::Uuid::new_v4().simple())).join("x");
     std::fs::create_dir_all(dir.join("js/_metadata")).unwrap();
     std::fs::write(dir.join("manifest.json"), MANIFEST).unwrap();
     std::fs::write(dir.join("js/bg.js"), b"1;").unwrap();

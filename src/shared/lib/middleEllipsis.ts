@@ -1,5 +1,5 @@
 /// Shortens `text` to `max` characters by cutting its middle, so a path keeps
-/// the folder or file name at its end (TYPE-07): "/Users/me/…/ShardBrowser/data".
+/// the folder or file name at its end (TYPE-07): "/Users/me/…/MonetBrowser/data".
 export function middleEllipsis(text: string, max: number): string {
   if (text.length <= max) return text;
   const keep = max - 1;

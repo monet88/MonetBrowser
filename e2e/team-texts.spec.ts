@@ -8,10 +8,10 @@ import { SYNC_STOPS } from "../src/entities/sync/model/types";
 // The backend's new words of team steps 5 to 10 reach a person translated, never raw
 // (team phase C): its launcher warnings, a refused switch of space, a stopped sync.
 
-type M = { __shardxMock: { emit: (e: string, p?: unknown) => void } };
+type M = { __monetMock: { emit: (e: string, p?: unknown) => void } };
 type T = typeof import("../src/shared/model/toast");
 
-const warn = (page: Page, text: string) => page.evaluate((t) => (window as unknown as M).__shardxMock.emit("launcher-warning", t), text);
+const warn = (page: Page, text: string) => page.evaluate((t) => (window as unknown as M).__monetMock.emit("launcher-warning", t), text);
 const clearToasts = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: T }).__toasts.useToastStore.setState({ items: [] }));
 
 /** A warning as the backend words it, and the title and line the toast says instead. */
@@ -31,7 +31,7 @@ const WARNINGS: [string, string, string][] = [
   [TEAM_WARNINGS.itemSetDifferently("bookmark"), "A bookmark was set differently on another computer", "That computer’s version is kept."],
   [TEAM_WARNINGS.itemChanged("Docs"), "“Docs” was changed on another computer too", "That computer’s version is kept."],
   [TEAM_WARNINGS.resending("FB Ads 01", "the team server did not answer: timed out"), "“FB Ads 01” isn’t saved to the team yet", "sent again until the server takes it"],
-  [TEAM_WARNINGS.unsent("FB Ads 01", "the team server did not take it in time"), "“FB Ads 01” is saved on this computer", "It goes to the team when ShardBrowser starts next."],
+  [TEAM_WARNINGS.unsent("FB Ads 01", "the team server did not take it in time"), "“FB Ads 01” is saved on this computer", "It goes to the team when MonetBrowser starts next."],
   [TEAM_WARNINGS.clockAhead(7, "FB Ads 01"), "This computer’s clock is 7 min ahead", "Set the clock right, or “FB Ads 01” may close"],
   [TEAM_WARNINGS.extensionsMissing("FB Ads 01", 2), "“FB Ads 01” started without 2 of its extensions", "The team server didn’t send them to this computer."],
 ];
@@ -57,7 +57,7 @@ test("a switch of space refused while a profile starts says so in plain words", 
   await openApp(page);
   await joinTeam(page, ADMIN_INVITE);
   await expect(space(page)).toHaveText("Ads team");
-  await page.evaluate((w) => { (window as unknown as { __shardxMockFailWith: Record<string, string> }).__shardxMockFailWith = { space_set: w }; }, TEAM_REFUSALS.switchWhileStarting);
+  await page.evaluate((w) => { (window as unknown as { __monetMockFailWith: Record<string, string> }).__monetMockFailWith = { space_set: w }; }, TEAM_REFUSALS.switchWhileStarting);
   await space(page).click();
   await menu(page).getByRole("menuitemradio", { name: "Personal" }).click();
   await expect(toast(page, "Couldn’t switch to “Personal”")).toContainText("A profile is starting. Switch spaces once it has started.");
@@ -65,11 +65,11 @@ test("a switch of space refused while a profile starts says so in plain words", 
 });
 
 test("a sync stopped by what this computer could not read says so in plain words", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSync?: string }).__shardxMockSync = "connected"; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSync?: string }).__monetMockSync = "connected"; });
   await openApp(page, { section: "settings" });
   await page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name: "Sync", exact: true }).click();
   const status = page.locator("[data-setting='sync-status']");
-  const stop = (words: string) => page.evaluate((w) => { (window as unknown as { __shardxMockSyncError?: string }).__shardxMockSyncError = w; }, words);
+  const stop = (words: string) => page.evaluate((w) => { (window as unknown as { __monetMockSyncError?: string }).__monetMockSyncError = w; }, words);
   await stop(SYNC_STOPS.vanished);
   await expect(status.locator("[data-sync-status]")).toHaveText("Sync stopped");
   await expect(status).toContainText("None of the synced profiles is on this computer any more, so nothing was deleted from the server.");

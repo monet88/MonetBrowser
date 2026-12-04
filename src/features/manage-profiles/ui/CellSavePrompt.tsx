@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Button, Popover } from "@proxyshard/shardx-ui-kit";
+import { Button, Popover } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 
 /// The question under a cell whose field lost the keyboard with a change in

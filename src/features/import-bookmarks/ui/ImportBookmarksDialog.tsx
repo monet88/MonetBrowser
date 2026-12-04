@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DialogModal, ProgressBar, useLatched } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, ProgressBar, useLatched } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useDialogLife } from "../../../shared/lib/useDialogLife";
 import { BookmarkFolderSelect, useBookmarks } from "../../../entities/bookmark";

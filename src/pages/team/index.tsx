@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Button, CopyButton, DataList, EmptyState, IconButton, Tooltip, cn, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, CopyButton, DataList, EmptyState, IconButton, Tooltip, cn, useLatched } from "@monet/ui-kit";
 import { HeaderMenu, PageBody, PageHeader } from "../../widgets/PageHeader";
 import { AddIcon, EditIcon, FolderIcon, RenameIcon, SpaceTeamIcon } from "../../shared/icons";
 import { t as tNow, useT } from "../../shared/i18n";
@@ -369,7 +369,7 @@ function MembersSection({ members, grants, profiles, onDialog }: {
     return { ...m, access: rules ? accessText(t, rules, profiles) : null, noRights: !!rules && summarize(rules, TEAM_ACTIONS).length === 0 };
   }), [members, grants, profiles, t]);
   const list = useListLayout({
-    storageKey: "shardx.teamMembers.layout",
+    storageKey: "monet.teamMembers.layout",
     defs: MEMBER_COLUMNS,
     items,
     selectable: false,
@@ -445,7 +445,7 @@ const holds = (t: Tr, n: number) => (n === 1 ? t("team.folderHoldsOne") : t("tea
 function FoldersSection({ folders, onDialog }: { folders: TeamFolder[]; onDialog: (d: Dialog, fromMenu?: boolean) => void }) {
   const t = useT();
   const list = useListLayout({
-    storageKey: "shardx.teamFolders.layout",
+    storageKey: "monet.teamFolders.layout",
     defs: FOLDER_COLUMNS,
     items: folders,
     selectable: false,

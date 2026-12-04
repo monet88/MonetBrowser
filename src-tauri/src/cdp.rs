@@ -12,7 +12,7 @@ use anyhow::{anyhow, Context, Result};
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{broadcast, mpsc, oneshot};
@@ -46,8 +46,6 @@ struct Session {
     events: broadcast::Sender<String>,
     /// A run drives this browser: the studio does not attach to it as well.
     by_run: AtomicBool,
-    /// Runtime-observed absent ShardX CDP domains (populated lazily on -32601).
-    absent_domains: Mutex<HashSet<String>>,
     /// Last pointer position for standard-CDP `Input.dispatchMouseEvent` fallback.
     pointer: Mutex<(f64, f64)>,
 }
@@ -108,18 +106,6 @@ impl Session {
         self.page_session.lock().ok()?.clone()
     }
 
-    fn is_domain_absent(&self, domain: &str) -> bool {
-        self.absent_domains
-            .lock()
-            .is_ok_and(|g| g.contains(domain))
-    }
-
-    fn mark_domain_absent(&self, domain: &str) {
-        if let Ok(mut g) = self.absent_domains.lock() {
-            g.insert(domain.to_string());
-        }
-    }
-
     fn pointer(&self) -> (f64, f64) {
         self.pointer.lock().map(|g| *g).unwrap_or((0.0, 0.0))
     }
@@ -176,7 +162,6 @@ where
         page_session: Mutex::new(None),
         events,
         by_run: AtomicBool::new(false),
-        absent_domains: Mutex::new(HashSet::new()),
         pointer: Mutex::new((0.0, 0.0)),
     });
 
@@ -351,16 +336,8 @@ pub fn detach(profile_id: &str) {
     }
 }
 
-fn shardx_domain_of(method: &str) -> Option<&'static str> {
-    if method.starts_with("Motion.") {
-        Some("Motion")
-    } else if method.starts_with("Traffic.") {
-        Some("Traffic")
-    } else if method.starts_with("Script.") {
-        Some("Script")
-    } else {
-        None
-    }
+fn is_runner_cdp_method(method: &str) -> bool {
+    method.starts_with("Motion.") || method.starts_with("Traffic.") || method == "Script.run"
 }
 
 fn is_explicitly_refused_method(method: &str) -> bool {
@@ -376,40 +353,22 @@ fn is_explicitly_refused_method(method: &str) -> bool {
 
 fn unsupported_method_error(method: &str) -> anyhow::Error {
     let hint = if method.starts_with("Traffic.") {
-        "switch Browser engine to ShardX in Settings or remove this traffic/proxy step"
+        "remove this traffic/proxy step"
     } else {
-        "switch Browser engine to ShardX in Settings or use desktop Pointer steps"
+        "use desktop Pointer steps"
     };
-    anyhow!("{method} is not supported by the active browser engine (Chromix/Chrome) — {hint}")
-}
-
-fn is_domain_missing_error(err: &anyhow::Error) -> bool {
-    let msg = err.to_string().to_ascii_lowercase();
-    msg.contains("-32601")
-        || msg.contains("wasn't found")
-        || msg.contains("method not found")
-        || msg.contains("unknown method")
+    anyhow!("{method} is not supported by Chromix or Google Chrome — {hint}")
 }
 
 /// Sends a page-scoped command. Translates supported `Motion.*` / `Script.run`
-/// actions to standard CDP (`Page.*`, `Input.*`, `Runtime.evaluate`) when those
-/// ShardX-only domains are unavailable, and explicitly refuses unsupported ones.
+/// actions to standard CDP (`Page.*`, `Input.*`, `Runtime.evaluate`), and
+/// explicitly refuses unsupported ones.
 pub async fn page_call(profile_id: &str, method: &str, params: Value) -> Result<Value> {
     let s = get(profile_id).ok_or_else(|| anyhow!("not attached"))?;
     let page = s.page().ok_or_else(|| anyhow!("no page attached"))?;
 
-    if let Some(domain) = shardx_domain_of(method) {
-        if s.is_domain_absent(domain) {
-            return dispatch_fallback(&s, &page, method, params).await;
-        }
-        match s.call(method, &params, Some(&page)).await {
-            Ok(v) => return Ok(v),
-            Err(e) if is_domain_missing_error(&e) => {
-                s.mark_domain_absent(domain);
-                return dispatch_fallback(&s, &page, method, params).await;
-            }
-            Err(e) => return Err(e),
-        }
+    if is_runner_cdp_method(method) {
+        return dispatch_fallback(&s, &page, method, params).await;
     }
 
     s.call(method, &params, Some(&page)).await
@@ -632,7 +591,7 @@ async fn fallback_script_run(s: &Session, page: &str, params: &Value) -> Result<
         let iso = s
             .call(
                 "Page.createIsolatedWorld",
-                &json!({ "frameId": frame_id, "worldName": "shardbrowser" }),
+                &json!({ "frameId": frame_id, "worldName": "monetbrowser" }),
                 Some(page),
             )
             .await?;
@@ -1249,7 +1208,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unsupported_shardx_methods_are_explicitly_refused() {
+    fn unsupported_engine_methods_are_explicitly_refused() {
         for m in [
             "Traffic.setProxy",
             "Traffic.observe",
@@ -1264,7 +1223,6 @@ mod tests {
             assert!(is_explicitly_refused_method(m), "{m}");
             let msg = unsupported_method_error(m).to_string();
             assert!(msg.contains(m), "{msg}");
-            assert!(msg.contains("ShardX"), "{msg}");
         }
         assert!(!is_explicitly_refused_method("Motion.tap"));
         assert!(!is_explicitly_refused_method("Motion.enterText"));
@@ -1291,12 +1249,7 @@ mod tests {
         assert_eq!(back.text, None);
     }
 
-    #[test]
-    fn domain_missing_error_ignores_runtime_not_found() {
-        assert!(!is_domain_missing_error(&anyhow!("Element not found")));
-        assert!(is_domain_missing_error(&anyhow!("'Motion.tap' wasn't found")));
-        assert!(is_domain_missing_error(&anyhow!("cdp error -32601: Method not found")));
-    }
+
 
     #[test]
     fn eval_value_normalizes_to_script_run_string() {

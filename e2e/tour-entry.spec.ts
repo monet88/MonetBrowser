@@ -4,10 +4,10 @@ import { openApp, seed } from "./support/app";
 // Onboarding Task 6: the ways back into the tour. Settings > About "Replay the
 // tour", the palette's "Take the tour", What's new after an update, and each
 // page's (i) "Show me around". Replay and the other full-tour entries play all
-// 18 steps from the first; "Show me around" plays only that page's steps and
+// 17 steps from the first; "Show me around" plays only that page's steps and
 // has no "Don't show tips" (that link is for tips nobody asked for).
 
-const KEY = "shardx.onboarding";
+const KEY = "monet.onboarding";
 const card = (page: Page) => page.locator("[data-tour-card]");
 const stored = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), KEY);
 const info = (page: Page) => page.locator("main header").getByRole("button", { name: "About this page" });
@@ -27,7 +27,7 @@ const toured = (page: Page, over: Record<string, unknown> = {}) => seed(page, KE
 /** The full tour is on its first step, on Profiles. */
 async function expectFullTourFromStart(page: Page) {
   await expect(card(page)).toHaveAttribute("data-step", "sidebar");
-  await expect(card(page)).toContainText("1 of 18");
+  await expect(card(page)).toContainText("1 of 17");
   await expect(page.locator("main[data-section='profiles']")).toBeVisible();
   // A full run has no "Don't show tips": that is for a page's tips.
   await expect(card(page).getByRole("button", { name: "Don’t show tips" })).toHaveCount(0);
@@ -120,7 +120,7 @@ test("the palette has Take the tour, and it starts the full tour from any page",
 
 test("What’s new after an update has Take the tour, and it starts the full tour", async ({ page }) => {
   // An install from before the redesign: a version 1 record, so the welcome was never answered.
-  await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+  await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
   await seed(page, KEY, { version: 1, state: "done", proxySkipped: false });
   await openApp(page);
   await expect(whatsNew(page)).toBeVisible();
@@ -128,12 +128,12 @@ test("What’s new after an update has Take the tour, and it starts the full tou
   await expect(whatsNew(page)).toHaveCount(0);
   await expectFullTourFromStart(page);
   // No welcome screens for someone who is updating; the tour is the answer.
-  await expect(page.getByRole("dialog", { name: "Welcome to ShardBrowser" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Welcome to MonetBrowser" })).toHaveCount(0);
   expect(await stored(page)).toMatchObject({ welcomeDone: true, tour: "never", pagesSeen: [] });
 });
 
 test("What’s new after an update offers the tour only until it was taken or put away", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx-patchlog-seen-version", "0.0.1"));
+  await page.addInitScript(() => localStorage.setItem("monet.patchlog-seen-version", "0.0.1"));
   await toured(page, { tour: "skipped" });
   await openApp(page);
   await expect(whatsNew(page)).toBeVisible();
@@ -188,7 +188,7 @@ test("every page's (i) offers Show me around", async ({ page }) => {
   test.slow(); // nine pages in turn
   await toured(page);
   await openApp(page);
-  for (const section of ["profiles", "proxies", "fingerprints", "extensions", "bookmarks", "automation", "proxyshard", "trash", "settings"]) {
+  for (const section of ["profiles", "proxies", "fingerprints", "extensions", "bookmarks", "automation", "trash", "settings"]) {
     await page.locator(`aside [data-nav='${section}']`).click();
     await expect(page.locator(`main[data-section='${section}']`)).toBeVisible();
     await info(page).click();

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { teamRefusal } from "../../../entities/space";
-import { Button, Checkbox, DialogModal, EmptyState, SegmentControl, useLatched } from "@proxyshard/shardx-ui-kit";
+import { Button, Checkbox, DialogModal, EmptyState, SegmentControl, useLatched } from "@monet/ui-kit";
 import { RouteIcon } from "../../../shared/icons";
 import { useNav } from "../../../shared/model/navigation";
 import { WindowedRows } from "../../../shared/ui/WindowedRows";

@@ -15,7 +15,6 @@ type Given = Partial<Omit<Input, "scopeIds">> & { scope?: string[] };
 
 const NOW = Date.parse("2026-09-01T12:00:00Z");
 const DAY = 86_400_000;
-const GB = 1024 ** 3;
 /** A launcher stamp, as the backend writes it ("@<unix seconds>"). */
 const stamp = (ms: number) => `@${Math.floor(ms / 1000)}`;
 
@@ -29,10 +28,6 @@ const tested = (cc: string | null, at = NOW - 12 * 60_000) => ({
   first_seen: stamp(at), last_seen: stamp(at), ip: cc ? "203.0.113.1" : "", country_code: cc ?? "", country: "", region: "", city: "", isp: "",
   timezone: "", latitude: 0, longitude: 0, tcp_ms: cc ? 40 : null, udp_ms: null, udp_error: null, geo_error: cc ? null : "connect timed out after 8000 ms", provider: "",
 });
-const plan = (over: Record<string, unknown> = {}) => ({
-  tier: "premium", orderId: 41822, productName: "Residential Premium", total: 10 * GB, remain: 5 * GB, spent: 5 * GB,
-  endsAt: NOW + 20 * DAY, startedAt: NOW - 10 * DAY, ...over,
-});
 
 async function load(page: Page) {
   await page.goto("/e2e/kit/pills.html");
@@ -44,7 +39,7 @@ function signals(page: Page, given: Given): Promise<Signal[]> {
     const { scope, ...rest } = given;
     const profiles = rest.profiles ?? [];
     const input = {
-      profiles, running: {}, proxies: [], snapshots: {}, locales: {}, startFailed: {}, failReasons: {}, plans: [], now, ...rest,
+      profiles, running: {}, proxies: [], snapshots: {}, locales: {}, startFailed: {}, failReasons: {}, now, ...rest,
       scopeIds: new Set(scope ?? profiles.map((p) => p.id)),
     };
     return (window as unknown as Win).__signals.computeSignals(input as Input);
@@ -101,38 +96,6 @@ test("Location leak: one card holds both, the profiles on no proxy first", async
   expect(out?.subjects).toEqual(["direct:d", "m:JP:@DE"]);
 });
 
-test("Proxy balance: under 15 % left, with how long the traffic lasts at the rate so far, or ending within 3 days", async ({ page }) => {
-  await load(page);
-  // 1.2 of 10 GB left after 10 days at 0.88 GB a day: 1 day.
-  const low = find(await signals(page, { plans: [plan({ remain: 1.2 * GB, spent: 8.8 * GB })] }), "proxyBalance");
-  expect(low?.detail).toMatchObject({ low: true, ends: false, daysLeft: 1 });
-  const ending = find(await signals(page, { plans: [plan({ endsAt: NOW + 2 * DAY })] }), "proxyBalance");
-  expect(ending?.detail).toMatchObject({ low: false, ends: true });
-  // 15 % left exactly, and 4 days to go: nothing to say.
-  expect(await signals(page, { plans: [plan({ remain: 1.5 * GB, spent: 8.5 * GB, endsAt: NOW + 4 * DAY })] })).toEqual([]);
-  // Unmetered: only its end counts, and no rate.
-  const flat = find(await signals(page, { plans: [plan({ tier: "unmetered", total: null, remain: null, spent: null, endsAt: NOW + DAY })] }), "proxyBalance");
-  expect(flat?.detail).toMatchObject({ low: false, ends: true, daysLeft: null });
-});
-
-test("Proxy balance names the profiles on that plan's proxies, and the most urgent plan", async ({ page }) => {
-  await load(page);
-  const proxies = [
-    proxy("resi", { host: "relay-eu.shardx.com", username: "plan-premium-country-us" }),
-    // Saved before the relays moved to shardx.com: still the same plan.
-    proxy("std", { host: "relay-eu.proxyshard.com", username: "plan-limited-country-de" }),
-    proxy("dc", { host: "203.0.113.9" }),
-  ];
-  const profiles = [profile("1", { proxy_id: "resi" }), profile("2", { proxy_id: "dc" }), profile("3", { proxy_id: "std" }), profile("4", { proxy_id: "resi" })];
-  const out = find(await signals(page, {
-    profiles, proxies,
-    plans: [plan({ endsAt: NOW + 2 * DAY }), plan({ tier: "standart", remain: 0.2 * GB, spent: 9.8 * GB })],
-  }), "proxyBalance");
-  // Standard runs out in a day, before Premium ends in two.
-  expect(out?.detail.plan.tier).toBe("standart");
-  expect(out?.ids).toEqual(["3"]);
-});
-
 test("Failed today: a start that failed today and was not followed by a run, and the profiles on a proxy that failed its test", async ({ page }) => {
   await load(page);
   const profiles = [
@@ -151,13 +114,13 @@ test("Failed today: a start that failed today and was not followed by a run, and
   expect(out?.ids).toEqual(["late", "early", "onBad"]);
 });
 
-test("every true signal, in risk order: an account, then money, then broken work; the scope counts, the plans do not", async ({ page }) => {
+test("every true signal, in risk order: an account, then broken work; the scope counts", async ({ page }) => {
   await load(page);
   const profiles = [profile("in"), profile("out")];
   const list = await signals(page, {
-    profiles, scope: ["in"], plans: [plan({ endsAt: NOW + DAY })], startFailed: { in: NOW - 60_000, out: NOW - 60_000 },
+    profiles, scope: ["in"], startFailed: { in: NOW - 60_000, out: NOW - 60_000 },
   });
-  expect(list.map((s) => s.kind)).toEqual(["locationLeak", "proxyBalance", "failedToday"]);
+  expect(list.map((s) => s.kind)).toEqual(["locationLeak", "failedToday"]);
   expect(find(list, "locationLeak")?.ids).toEqual(["in"]);
   expect(find(list, "failedToday")?.ids).toEqual(["in"]);
 });
@@ -183,7 +146,7 @@ test("a hidden card stays hidden for the same or fewer subjects, comes back for 
     // A proxy that was fixed and failed again is a new subject.
     m.hideSignal(card("failedToday", ["px@@100:a"]), "folder:all");
     const failedAgain = m.isHidden(card("failedToday", ["px@@200:a"]), "folder:all");
-    return { inPersonal, otherScope, failedAgain, stored: JSON.parse(localStorage.getItem("shardx.signals.hidden") ?? "null") };
+    return { inPersonal, otherScope, failedAgain, stored: JSON.parse(localStorage.getItem("monet.signals.hidden") ?? "null") };
   });
   expect(out).toEqual({
     inPersonal: { same: true, fewer: true, joined: false, otherKind: false },
@@ -201,7 +164,7 @@ test("a hidden card stays hidden for the same or fewer subjects, comes back for 
 // hides nothing.
 test("a hide goes when its card is no longer true in its scope, and with a scope that is gone; an old card's hide is dropped", async ({ page }) => {
   await page.goto("/e2e/kit/pills.html");
-  await page.evaluate(() => localStorage.setItem("shardx.signals.hidden", JSON.stringify({ noProxy: { "folder:all": ["a"] } })));
+  await page.evaluate(() => localStorage.setItem("monet.signals.hidden", JSON.stringify({ noProxy: { "folder:all": ["a"] } })));
   await appModule(page, "/src/entities/signals/hidden.ts", "__hidden");
   const out = await page.evaluate(() => {
     const m = (window as unknown as { __hidden: Hidden }).__hidden;
@@ -210,26 +173,25 @@ test("a hide goes when its card is no longer true in its scope, and with a scope
     m.hideSignal({ kind: "locationLeak", subjects: ["direct:a"] }, "folder:all");
     m.hideSignal({ kind: "failedToday", subjects: ["px@@100:a"] }, "folder:all");
     m.hideSignal({ kind: "locationLeak", subjects: ["direct:x"] }, "folder:Gone");
-    m.hideSignal({ kind: "proxyBalance", subjects: ["premium:low:"] }, "view:v1");
     const exists = (scope: string) => scope === "folder:all" || scope === "view:v1";
     // The leak cleared on All profiles; the tests are not in yet, so Failed today stays.
     m.pruneHidden("folder:all", kinds("locationLeak"), kinds(), exists);
-    const first = JSON.parse(localStorage.getItem("shardx.signals.hidden") ?? "null");
+    const first = JSON.parse(localStorage.getItem("monet.signals.hidden") ?? "null");
     // With the tests in and the proxy passing, its hide goes too.
     m.pruneHidden("folder:all", kinds("locationLeak", "failedToday"), kinds(), exists);
-    const then = JSON.parse(localStorage.getItem("shardx.signals.hidden") ?? "null");
+    const then = JSON.parse(localStorage.getItem("monet.signals.hidden") ?? "null");
     return { first, then, back: m.isHidden({ kind: "locationLeak", subjects: ["direct:a"] }, "folder:all") };
   });
   expect(out).toEqual({
-    first: { failedToday: { "folder:all": ["px@@100:a"] }, proxyBalance: { "view:v1": ["premium:low:"] } },
-    then: { proxyBalance: { "view:v1": ["premium:low:"] } },
+    first: { failedToday: { "folder:all": ["px@@100:a"] } },
+    then: {},
     back: false,
   });
 });
 
 test("a broken stored value hides nothing", async ({ page }) => {
   await page.goto("/e2e/kit/pills.html");
-  await page.evaluate(() => localStorage.setItem("shardx.signals.hidden", JSON.stringify({ locationLeak: ["a"], failedToday: { "folder:all": [1] }, bogus: { "folder:all": ["x"] } })));
+  await page.evaluate(() => localStorage.setItem("monet.signals.hidden", JSON.stringify({ locationLeak: ["a"], failedToday: { "folder:all": [1] }, bogus: { "folder:all": ["x"] } })));
   await appModule(page, "/src/entities/signals/hidden.ts", "__hidden");
   const out = await page.evaluate(() => {
     const m = (window as unknown as { __hidden: Hidden }).__hidden;

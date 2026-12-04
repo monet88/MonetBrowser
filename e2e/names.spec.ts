@@ -11,7 +11,7 @@ test("country codes are names in the UI language", async ({ page }) => {
     return ["DE", "gb", "XX", "1"].map((c) => f.fmtCountry(c));
   });
   expect(en).toEqual(["Germany", "United Kingdom", "XX", "1"]);
-  await page.evaluate(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.evaluate(() => localStorage.setItem("monet.lang", "zh"));
   await page.reload();
   await appModule(page, "/src/shared/lib/format.ts", "__f");
   expect(await page.evaluate(() => (window as unknown as { __f: { fmtCountry(c: string): string } }).__f.fmtCountry("DE"))).toBe("德国");

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Button, Input, ProgressBar, SegmentControl, Switch } from "@proxyshard/shardx-ui-kit";
+import { Button, Input, ProgressBar, SegmentControl, Switch } from "@monet/ui-kit";
 import { proxyList, type ProxyEntry } from "../../../entities/proxy";
 import {
   chromeDetect, chromeValidate, refreshEngineStatus, runtimeInstallEngine, useEngineStatus,
@@ -114,10 +114,7 @@ function StoreProxyRow({ s, setS }: Pick<SettingsProps, "s" | "setS">) {
 function BrowserEngineRow({ s, saved, setS }: Pick<SettingsProps, "s" | "setS"> & { saved?: Settings }) {
   const t = useT();
   const status = useEngineStatus();
-  const chromixDefaultBuild = status?.chromix_default_build === true;
-  const selectorValue = chromixDefaultBuild
-    ? (s.browser_engine === "chrome" ? "chrome" : "chromix")
-    : (s.browser_engine === "chromix" || s.browser_engine === "chrome" ? s.browser_engine : "");
+  const selectorValue = s.browser_engine === "chrome" ? "chrome" : "chromix";
 
   const [detectedPath, setDetectedPath] = useState<string | null>(null);
   const effectiveDetected = status?.detected_chrome_path ?? detectedPath;
@@ -219,15 +216,15 @@ function BrowserEngineRow({ s, saved, setS }: Pick<SettingsProps, "s" | "setS"> 
     }
   }, [installing, t]);
 
-  // Saving Chromix in a pre-cutover build triggers on-demand install if missing.
+  // Switching back to Chromix triggers on-demand install if missing.
   const prevSavedRef = useRef(saved);
   useEffect(() => {
     const prev = prevSavedRef.current;
     prevSavedRef.current = saved;
     if (
       prev && saved && prev !== saved
-      && saved.browser_engine === "chromix"
-      && status && !status.chromix_default_build && !status.chromix_installed
+      && saved.browser_engine !== "chrome"
+      && status && !status.chromix_installed
       && !installing
     ) {
       void downloadChromix();
@@ -263,33 +260,18 @@ function BrowserEngineRow({ s, saved, setS }: Pick<SettingsProps, "s" | "setS"> 
     setS({ ...s, chrome_path: emptyChromePath });
   };
 
-  const useDefault = () => {
-    setS({ ...s, browser_engine: emptyEngine });
-  };
-
   const onSelectEngine = (value: string) => {
-    if (chromixDefaultBuild) {
-      if (value === "chromix") {
-        if (selectorValue === "chromix" && s.browser_engine !== "shardx") return;
-        setS({ ...s, browser_engine: saved?.browser_engine == null ? emptyEngine : "chromix" });
-      } else {
-        setS({ ...s, browser_engine: "chrome" });
-      }
+    if (value === "chromix") {
+      if (selectorValue === "chromix") return;
+      setS({ ...s, browser_engine: saved?.browser_engine == null ? emptyEngine : "chromix" });
     } else {
-      setS({ ...s, browser_engine: value as "chromix" | "chrome" });
+      setS({ ...s, browser_engine: "chrome" });
     }
   };
 
   const below = (() => {
-    if (!chromixDefaultBuild && selectorValue === "") {
-      return (
-        <p data-engine-default-note className="m-0 text-help text-text-sub-600">
-          {t("settings.enginePreCutoverDefault")}
-        </p>
-      );
-    }
     if (selectorValue === "chromix") {
-      const missing = !chromixDefaultBuild && !!status && !status.chromix_installed;
+      const missing = !!status && !status.chromix_installed;
       return (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -315,11 +297,6 @@ function BrowserEngineRow({ s, saved, setS }: Pick<SettingsProps, "s" | "setS"> 
                   : t("settings.engineChromixReady")}
               </span>
             ) : null}
-            {!chromixDefaultBuild && (
-              <Button data-engine-use-default variant="neutral" mode="ghost" size="2xsmall" onClick={useDefault}>
-                {t("settings.engineUseDefault")}
-              </Button>
-            )}
           </div>
           {installing && (
             <ProgressBar aria-label={t("settings.engineDownloadChromix")} value={prog?.percent ?? 0} color="primary" />
@@ -360,11 +337,6 @@ function BrowserEngineRow({ s, saved, setS }: Pick<SettingsProps, "s" | "setS"> 
               {effectiveDetected ? t("settings.chromeUseDetected") : t("settings.chromeClearPath")}
             </Button>
           )}
-          {!chromixDefaultBuild && (
-            <Button data-engine-use-default variant="neutral" mode="ghost" size="xsmall" onClick={useDefault}>
-              {t("settings.engineUseDefault")}
-            </Button>
-          )}
         </div>
         {validating ? (
           <p className="m-0 text-help text-text-soft-400">{t("settings.chromeChecking")}</p>
@@ -397,7 +369,7 @@ function BrowserEngineRow({ s, saved, setS }: Pick<SettingsProps, "s" | "setS"> 
           value={selectorValue}
           onChange={onSelectEngine}
           items={[
-            { value: "chromix", label: chromixDefaultBuild ? t("settings.engineChromixDefault") : t("settings.engineChromix") },
+            { value: "chromix", label: t("settings.engineChromixDefault") },
             { value: "chrome", label: t("settings.engineChrome") },
           ]}
         />

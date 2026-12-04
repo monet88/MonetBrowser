@@ -1,4 +1,4 @@
-import { Switch } from "@proxyshard/shardx-ui-kit";
+import { Switch } from "@monet/ui-kit";
 import { claimsMobile } from "../../../../entities/profile";
 import { useT } from "../../../../shared/i18n";
 import { SectionHeading } from "./SectionHeading";

@@ -214,7 +214,7 @@ mod tests {
     }
 
     fn dir() -> PathBuf {
-        std::env::temp_dir().join("shardx-modguard-test")
+        std::env::temp_dir().join("monet-modguard-test")
     }
 
     #[test]

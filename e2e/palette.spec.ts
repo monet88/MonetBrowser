@@ -85,7 +85,7 @@ test("an Enter that confirms an input method's text runs nothing", async ({ page
 });
 
 test("in Chinese, pages are found by Chinese and by English words", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "zh"));
   await openApp(page);
   await page.keyboard.press("ControlOrMeta+k");
   const zhSearch = page.getByRole("dialog", { name: "命令面板" }).getByRole("combobox");
@@ -106,14 +106,6 @@ test("the old name Projects still finds Automation", async ({ page }) => {
   await openApp(page);
   await run(page, "projects", /^Automation/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Automation");
-});
-
-test("the old names Account and ProxyShard still find ShardX", async ({ page }) => {
-  await openApp(page);
-  await run(page, "account", /^ShardX/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ShardX");
-  await run(page, "proxyshard", /^ShardX/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ShardX");
 });
 
 test("Enter starts an idle profile; a running one is shown in the list", async ({ page }) => {
@@ -164,7 +156,7 @@ test("New profile from another page opens the form, name ready to type; Create p
 test("Import, New folder and the theme run from the palette", async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = JSON.stringify([{ name: "Imported one" }]);
+    (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = JSON.stringify([{ name: "Imported one" }]);
   });
   await run(page, "import", /^Import profiles/);
   await expect(row(page, "Imported one")).toHaveCount(1);
@@ -189,7 +181,7 @@ test("Settings sections open on their tab, in English and in Chinese", async ({ 
   await openApp(page);
   await run(page, "api", /^API & MCP/);
   await expect(page.getByRole("tab", { name: "API & MCP" })).toHaveAttribute("aria-selected", "true");
-  await page.evaluate(() => localStorage.setItem("shardx.lang", "zh"));
+  await page.evaluate(() => localStorage.setItem("monet.lang", "zh"));
   await page.reload();
   await expect(page.locator("aside [data-nav='search']")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
@@ -200,7 +192,7 @@ test("Settings sections open on their tab, in English and in Chinese", async ({ 
 });
 
 test("a thousand profiles: at most 12 show, and the active one stays in view", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 1000; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 1000; });
   await openApp(page);
   await page.keyboard.press("ControlOrMeta+k");
   await search(page).fill("profile 0");
@@ -229,7 +221,7 @@ test("the highlight stays on its command when the list changes under it", async 
   for (let i = 0; i < 10 && (await newProfile.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("ArrowDown");
   await expect(newProfile).toHaveAttribute("aria-selected", "true");
   // eBay's browser closes on its own: it leaves the running profiles above.
-  await page.evaluate((id) => { const m = (window as unknown as { __shardxMock: Mock }).__shardxMock; delete m.state.running[id!]; m.save(); }, ebay);
+  await page.evaluate((id) => { const m = (window as unknown as { __monetMock: Mock }).__monetMock; delete m.state.running[id!]; m.save(); }, ebay);
   await expect(palette(page).getByRole("option", { name: /^eBay DE buyer/ })).toHaveCount(0);
   await expect(newProfile).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
@@ -238,10 +230,10 @@ test("the highlight stays on its command when the list changes under it", async 
 });
 
 test("with nothing typed: pinned and running profiles, pinned first, at most 12", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 40; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 40; });
   await openApp(page);
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: Mock }).__shardxMock;
+    const m = (window as unknown as { __monetMock: Mock }).__monetMock;
     m.state.order.filter((id) => id.startsWith("bulk-")).slice(0, 30).forEach((id, i) => { m.state.running[id] = { pid: 1000 + i, started: Date.now() }; });
     m.save();
   });
@@ -407,8 +399,7 @@ test("with two rows selected, the first group acts on them (O7, IFACE-10)", asyn
   const first = palette(page).getByRole("group").first();
   await expect(first).toHaveAttribute("aria-label", "2 selected");
   for (const name of ["Start", "Stop", "Move to folder", "Edit tags", "Assign proxies", "Move to Trash"]) {
-    // "Start" is a prefix of "Start in sync" (G2), which the group also lists.
-    await expect(first.getByRole("option", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?! in sync)`) })).toBeVisible();
+    await expect(first.getByRole("option", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toBeVisible();
   }
   await expect(first.getByRole("option", { name: /^Move to Trash/ }).locator("kbd")).toHaveText(["⌫"]);
   await first.getByRole("option", { name: "Start", exact: true }).click();
@@ -539,7 +530,7 @@ test("the palette learns: what was run comes first as Recent, and fades with tim
   // A use a month old weighs less than one today.
   await page.evaluate(() => {
     const day = 86_400_000;
-    localStorage.setItem("shardx.palette.recent", JSON.stringify({
+    localStorage.setItem("monet.palette.recent", JSON.stringify({
       "cmd:nav.proxies": { n: 5, last: Date.now() - 30 * day },
       "cmd:nav.settings": { n: 1, last: Date.now() },
     }));
@@ -550,7 +541,7 @@ test("the palette learns: what was run comes first as Recent, and fades with tim
 });
 
 test("a broken recent list is no list", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.palette.recent", "{not json"));
+  await page.addInitScript(() => localStorage.setItem("monet.palette.recent", "{not json"));
   await openApp(page);
   await page.keyboard.press("ControlOrMeta+k");
   await expect(palette(page).getByRole("group", { name: "Recent" })).toHaveCount(0);

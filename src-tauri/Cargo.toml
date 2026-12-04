@@ -1,8 +1,8 @@
 [package]
-name = "shardbrowser-launcher"
-version = "2.1.6"
-description = "ShardBrowser Launcher: profiles, proxies, fingerprints and automation for the ShardBrowser engine."
-authors = ["ShardBrowser contributors"]
+name = "monetbrowser"
+version = "1.0.0"
+description = "MonetBrowser: profiles, proxies, fingerprints and automation."
+authors = ["MonetBrowser contributors"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -11,7 +11,7 @@ edition = "2021"
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "shardbrowser_launcher_lib"
+name = "monetbrowser_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
@@ -19,13 +19,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # section at all, backend and UI both.
 default = ["automation"]
 automation = ["dep:wasmtime", "dep:wreq", "dep:wreq-util", "dep:postgres", "dep:mysql", "dep:mongodb"]
-chromix-default = []
 
 [dev-dependencies]
 # `oneshot` on the router, so the API can be exercised without binding a port.
 tower = { version = "0.5", features = ["util"] }
 # A real team server in-process, for the team client's tests.
-shardbrowser-team-server = { path = "../team-server" }
+monetbrowser-team-server = { path = "../team-server" }
 # Team keys made per test, as the team server makes them.
 ed25519-dalek = { version = "2", features = ["pkcs8", "rand_core"] }
 rand = "0.8"
@@ -84,7 +83,7 @@ axum = "0.7"
 jsonwebtoken = "9"
 # Cookie import/export from the profile's Chromium Cookies SQLite DB.
 # Values are v10 (AES-128-CBC) with a SHA-256 domain prefix; the OSCrypt
-# key is fixed because ShardX runs with --use-mock-keychain (patch 0041).
+# key is fixed because Chromix runs with --use-mock-keychain.
 # MCP bootstrap: download the server tarball from GitHub + extract.
 flate2 = "1"
 tar = "0.4"
@@ -102,14 +101,10 @@ ring = "0.17"
 argon2 = "0.5"
 zeroize = "1"
 quick-xml = "0.39"
-# Self-bootstrapping runtime: zip extraction of the chrome bundle
-# downloaded from Cloudflare R2 on first launch (src/runtime.rs).
+# Self-bootstrapping runtime: zip extraction of the Chromix bundle
+# downloaded from GitHub Releases on first launch (src/runtime.rs).
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
-# Per-profile window icon: superellipse + text. Pure Rust, no C deps.
-tiny-skia = "0.11"
-ab_glyph = "0.2"
-png = "0.17"
 # Not optional: besides the automation's CDP client, the GPU-capability
 # probe speaks the devtools protocol to decide which fingerprints this machine
 # can wear, and that has nothing to do with the automation being built in.

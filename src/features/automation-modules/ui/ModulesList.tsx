@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, DataList, EmptyState, IconButton, Tooltip, type DataListColumn } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, IconButton, Tooltip, type DataListColumn } from "@monet/ui-kit";
 import {
   automationModuleGrant,
   automationModulePermissions,
@@ -17,7 +17,7 @@ import { useListLayout, type ListColumnDef } from "../../../shared/ui/listHeader
 import { ANY_PROJECT, allowed, deny, flowGrantId, needsApproval, unanswered } from "../model/requests";
 
 /** Where the list's layout (widths, order, shown columns, sort) is saved. */
-export const MODULES_LAYOUT_KEY = "shardx.automation.modules.layout";
+export const MODULES_LAYOUT_KEY = "monet.automation.modules.layout";
 
 type Column = "name" | "file" | "reads" | "request";
 

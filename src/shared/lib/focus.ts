@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { lastInput } from "@proxyshard/shardx-ui-kit";
+import { lastInput } from "@monet/ui-kit";
 import type { Section } from "../types";
 import { focusPageFilter } from "./pageFilter";
 

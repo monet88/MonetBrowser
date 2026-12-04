@@ -1,4 +1,4 @@
-# ShardBrowser Launcher
+# MonetBrowser
 
 Desktop app for managing browser identities: creating them, binding proxies, editing fingerprints and starting Profiles.
 
@@ -13,7 +13,7 @@ One live Engine process running a Profile. Starting a Profile opens a Session; s
 _Avoid_: Browser, instance, window
 
 **Engine**:
-The browser build that runs a **Profile**. It can be managed by ShardBrowser or installed separately.
+The browser build that runs a **Profile**. It can be managed by MonetBrowser or installed separately.
 _Avoid_: Browser, Chrome, core
 
 ## Organizing Profiles
@@ -44,11 +44,17 @@ _Avoid_: Preset, blueprint, fingerprint template
 The side panel that shows and edits one Profile while the Profile list stays visible.
 _Avoid_: Drawer, inline editor, details page
 
+**Monet Helper**:
+The floating helper panel for a running **Profile**, used for quick actions and autofill.
+
+**MonetBrowser Fleet**:
+The floating monitor window showing each live **Session** in an automation run.
+
 ## Sync
 
 **Sync**:
-A person's own Profiles, proxies and the rest kept the same on every computer they use, through a team server: their own or a joined team's. A synced Profile is open on one computer at a time.
-_Avoid_: Cloud, backup, synchronize; "Start in sync" is another thing (windows driven together). In Russian and Chinese it says "between computers" (между компьютерами, 在电脑间) where both could meet.
+A person's own Profiles, proxies and the rest kept the same on every computer they use, through a team server: their own or a joined team's. A synced Profile is open on one computer at a time. In Russian and Chinese, write "between computers" (`между компьютерами`, `在电脑间`) when Sync needs disambiguation.
+_Avoid_: Cloud, backup, synchronize
 
 **Open on (a computer)**:
 A synced Profile another of the person's computers holds: Start is refused here until it closes there, or until "Open here instead" takes it.
@@ -69,8 +75,8 @@ How the glossary reaches the screen. The lines marked *checked* have a rule in `
 - **Local API.** The local HTTP API is the "Local API", so it doesn't clash with the Automation page (Projects). *Checked.*
 - **Help.** One line of help per control; the rest goes to docs behind "Learn more about {topic}", never a bare "Learn more". *Checked.*
 - **Spelling and punctuation.** US English. Curly quotes and apostrophes. An ellipsis only on a command that asks for more before it acts. No arrows or check marks in labels. No middle dot anywhere, in English, Chinese, Russian or the What's new notes. Full plural templates. *Checked.*
-- **Chinese.** 配置 Profile, 代理 proxy, 回收站 Trash, 文件夹 Folder, 标签 Tag, 视图 View, 指纹 fingerprint, 模板 Profile template, 预览 Peek, 置顶 Pin, 订单 order, 国家/地区 country; 你, never 您. The What's new notes are English; the Chinese dialog says so in one line (`whatsNew.englishOnly`). *Checked.*
-- **Russian.** профиль Profile, прокси proxy (it never changes form), Корзина Trash (a capital К mid-sentence too), папка Folder, тег Tag, сохранённый фильтр View (the sidebar group and the Settings tab are Сохранённые фильтры; never представление), отпечаток fingerprint (never шаблон), шаблон Profile template, быстрый просмотр Peek, закрепить and открепить Pin and Unpin, заказ order, движок браузера browser engine (never ядро), резидентские прокси residential proxies (never резидентные). Verbs: Запустить and Остановить for Start and Stop, Назначить for Assign, Убрать for Remove, Удалить for Delete. «вы», lowercase, never «ты»; quotes are «ёлочки». A count's word takes three forms, written where the word goes as `{n|профиль|профиля|профилей}` (one, few, many); the number in `n` picks one, so the English `…One` and plural keys still work for 21 and 22. *Checked.*
+- **Chinese.** 配置 Profile, 代理 proxy, 回收站 Trash, 文件夹 Folder, 标签 Tag, 视图 View, 指纹 fingerprint, 模板 Profile template, 预览 Peek, 置顶 Pin, 国家/地区 country; 你, never 您. The What's new notes are English; the Chinese dialog says so in one line (`whatsNew.englishOnly`). *Checked.*
+- **Russian.** профиль Profile, прокси proxy (it never changes form), Корзина Trash (a capital К mid-sentence too), папка Folder, тег Tag, сохранённый фильтр View (the sidebar group and the Settings tab are Сохранённые фильтры; never представление), отпечаток fingerprint (never шаблон), шаблон Profile template, быстрый просмотр Peek, закрепить and открепить Pin and Unpin, движок браузера browser engine (never ядро), резидентские прокси residential proxies (never резидентные). Verbs: Запустить and Остановить for Start and Stop, Назначить for Assign, Убрать for Remove, Удалить for Delete. «вы», lowercase, never «ты»; quotes are «ёлочки». A count's word takes three forms, written where the word goes as `{n|профиль|профиля|профилей}` (one, few, many); the number in `n` picks one, so the English `…One` and plural keys still work for 21 and 22. *Checked.*
 
 ### UI verbs
 

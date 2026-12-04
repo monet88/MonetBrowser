@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Combobox, Popover, type ComboboxOption } from "@proxyshard/shardx-ui-kit";
+import { Combobox, Popover, type ComboboxOption } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { hasOwn } from "../../../shared/lib/utils";
 import { FolderChip } from "../../../shared/ui/FolderChip";

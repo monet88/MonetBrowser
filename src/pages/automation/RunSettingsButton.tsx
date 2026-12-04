@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, Popover } from "@proxyshard/shardx-ui-kit";
+import { Button, Popover } from "@monet/ui-kit";
 import type { RunSettings } from "../../entities/automation";
 import { ChevronDownIcon } from "../../shared/icons";
 import { useT } from "../../shared/i18n";

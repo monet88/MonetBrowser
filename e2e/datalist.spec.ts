@@ -38,7 +38,7 @@ test("a width, a hidden column and a sort are saved and come back after a restar
   await page.getByRole("menuitemradio", { name: "Descending" }).click();
   await expect(rows(page).first()).toContainText("Kilo");
 
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("shardx.test.datalist.layout") ?? "null"));
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("monet.test.datalist.layout") ?? "null"));
   expect(stored).toMatchObject({ hidden: ["size"], sort: { id: "name", dir: "descending" } });
   expect(Object.keys(stored.widths)).toEqual(["folder"]);
   expect(Math.abs(stored.widths.folder - (before - 16))).toBeLessThanOrEqual(1);
@@ -65,7 +65,7 @@ test("a click anywhere on a checkbox row toggles it once; its box does too", asy
 // 28 px box before it and pins at the card's left while the rest scrolls
 // sideways; before, only the row actions pinned.
 test("a list that selects nothing keeps Name pinned at the card's left while it scrolls sideways", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.test.datalist.layout", JSON.stringify({ v: 2, order: ["name", "folder", "size"], hidden: [], widths: { folder: 320 }, sort: null })));
+  await page.addInitScript(() => localStorage.setItem("monet.test.datalist.layout", JSON.stringify({ v: 2, order: ["name", "folder", "size"], hidden: [], widths: { folder: 320 }, sort: null })));
   await page.goto("/e2e/kit/datalist.html?noSelect");
   // The scroll box around the treegrid.
   const box = grid(page).locator("xpath=..");

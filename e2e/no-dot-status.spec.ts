@@ -102,13 +102,13 @@ test("\"Proxy missing\" reads the same in the row, the pinned sidebar and the pa
 // the Filters Tag select now show tags and folders as chips, never a dot, so
 // the seeded color/tag also exercises those two menus in the guard below.
 const seedFolderColor = (page: Page) => page.addInitScript(() => {
-  if (localStorage.getItem("shardx.folderMeta") === null) {
-    localStorage.setItem("shardx.folderMeta", JSON.stringify({ Ads: { color: "orange", icon: "folder" } }));
+  if (localStorage.getItem("monet.folderMeta") === null) {
+    localStorage.setItem("monet.folderMeta", JSON.stringify({ Ads: { color: "orange", icon: "folder" } }));
   }
 });
 const seedTag = (page: Page) => page.addInitScript(() => {
-  if (localStorage.getItem("shardx.tags") === null) {
-    localStorage.setItem("shardx.tags", JSON.stringify({
+  if (localStorage.getItem("monet.tags") === null) {
+    localStorage.setItem("monet.tags", JSON.stringify({
       version: 1,
       tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }],
       byProfile: { f62a9d43: ["t-warm"] }, // Sandbox

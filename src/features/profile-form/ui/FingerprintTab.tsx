@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Alert } from "@proxyshard/shardx-ui-kit";
+import { Alert } from "@monet/ui-kit";
 import { useT } from "../../../shared/i18n";
 import { useProfile, type ProfileForm } from "../../../entities/profile";
 import { useEngineStatus } from "../../../entities/settings";

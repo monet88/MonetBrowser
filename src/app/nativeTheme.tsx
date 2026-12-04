@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useTheme } from "@proxyshard/shardx-ui-kit";
+import { useTheme } from "@monet/ui-kit";
 
 /// The native window (its background while resizing, native menus, file
 /// dialogs) follows the app's theme, not only the system's (WIG-11). Only in a

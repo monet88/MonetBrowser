@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { helperProfiles, helperShow, helperClose } from "../../entities/profile/model/api";
 
 /**
- * Opens and closes the Shard Helper panel as pages come and go. Renders nothing;
+ * Opens and closes the Monet Helper panel as pages come and go. Renders nothing;
  * lives in the main window because the panel cannot watch for its own reason to
  * exist. Polls — the event is second-scale and the call reads a map in memory.
  */

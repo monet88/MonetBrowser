@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { AlertModal, Button } from "@proxyshard/shardx-ui-kit";
+import { AlertModal, Button } from "@monet/ui-kit";
 import { appResetPending, type ResetPending } from "../../../entities/settings";
 import { useT } from "../../../shared/i18n";
 import { titleBarOnMouseDown } from "../../../shared/lib/dragWindow";

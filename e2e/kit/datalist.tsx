@@ -4,7 +4,7 @@
 // /e2e/kit/datalist.html; never part of a build. Read by e2e/datalist.spec.ts.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { DataList } from "@proxyshard/shardx-ui-kit";
+import { DataList } from "@monet/ui-kit";
 import { useListLayout, type ListColumnDef } from "../../src/shared/ui/listHeader";
 import "../../src/app/styles/index.css";
 // The pinned parts' rules (`list-pin-*`), as the app loads them.
@@ -27,7 +27,7 @@ const selectable = !new URLSearchParams(location.search).has("noSelect");
 
 function Page() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const list = useListLayout({ storageKey: "shardx.test.datalist.layout", defs: DEFS, items: ROWS, selectable, selecting: selected.size > 0, tail: 40, actionsLabel: "Actions" });
+  const list = useListLayout({ storageKey: "monet.test.datalist.layout", defs: DEFS, items: ROWS, selectable, selecting: selected.size > 0, tail: 40, actionsLabel: "Actions" });
   return (
     <main className="flex h-screen w-[520px] bg-bg-weak-50 p-4 text-ui text-text-strong-950">
       <DataList<Row>

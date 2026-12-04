@@ -87,7 +87,7 @@ test.describe("on Windows", () => {
     const minimize = page.locator("[data-captions]").getByRole("button", { name: "Minimize" });
     expect(await minimize.evaluate((el) => !!el.closest("[inert]"))).toBe(false);
     await minimize.click();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __shardxMock: { windowCalls: string[] } }).__shardxMock.windowCalls))
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __monetMock: { windowCalls: string[] } }).__monetMock.windowCalls))
       .toContain("plugin:window|minimize");
   });
 });

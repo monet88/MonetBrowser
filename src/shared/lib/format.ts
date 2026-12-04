@@ -35,7 +35,7 @@ export const fmtCount = (n: number): string => nf().format(Number.isFinite(n) ? 
 export const fmtCompact = (n: number): string =>
   nf({ notation: "compact", maximumFractionDigits: 1 }).format(Number.isFinite(n) ? n : 0);
 
-/** Cents to "$12.50". ProxyShard bills in US dollars; "$" in both languages. */
+/** Cents to "$12.50". */
 export const fmtMoney = (cents: number): string =>
   nf({ style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" }).format((Number(cents) || 0) / 100);
 

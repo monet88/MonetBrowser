@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 pub enum BrowserEngine {
     Chromix,
     Chrome,
-    #[serde(rename = "shardx")]
-    ShardX,
 }
 
 impl Default for BrowserEngine {
@@ -17,15 +15,13 @@ impl Default for BrowserEngine {
 }
 
 impl BrowserEngine {
-    pub const ALL: [BrowserEngine; 3] = [
-        BrowserEngine::ShardX,
+    pub const ALL: [BrowserEngine; 2] = [
         BrowserEngine::Chromix,
         BrowserEngine::Chrome,
     ];
 
     pub const fn user_data_dir_name(self) -> &'static str {
         match self {
-            BrowserEngine::ShardX => "user-data",
             BrowserEngine::Chromix => "user-data-chromix",
             BrowserEngine::Chrome => "user-data-chrome",
         }
@@ -35,7 +31,6 @@ impl BrowserEngine {
         match self {
             BrowserEngine::Chromix => "Chromix",
             BrowserEngine::Chrome => "Google Chrome",
-            BrowserEngine::ShardX => "ShardX",
         }
     }
 }
@@ -52,20 +47,14 @@ pub struct ChromeValidation {
 pub struct EngineStatus {
     pub active_engine: BrowserEngine,
     pub default_engine: BrowserEngine,
-    pub chromix_default_build: bool,
     pub chromix_installed: bool,
     pub chromix_version: Option<String>,
-    pub shardx_installed: bool,
     pub detected_chrome_path: Option<String>,
     pub chrome_validation: Option<ChromeValidation>,
 }
 
 pub fn default_engine() -> BrowserEngine {
-    if cfg!(feature = "chromix-default") {
-        BrowserEngine::Chromix
-    } else {
-        BrowserEngine::ShardX
-    }
+    BrowserEngine::Chromix
 }
 
 pub fn active_engine() -> BrowserEngine {
@@ -93,7 +82,6 @@ pub fn engine_status() -> EngineStatus {
     let default = default_engine();
     let chromix_installed = crate::runtime::is_engine_installed(BrowserEngine::Chromix);
     let chromix_version = chromix_installed.then(|| crate::runtime::CHROMIX_VERSION.to_string());
-    let shardx_installed = crate::runtime::is_engine_installed(BrowserEngine::ShardX);
 
     let configured_chrome = {
         #[cfg(test)]
@@ -121,10 +109,8 @@ pub fn engine_status() -> EngineStatus {
     EngineStatus {
         active_engine: active,
         default_engine: default,
-        chromix_default_build: cfg!(feature = "chromix-default"),
         chromix_installed,
         chromix_version,
-        shardx_installed,
         detected_chrome_path,
         chrome_validation,
     }
@@ -253,7 +239,7 @@ fn is_rejected_engine_path(path: &Path) -> bool {
         .and_then(|n| n.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if fname.contains("shardx") || fname.contains("chromix") {
+    if fname.contains("monetbrowser") || fname.contains("chromix") {
         return true;
     }
     #[cfg(target_os = "macos")]
@@ -264,7 +250,7 @@ fn is_rejected_engine_path(path: &Path) -> bool {
                 .and_then(|n| n.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            if app_name.contains("shardx") || app_name.contains("chromix") {
+            if app_name.contains("monetbrowser") || app_name.contains("chromix") {
                 return true;
             }
         }
@@ -307,7 +293,7 @@ pub fn validate_chrome(path: &str) -> ChromeValidation {
     if is_rejected_engine_path(&pb) {
         return invalid_chrome(
             &normalized,
-            "The selected file belongs to ShardX or Chromix rather than Google Chrome.",
+            "The selected file belongs to Chromix or another managed engine rather than Google Chrome.",
         );
     }
 
@@ -393,7 +379,7 @@ fn validate_chrome_platform(pb: &Path, normalized: &str) -> ChromeValidation {
     if is_rejected_engine_path(&canon) {
         return invalid_chrome(
             normalized,
-            "The selected file belongs to ShardX or Chromix rather than Google Chrome.",
+            "The selected file belongs to Chromix or another managed engine rather than Google Chrome.",
         );
     }
     let file_name = pb
@@ -785,12 +771,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_engine_matches_feature_flag() {
-        if cfg!(feature = "chromix-default") {
-            assert_eq!(default_engine(), BrowserEngine::Chromix);
-        } else {
-            assert_eq!(default_engine(), BrowserEngine::ShardX);
-        }
+    fn default_engine_is_unconditionally_chromix() {
+        let _root = crate::store::test_root("engine-default");
+        assert_eq!(default_engine(), BrowserEngine::Chromix);
+        assert_eq!(BrowserEngine::default(), BrowserEngine::Chromix);
+        assert_eq!(BrowserEngine::ALL, [BrowserEngine::Chromix, BrowserEngine::Chrome]);
+        let status = serde_json::to_value(engine_status()).unwrap();
+        assert_eq!(status["default_engine"], "chromix");
     }
 
     #[test]
@@ -831,10 +818,10 @@ mod tests {
         assert!(!bad_name.valid);
         assert!(bad_name.error.unwrap().contains("Chromix"));
 
-        let shardx_named = dir.join("ShardX.exe");
-        std::fs::write(&shardx_named, b"MZ").unwrap();
-        let bad_shardx = validate_chrome(&shardx_named.to_string_lossy());
-        assert!(!bad_shardx.valid);
+        let monet_named = dir.join("monetbrowser.exe");
+        std::fs::write(&monet_named, b"MZ").unwrap();
+        let bad_monet = validate_chrome(&monet_named.to_string_lossy());
+        assert!(!bad_monet.valid);
 
         // Quoted paths strip matching quotes; parent dir containing "chromix" does not
         // falsely trigger the filename rejection (fails later on PE/magic check instead).
@@ -846,7 +833,7 @@ mod tests {
         assert!(!nested_res.valid);
         assert_eq!(nested_res.path, nested.to_string_lossy());
         assert!(
-            !nested_res.error.as_deref().unwrap_or("").contains("belongs to ShardX or Chromix"),
+            !nested_res.error.as_deref().unwrap_or("").contains("belongs to Chromix"),
             "{:?}",
             nested_res.error
         );
@@ -894,6 +881,6 @@ mod tests {
         assert!(is_google_chrome_pe_identity("Google LLC", "Google Chrome"));
         assert!(is_google_chrome_pe_identity("Google Inc.", "Google Chrome"));
         assert!(!is_google_chrome_pe_identity("The Chromium Authors", "Chromium"));
-        assert!(!is_google_chrome_pe_identity("ShardBrowser", "ShardX"));
+        assert!(!is_google_chrome_pe_identity("MonetBrowser", "Chromix"));
     }
 }

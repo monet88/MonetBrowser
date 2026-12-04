@@ -5,7 +5,7 @@ import { openSearch } from "./support/search";
 
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 const seedTags = (page: Page, value: unknown) => page.addInitScript((v) => {
-  if (localStorage.getItem("shardx.tags") === null) localStorage.setItem("shardx.tags", JSON.stringify(v));
+  if (localStorage.getItem("monet.tags") === null) localStorage.setItem("monet.tags", JSON.stringify(v));
 }, value);
 const TAGS = {
   version: 1,
@@ -31,7 +31,7 @@ test("the search finds profiles by tag name", async ({ page }) => {
 });
 
 test("a broken tags value means no tags, not a broken app", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.tags", "{not json"));
+  await page.addInitScript(() => localStorage.setItem("monet.tags", "{not json"));
   await openApp(page);
   await expect(row(page, "Sandbox")).toBeVisible();
   await expect(page.locator("[data-cell='tags'] [data-tag]")).toHaveCount(0);
@@ -45,15 +45,15 @@ test("tags an older build kept move to the backend once: the key goes, and a sec
   const moved = await storedTags(page);
   expect(moved.tags.map((t) => t.id)).toEqual(["t-warm", "t-vip"]);
   expect(moved.by_profile).toEqual(TAGS.byProfile);
-  expect(await page.evaluate(() => localStorage.getItem("shardx.tags"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("monet.tags"))).toBeNull();
   // The key back with other tags (an older build run since): handed over, ignored, gone.
-  await page.evaluate(() => localStorage.setItem("shardx.tags", JSON.stringify({
+  await page.evaluate(() => localStorage.setItem("monet.tags", JSON.stringify({
     version: 1, tags: [{ id: "t-old", name: "Old", color: "red" }], byProfile: { f62a9d43: ["t-old"] },
   })));
   await reloadApp(page);
   await expect(row(page, "Sandbox").locator("[data-cell='tags'] [data-tag]")).toHaveText(["Warm-up"]);
   expect(await storedTags(page)).toEqual(moved);
-  expect(await page.evaluate(() => localStorage.getItem("shardx.tags"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("monet.tags"))).toBeNull();
 });
 
 test("the profile form gives a new tag and takes one away, and Save writes them", async ({ page }) => {
@@ -223,7 +223,7 @@ test("the bulk bar's picker keeps its profiles until closed, and never reopens b
 });
 
 test("T on a selection scrolled out of view opens the picker in sight, and Esc gives the keys back to the list", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockProfiles: number }).__shardxMockProfiles = 80; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockProfiles: number }).__monetMockProfiles = 80; });
   await seedTags(page, TAGS);
   await openApp(page);
   await row(page, "Amazon US seller").locator("[data-cell='checkbox'] input").check({ force: true });

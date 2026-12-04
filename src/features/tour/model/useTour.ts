@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { prefersReducedMotion } from "@proxyshard/shardx-ui-kit";
+import { prefersReducedMotion } from "@monet/ui-kit";
 import { useNav } from "../../../shared/model/navigation";
 import { toast } from "../../../shared/model/toast";
 import { t } from "../../../shared/i18n";

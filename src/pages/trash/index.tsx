@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { Badge, Button, DataList, EmptyState, Tooltip } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, DataList, EmptyState, Tooltip } from "@monet/ui-kit";
 import { HeaderMenu, PageBody, PageHeader } from "../../widgets/PageHeader";
 import { TrashBulkBar } from "../../widgets/TrashBulkBar";
 import { useStoreChanged } from "../../shared/hooks/useStoreChanged";
@@ -41,7 +41,7 @@ function TrashFolder({ name }: { name: string }) {
 }
 
 // The columns size to their content and are the person's to size, move,
-// hide and sort, saved under `shardx.trash.layout` (owner: layouts persist).
+// hide and sort, saved under `monet.trash.layout` (owner: layouts persist).
 // Their minimums are the column tracks tuned at 1024 px:
 // Name 140, Folder 120, the date 104, its countdown badge beside Size 64, so
 // with the actions' 104 the list (718 px) fits the 740 px card in English,

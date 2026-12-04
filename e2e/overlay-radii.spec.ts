@@ -11,7 +11,7 @@ import { openApp, type Theme } from "./support/app";
 
 const seedTags = (page: Page) => page.addInitScript(() => {
   const ids = ["blue", "violet", "magenta", "red", "orange", "yellow", "green", "sky", "gray"];
-  localStorage.setItem("shardx.tags", JSON.stringify({
+  localStorage.setItem("monet.tags", JSON.stringify({
     version: 1,
     tags: ids.map((id) => ({ id: `t-${id}`, name: id, color: id === "gray" ? "blue" : id })),
     byProfile: {},
@@ -101,20 +101,6 @@ async function run(page: Page, theme: Theme) {
   const selectField = filtersMenu.getByRole("combobox", { name: "Tag", exact: true });
   await selectField.focus();
   assertConcentric(await cornerFacts(selectField), `${theme} Filters Tag values`);
-
-  // A searchable Select, which the Filters popover's Tag select was before
-  // F19 (Pair 24 review, Important 2): the residential generator's Country,
-  // searchable on every run (select.spec). Scoped to its own popup, a dialog
-  // named by the field.
-  await openApp(page, { section: "proxyshard", theme });
-  // The plan is the Residential tile's ghost menu (Residential as the third top tile).
-  await page.getByRole("button", { name: "Residential plan" }).click();
-  await page.getByRole("menuitemradio", { name: "Premium" }).click();
-  await page.getByRole("button", { name: "Generate proxies" }).click();
-  await page.getByRole("dialog", { name: "Generate Premium residential proxies" }).getByRole("combobox", { name: "Country", exact: true }).click();
-  const countryField = page.getByRole("dialog", { name: "Country", exact: true }).getByRole("combobox");
-  await countryField.focus();
-  assertConcentric(await cornerFacts(countryField), `${theme} residential Country select`);
 }
 
 test("overlay corners stay concentric with an embedded field, light theme", async ({ page }) => {

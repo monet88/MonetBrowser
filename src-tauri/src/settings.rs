@@ -6,11 +6,9 @@ use std::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Settings {
-    /// Absolute path to the ShardX executable (legacy ShardX mode only).
-    pub browser_path: Option<String>,
-    /// Computer-local browser engine selection ("chromix" | "chrome" | "shardx").
+    /// Computer-local browser engine selection ("chromix" | "chrome").
     /// Stored in `local_root()/engine.json`; never written to `settings.json`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_legacy_engine")]
     pub browser_engine: Option<crate::engine::BrowserEngine>,
     /// Computer-local path to Google Chrome executable when Chrome mode is selected.
     /// Stored in `local_root()/engine.json`; never written to `settings.json`.
@@ -40,14 +38,14 @@ pub struct Settings {
     #[serde(default)]
     pub change_ip_hotkey: Option<String>,
     /// "fingerprint" (use the screen from the bound fingerprint) or
-    /// "real" (let ShardX use the host's real screen).
+    /// "real" (let the browser use the host's real screen).
     #[serde(default)]
     pub screen_resolution_mode: Option<String>,
     /// Offer to fill fields a generated identity fits. Never applies to a
     /// synchronised launch — input is already mirrored there.
     #[serde(default = "default_true")]
     pub helper_enabled: bool,
-    /// Profile's camera is ShardX's rather than the machine's. On by default:
+    /// Profile's camera is the virtual camera rather than the machine's. On by default:
     /// the host's real camera contradicts the fingerprint and links profiles.
     #[serde(default = "default_true")]
     pub camera_enabled: bool,
@@ -115,7 +113,6 @@ static LOAD_ERROR: Mutex<Option<String>> = Mutex::new(None);
 /// The settings a fresh install starts with — the serde defaults, spelled out.
 fn defaults() -> Settings {
     Settings {
-        browser_path: None,
         browser_engine: None,
         chrome_path: None,
         theme: default_theme(),
@@ -176,9 +173,23 @@ pub fn engine_local_path() -> Result<std::path::PathBuf> {
     Ok(store::local_root()?.join("engine.json"))
 }
 
+fn deserialize_legacy_engine<'de, D>(
+    de: D,
+) -> std::result::Result<Option<crate::engine::BrowserEngine>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw: Option<String> = Option::deserialize(de)?;
+    Ok(match raw.as_deref() {
+        Some("chromix") => Some(crate::engine::BrowserEngine::Chromix),
+        Some("chrome") => Some(crate::engine::BrowserEngine::Chrome),
+        _ => None,
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct EngineLocalPrefs {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_legacy_engine")]
     browser_engine: Option<crate::engine::BrowserEngine>,
     #[serde(default)]
     chrome_path: Option<String>,
@@ -435,6 +446,21 @@ mod tests {
 
         let reloaded = load().unwrap();
         assert_eq!(reloaded.browser_engine, Some(BrowserEngine::Chrome));
+        assert_eq!(reloaded.chrome_path.as_deref(), Some("C:\\Chrome\\chrome.exe"));
+    }
+
+    #[test]
+    fn unknown_engine_falls_back_to_none_without_dropping_chrome_path() {
+        let _root = store::test_root("settings-unknown-engine");
+        let engine_path = engine_local_path().unwrap();
+        fs::create_dir_all(engine_path.parent().unwrap()).unwrap();
+        fs::write(
+            &engine_path,
+            r#"{"browser_engine":"legacy","chrome_path":"C:\\Chrome\\chrome.exe"}"#,
+        )
+        .unwrap();
+        let reloaded = load().unwrap();
+        assert_eq!(reloaded.browser_engine, None);
         assert_eq!(reloaded.chrome_path.as_deref(), Some("C:\\Chrome\\chrome.exe"));
     }
 }

@@ -4,9 +4,9 @@ import { openApp } from "./support/app";
 // SEC-01: after Regenerate token, a later save must not write the old signing
 // key back. The mock stores the key as the backend does: an incoming key
 // wins, a missing one keeps what is on disk.
-type Mock = { __shardxMock: { state: { settings: { api_secret: string } } }; __shardxMockSettingsSaves?: Record<string, unknown>[] };
-const secret = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.settings.api_secret);
-const lastSave = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMockSettingsSaves?.at(-1) ?? null);
+type Mock = { __monetMock: { state: { settings: { api_secret: string } } }; __monetMockSettingsSaves?: Record<string, unknown>[] };
+const secret = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.settings.api_secret);
+const lastSave = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMockSettingsSaves?.at(-1) ?? null);
 const tab = (page: Page, name: string) => page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name });
 
 test("a save after Regenerate token keeps the new signing key", async ({ page }) => {
@@ -34,9 +34,9 @@ test("the settings form never sends the signing key", async ({ page }) => {
   expect(Object.keys((await lastSave(page)) ?? {})).not.toContain("api_secret");
 });
 
-type Api = { __shardxMock: { state: { api: { token: string } } }; __shardxMockClipboard?: string };
-const token = (page: Page) => page.evaluate(() => (window as unknown as Api).__shardxMock.state.api.token);
-const clipboard = (page: Page) => page.evaluate(() => (window as unknown as Api).__shardxMockClipboard ?? "");
+type Api = { __monetMock: { state: { api: { token: string } } }; __monetMockClipboard?: string };
+const token = (page: Page) => page.evaluate(() => (window as unknown as Api).__monetMock.state.api.token);
+const clipboard = (page: Page) => page.evaluate(() => (window as unknown as Api).__monetMockClipboard ?? "");
 
 test("WRITE-23: Regenerate token asks first and says what breaks", async ({ page }) => {
   await openApp(page, { section: "settings" });
@@ -71,7 +71,7 @@ test("SEC-11: something copied since stays on the clipboard", async ({ page }) =
   await openApp(page, { section: "settings" });
   await tab(page, "API & MCP").click();
   await page.getByRole("button", { name: "Copy" }).nth(1).click();
-  await page.evaluate(() => { (window as unknown as Api).__shardxMockClipboard = "my own text"; });
+  await page.evaluate(() => { (window as unknown as Api).__monetMockClipboard = "my own text"; });
   await page.clock.fastForward("01:01");
   await page.waitForTimeout(500);
   expect(await clipboard(page)).toBe("my own text");

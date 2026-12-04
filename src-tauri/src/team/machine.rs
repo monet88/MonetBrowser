@@ -13,7 +13,7 @@ pub fn key() -> Option<String> {
         return None;
     }
     use sha2::{Digest, Sha256};
-    let d = Sha256::digest(format!("shardx-device:{raw}").as_bytes());
+    let d = Sha256::digest(format!("monet-device:{raw}").as_bytes());
     Some(d.iter().take(16).map(|b| format!("{b:02x}")).collect())
 }
 

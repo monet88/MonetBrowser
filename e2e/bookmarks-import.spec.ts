@@ -9,7 +9,7 @@ import { pickOption } from "./support/select";
 // empty address (skipped), GitHub twice in Work (one repeat) and once in Other
 // bookmarks (its own), and pixelscan.net on the bar, where the seed has it.
 type Bm = { id: string; title: string; url: string; folder: string; root?: string; path?: string[] };
-type Mock = { __shardxMock: { state: { bookmarks: Bm[] }; calls: Record<string, number> } };
+type Mock = { __monetMock: { state: { bookmarks: Bm[] }; calls: Record<string, number> } };
 
 // Read from the repo root, where Playwright runs.
 const SAMPLE = resolve("e2e/fixtures/chrome/Bookmarks");
@@ -25,7 +25,7 @@ const NEW_IN_ORDER: [string, string, string, string[]][] = [
   ["pixelscan", "https://pixelscan.net/", "other", []],
 ];
 
-const bookmarks = (page: Page) => page.evaluate(() => (window as unknown as Mock).__shardxMock.state.bookmarks);
+const bookmarks = (page: Page) => page.evaluate(() => (window as unknown as Mock).__monetMock.state.bookmarks);
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Import from Chrome" });
 
 /** Import from Chrome in the header, answering the file picker with `file`. */
@@ -96,7 +96,7 @@ test("a file that is not Chrome's says so in the dialog, and another can be pick
   await (await chooser).setFiles(SAMPLE);
   await expect(d.locator("[data-import-summary]")).toHaveText("Found 11 bookmarks in “Bookmarks”. 1 is already here, in the same folder.");
   await expect(d.getByRole("button", { name: "Import 8 bookmarks" })).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as Mock).__shardxMock.calls.bookmark_save ?? 0)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as Mock).__monetMock.calls.bookmark_save ?? 0)).toBe(0);
 });
 
 test("a save the team refuses stops the import and says why, in place", async ({ page }) => {
@@ -105,7 +105,7 @@ test("a save the team refuses stops the import and says why, in place", async ({
   await startImport(page, SAMPLE);
   const d = dialog(page);
   // A member without Create in a team: the backend's own words.
-  await page.evaluate(() => Object.assign(window, { __shardxMockFailWith: { bookmark_save: "not allowed in this team: needs create on the team" } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockFailWith: { bookmark_save: "not allowed in this team: needs create on the team" } }));
   await d.getByRole("button", { name: "Import 8 bookmarks" }).click();
   await expect(d.getByRole("alert")).toHaveText("Nothing was imported. Your rights in this team don’t let you add bookmarks: ask the team’s admin.");
   await expect(d).toHaveAttribute("data-state", "open");
@@ -117,7 +117,7 @@ test("a save the team refuses stops the import and says why, in place", async ({
 });
 
 test("the empty page offers the import too", async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { __shardxMockEmpty: true }));
+  await page.addInitScript(() => Object.assign(window, { __monetMockEmpty: true }));
   await openApp(page, { section: "bookmarks" });
   const empty = page.locator("main [data-empty-state]");
   await startImport(page, SAMPLE, empty);
@@ -134,7 +134,7 @@ test("a press outside the dialog stops the import, which stays open to go on", a
   const before = await bookmarks(page);
   await startImport(page, SAMPLE);
   const d = dialog(page);
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: { bookmark_save: 400 } }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: { bookmark_save: 400 } }));
   await d.getByRole("button", { name: "Import 8 bookmarks" }).click();
   await expect(d.locator("[data-import-progress]")).toContainText("Imported 1 of 8");
   // A press on the backdrop, as Esc and Stop: the import stops, the dialog stays.
@@ -145,7 +145,7 @@ test("a press outside the dialog stops the import, which stays open to go on", a
   expect(await d.getByRole("status").textContent()).toBe(`Stopped after ${done} of 8.`);
   await expect(page.locator("[data-toast]")).toHaveCount(0);
   // The rest, from where it stopped.
-  await page.evaluate(() => Object.assign(window, { __shardxMockSlow: {} }));
+  await page.evaluate(() => Object.assign(window, { __monetMockSlow: {} }));
   await d.getByRole("button", { name: `Import ${8 - done} bookmarks` }).click();
   await expect(d).toHaveCount(0);
   await expect(page.locator("[data-toast]").getByText(`Imported ${8 - done} bookmarks`, { exact: true })).toBeVisible();

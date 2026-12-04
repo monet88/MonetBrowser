@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
-import { Badge, Button, Card, Modal, cn, prefersReducedMotion, springTiming, trackMotion } from "@proxyshard/shardx-ui-kit";
+import { Badge, Button, Card, Modal, cn, prefersReducedMotion, springTiming, trackMotion } from "@monet/ui-kit";
 import { ChevronRightIcon, LockedIcon, StarOutlineIcon } from "../../shared/icons";
 import { SelectField } from "../../shared/ui/SelectField";
 import { useWhatsNew } from "../../shared/model/whatsNew";
@@ -9,7 +9,6 @@ import { takeTheTour } from "../../features/tour";
 import { askLauncherUpdate } from "../../features/launcher-update";
 import { useOnboarding } from "../../features/onboarding";
 import type { RtUpdate } from "../../shared/types";
-import { withUtm } from "../../shared/lib/utils";
 import { fmtCount } from "../../shared/lib/format";
 import { useLang, useT } from "../../shared/i18n";
 import data from "./patchlog.json";
@@ -148,7 +147,7 @@ function LockNotice() {
           size="2xsmall"
           variant="neutral"
           mode="stroke"
-          onClick={() => openUrl(withUtm(data.repoUrl)).catch(() => {})}
+          onClick={() => openUrl(data.repoUrl).catch(() => {})}
         >
           <span className="mr-1.5 inline-grid place-items-center align-middle">
             <StarOutlineIcon className="size-3.5" />

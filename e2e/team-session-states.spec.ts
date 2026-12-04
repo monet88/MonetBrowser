@@ -9,7 +9,7 @@ import { ADMIN_INVITE, MEMBER_INVITE, joinTeam, menu, space, toast } from "./sup
 type Outcome = "saved" | "stale" | "not_saved" | "discarded" | "kept";
 type Scope = { kind: "team" } | { kind: "folder"; name: string } | { kind: "profile"; id: string };
 type M = {
-  __shardxMock: {
+  __monetMock: {
     epoch: number;
     emit: (e: string, p?: unknown) => void;
     save: () => void;
@@ -23,25 +23,25 @@ type M = {
     teamSessionEnds: (id: string, outcome: Outcome, why?: string, unsent?: boolean) => void;
     teamSessionResends: (id: string, why?: string) => void;
   };
-  __shardxMockStartPayloads?: { id: string; extensions: string[]; bookmarks: string[] }[];
+  __monetMockStartPayloads?: { id: string; extensions: string[]; bookmarks: string[] }[];
   __TAURI_INTERNALS__: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
 };
 
 const BUSY = "It’s still opening or being saved here. Start it again in a moment.";
 const peek = (page: Page) => page.locator("aside[data-peek]");
 const status = (page: Page, name: string) => row(page, name).locator("[data-cell='status']");
-const requestQuit = (page: Page) => page.evaluate(() => (window as unknown as M).__shardxMock.emit("app://quit-requested"));
-const question = (page: Page) => page.getByRole("dialog", { name: "Quit ShardBrowser?" });
+const requestQuit = (page: Page) => page.evaluate(() => (window as unknown as M).__monetMock.emit("app://quit-requested"));
+const question = (page: Page) => page.getByRole("dialog", { name: "Quit MonetBrowser?" });
 /** A command sent straight to the mock's backend: "done", or its refusal as text. */
 const call = (page: Page, cmd: string, args: Record<string, unknown>) =>
   page.evaluate(([c, a]) => {
     const w = window as unknown as M;
-    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__shardxMock.epoch }).then(() => "done", (e) => String(e));
+    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__monetMock.epoch }).then(() => "done", (e) => String(e));
   }, [cmd, args] as const);
-const resends = (page: Page, id: string) => page.evaluate((i) => (window as unknown as M).__shardxMock.teamSessionResends(i), id);
+const resends = (page: Page, id: string) => page.evaluate((i) => (window as unknown as M).__monetMock.teamSessionResends(i), id);
 const ends = (page: Page, id: string, outcome: Outcome, why?: string, unsent?: boolean) =>
-  page.evaluate(([i, o, w, u]) => (window as unknown as M).__shardxMock.teamSessionEnds(i as string, o as Outcome, w as string | undefined, u as boolean | undefined), [id, outcome, why, unsent] as const);
-const warn = (page: Page, text: string) => page.evaluate((t) => (window as unknown as M).__shardxMock.emit("launcher-warning", t), text);
+  page.evaluate(([i, o, w, u]) => (window as unknown as M).__monetMock.teamSessionEnds(i as string, o as Outcome, w as string | undefined, u as boolean | undefined), [id, outcome, why, unsent] as const);
+const warn = (page: Page, text: string) => page.evaluate((t) => (window as unknown as M).__monetMock.emit("launcher-warning", t), text);
 
 async function inAdsTeam(page: Page, running: string[] = []) {
   await openApp(page);
@@ -84,7 +84,7 @@ test("a closed profile whose session is sent again says Saving…, waits to star
 });
 
 test("a Stop whose save takes a while shows Saving… until it is in", async ({ page }) => {
-  await page.addInitScript(() => { (window as unknown as { __shardxMockSessionSaveMs?: number }).__shardxMockSessionSaveMs = 2500; });
+  await page.addInitScript(() => { (window as unknown as { __monetMockSessionSaveMs?: number }).__monetMockSessionSaveMs = 2500; });
   await inAdsTeam(page, ["tp-ads-2"]);
   const fb = row(page, "FB Ads 02");
   await expect(status(page, "FB Ads 02")).toContainText("Running");
@@ -92,7 +92,7 @@ test("a Stop whose save takes a while shows Saving… until it is in", async ({ 
   await fb.getByRole("button", { name: "Stop" }).click();
   await expect(status(page, "FB Ads 02")).toContainText("Saving…");
   await expect(status(page, "FB Ads 02")).not.toContainText("Saving…");
-  expect(await page.evaluate(() => Object.keys((window as unknown as { __shardxMock: { state: { saving?: object } } }).__shardxMock.state.saving ?? {}))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys((window as unknown as { __monetMock: { state: { saving?: object } } }).__monetMock.state.saving ?? {}))).toEqual([]);
 });
 
 test("a switch of spaces with a team profile running never says it is saving", async ({ page }) => {
@@ -117,7 +117,7 @@ test("a session kept here for the next start says so in its own words", async ({
   await inAdsTeam(page, ["tp-ads-3"]);
   await ends(page, "tp-ads-3", "not_saved", "the team server did not take it in time", true);
   const kept = toast(page, "“Google Ads 01” is saved on this computer");
-  await expect(kept).toContainText("It goes to the team when ShardBrowser starts next.");
+  await expect(kept).toContainText("It goes to the team when MonetBrowser starts next.");
   await expect(toast(page, "wasn’t saved to the team")).toHaveCount(0);
 });
 
@@ -132,12 +132,12 @@ test("the clock and missing extensions warnings are said in words", async ({ pag
 });
 
 test("in Russian the new team warnings read as Russian", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "ru"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "ru"));
   await openApp(page);
   await warn(page, "FB Ads 02 started without 2 of its extensions: the team server did not give them to this launcher.");
   await expect(toast(page, "«FB Ads 02» запущен без 2 расширений")).toContainText("Сервер команды не передал их на этот компьютер.");
   await warn(page, "FB Ads 01 closed, and its session was not saved to the team: the team server did not take it in time; it is kept on this computer and sent when the launcher starts next");
-  await expect(toast(page, "«FB Ads 01» сохранён на этом компьютере")).toContainText("Он уйдёт в команду при следующем запуске ShardBrowser.");
+  await expect(toast(page, "«FB Ads 01» сохранён на этом компьютере")).toContainText("Он уйдёт в команду при следующем запуске MonetBrowser.");
 });
 
 test("a second start of a personal profile while one is under way is refused in words", async ({ page }) => {
@@ -155,7 +155,7 @@ test("a member with rights on a folder only gets the team's bookmarks and the pr
   await joinTeam(page, MEMBER_INVITE);
   await expect(space(page)).toHaveText("Shops team");
   await page.evaluate(() => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     m.teamGrants([{ scope: { kind: "folder", name: "Shops" }, action: "see", allow: true }, { scope: { kind: "folder", name: "Shops" }, action: "start", allow: true }]);
     m.state.bookmarks.push({ id: "bm-team", title: "Orders", url: "https://example.com/orders", folder: "" });
     m.state.extensions.push({ id: "ext-a", name: "Wallet", version: "1.0.0", description: "", icon: "", path: "/x/ext-a", size_bytes: 1, added_at: "@0" });
@@ -172,16 +172,16 @@ test("a member with rights on a folder only gets the team's bookmarks and the pr
   await expect(peek(page).locator("[data-property='extensions']")).toContainText("2 team extensions");
   await shop.hover();
   await shop.getByRole("button", { name: "Start" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as M).__shardxMockStartPayloads?.at(-1)))
+  await expect.poll(() => page.evaluate(() => (window as unknown as M).__monetMockStartPayloads?.at(-1)))
     .toEqual({ id: "tp-shop-1", extensions: ["ext-a", "ext-b"], bookmarks: ["bm-team"] });
 });
 
-const saving = (page: Page) => page.evaluate(() => Object.keys((window as unknown as M).__shardxMock.state.saving ?? {}));
+const saving = (page: Page) => page.evaluate(() => Object.keys((window as unknown as M).__monetMock.state.saving ?? {}));
 
 test("a start that finds a session kept here unsent sends it first: Saving…, then Start is back", async ({ page }) => {
   await inAdsTeam(page, ["tp-ads-3"]);
   await ends(page, "tp-ads-3", "not_saved", "the team server did not take it in time", true);
-  await page.evaluate(() => { (window as unknown as { __shardxMockSessionSaveMs?: number }).__shardxMockSessionSaveMs = 2500; });
+  await page.evaluate(() => { (window as unknown as { __monetMockSessionSaveMs?: number }).__monetMockSessionSaveMs = 2500; });
   const google = row(page, "Google Ads 01");
   await google.hover();
   await google.getByRole("button", { name: "Start" }).click();
@@ -200,9 +200,9 @@ test("a start that finds a session kept here unsent sends it first: Saving…, t
 
 test("only a team or synced profile is saving after Stop; a synced one says it goes to the sync server", async ({ page }) => {
   await page.addInitScript(() => {
-    const w = window as unknown as { __shardxMockSync?: string; __shardxMockSessionSaveMs?: number };
-    w.__shardxMockSync = "connected";
-    w.__shardxMockSessionSaveMs = 1500;
+    const w = window as unknown as { __monetMockSync?: string; __monetMockSessionSaveMs?: number };
+    w.__monetMockSync = "connected";
+    w.__monetMockSessionSaveMs = 1500;
   });
   await openApp(page);
   // Amazon US seller and eBay DE buyer run here (seeded); only Amazon US seller syncs.
@@ -238,7 +238,7 @@ test("the palette's Start follows a save that ends while it is open", async ({ p
   const start = palette.getByRole("option", { name: /^Start/ }).first();
   await expect(start).toHaveAttribute("aria-disabled", "true");
   // Sent, and off the open list at the next read: no event and no list read move the palette.
-  await page.evaluate(() => { delete (window as unknown as M).__shardxMock.state.saving!["tp-ads-1"]; });
+  await page.evaluate(() => { delete (window as unknown as M).__monetMock.state.saving!["tp-ads-1"]; });
   await expect(start).not.toHaveAttribute("aria-disabled", "true", { timeout: 10_000 });
 });
 
@@ -247,7 +247,7 @@ test("Peek counts a team profile's extensions the member's list does not show as
   await joinTeam(page, MEMBER_INVITE);
   await expect(space(page)).toHaveText("Shops team");
   await page.evaluate(() => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     m.teamGrants([{ scope: { kind: "team" }, action: "see", allow: true }]);
     for (const id of ["ext-a", "ext-b", "ext-c"]) m.state.extensions.push({ id, name: id, version: "1.0.0", description: "", icon: "", path: `/x/${id}`, size_bytes: 1, added_at: "@0" });
     m.state.profiles["tp-shop-1"]._meta.extensions = ["ext-x", "ext-y"];
@@ -260,7 +260,7 @@ test("Peek counts a team profile's extensions the member's list does not show as
   // Not "2 of N": neither is among the ones the list shows.
   await expect(peek(page).locator("[data-property='extensions']")).toContainText("2 team extensions");
   await page.evaluate(() => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     m.state.profiles["tp-shop-1"]._meta.extensions = ["ext-a"];
     m.save();
     m.emit("store-changed", "profiles");

@@ -55,9 +55,8 @@ export function ProfilesPage() {
     return !!team && (!team.admin || (!!st && st.state !== "ready" && !st.synced_at));
   });
   const showSetup = setup.active && status === "ready" && !loading && !teamWaits;
-  // The problem cards read the proxies' last tests, the timezones those
-  // judge and the ProxyShard plans: once per app session, when this page
-  // first opens.
+  // The problem cards read the proxies' last tests and the timezones those
+  // judge: once per app session, when this page first opens.
   useEffect(() => { loadSignalSources(); }, []);
   // The list's row (its column and Peek): the overview sizes to it (below).
   const listRow = useRef<HTMLDivElement>(null);

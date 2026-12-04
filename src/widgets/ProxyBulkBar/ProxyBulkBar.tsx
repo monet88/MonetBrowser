@@ -1,4 +1,4 @@
-import { IconButton, useLatched } from "@proxyshard/shardx-ui-kit";
+import { IconButton, useLatched } from "@monet/ui-kit";
 import { CloseIcon } from "../../shared/icons";
 import { useProxy, useSelectedVisibleProxies } from "../../entities/proxy";
 import { useT } from "../../shared/i18n";

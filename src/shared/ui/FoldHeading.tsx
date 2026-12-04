@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@proxyshard/shardx-ui-kit";
+import { cn } from "@monet/ui-kit";
 import { ChevronRightIcon } from "../icons";
 
 /// A section heading that folds what it heads: the small muted section label

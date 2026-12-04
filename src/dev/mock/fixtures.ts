@@ -17,7 +17,6 @@ import type { Bookmark } from "../../entities/bookmark/model/types";
 import type { TrashEntry } from "../../entities/trash/model/types";
 import type { Settings, ApiInfo } from "../../entities/settings/model/types";
 import type { ModuleInfo, Project } from "../../entities/automation/model/types";
-import type { PsOrder, PsProduct, PsActiveProxy } from "../../entities/proxyshard/model/types";
 
 /** Bump when the seed changes shape so stale localStorage state is dropped. */
 export const SEED_VERSION = 7;
@@ -78,7 +77,7 @@ export function mockLock(password: string, salt = Math.random().toString(36).sli
   return { v: 1, kdf: { alg: "argon2id", m_kib: 65536, t: 3, p: 1, salt }, key: `mock:${mockHash(`${salt}\n${password}`)}` };
 }
 
-/** The password of the protected profile `__shardxMockLocked` seeds (e2e/profile-password.spec.ts). */
+/** The password of the protected profile `__monetMockLocked` seeds (e2e/profile-password.spec.ts). */
 export const MOCK_LOCKED_PASSWORD = "vault-pass-1";
 
 export type MockTags = { tags: { id: string; name: string; color: string }[]; by_profile: Record<string, string[]> };
@@ -108,8 +107,6 @@ export type MockState = {
   /** As settings.json holds it: the API signing key too (backend B3). */
   settings: Settings & { api_secret: string };
   api: ApiInfo;
-  psKey: string;
-  psOrders: PsOrder[];
   /** As tags.rs keeps them; absent until the first write or import. */
   tags?: MockTags;
   /** As folders.rs keeps them; absent until the first write or import. */
@@ -128,8 +125,6 @@ export type MockState = {
   spaceData?: Record<string, SpaceData>;
   /** Personal sync and what its servers keep (syncServer.ts). */
   sync?: MockSync;
-  /** The wallet in cents once a purchase has charged it; absent: PS_ME's. */
-  psBalance?: number;
   automation: Project[];
   modules: ModuleInfo[];
   /** profile id -> pid + wall-clock start; `cdp` when started with automation (a run, the studio). */
@@ -335,11 +330,11 @@ function metaOpen(p: StoredProfile, ua: string, sync: ProfileSync | undefined): 
 // Hosts are .example names and documentation-range addresses (RFC 5737), and
 // every secret is plainly fake (SEC-16).
 const PROXIES: ProxyEntry[] = [
-  { id: "px-us-1", name: "ProxyShard resi US", kind: "socks5", host: "relay-eu.shardx.example", port: 1080, username: "plan-premium_country-us_session-a1f9", password: "mock-pass-1", country: "US", notes: "Sticky session, premium tier" },
+  { id: "px-us-1", name: "Residential US", kind: "socks5", host: "relay-eu.monet.example", port: 1080, username: "plan-premium_country-us_session-a1f9", password: "mock-pass-1", country: "US", notes: "Sticky session, premium tier" },
   { id: "px-us-2", name: "DC New York", kind: "socks5", host: "203.0.113.18", port: 1080, username: "shard", password: "mock-pass-2", country: "US", notes: "" },
   { id: "px-de-1", name: "ISP Frankfurt", kind: "http", host: "198.51.100.7", port: 8080, username: "shard", password: "mock-pass-3", country: "DE", notes: "Unlimited ISP" },
   { id: "px-jp-1", name: "DC Tokyo", kind: "socks5", host: "203.0.113.90", port: 1080, username: "shard", password: "mock-pass-4", country: "JP", notes: "" },
-  { id: "px-mobile-1", name: "Mobile UK EE", kind: "socks5", host: "relay-ru.shardx.example", port: 1080, username: "plan-mobile_country-gb_session-77c0", password: "mock-pass-5", country: "GB", notes: "Rotates every 10 min" },
+  { id: "px-mobile-1", name: "Mobile UK EE", kind: "socks5", host: "relay-ru.monet.example", port: 1080, username: "plan-mobile_country-gb_session-77c0", password: "mock-pass-5", country: "GB", notes: "Rotates every 10 min" },
   { id: "px-dead", name: "Old datacenter (expired)", kind: "https", host: "192.0.2.66", port: 443, username: "", password: "", country: "NL", notes: "Order lapsed 2 weeks ago" },
   // Never tested (e2e/status-dots.spec.ts): no entry in the snapshot loop
   // below, so `proxyStatus` sees no history at all — the one seed proxy
@@ -371,8 +366,8 @@ function snapshot(p: ProxyEntry, minutesAgo: number, ok = true): ProxyTestSnapsh
     latitude: ok ? g[5] : 0,
     longitude: ok ? g[6] : 0,
     tcp_ms: ok ? 38 + base * 2 : null,
-    udp_ms: ok && p.kind === "socks5" && /proxyshard|shardx\./.test(p.host) ? 52 + base * 2 : null,
-    udp_error: ok && !(p.kind === "socks5" && /proxyshard|shardx\./.test(p.host)) ? "SOCKS5 UDP ASSOCIATE refused" : null,
+    udp_ms: ok && p.kind === "socks5" && /monet\./.test(p.host) ? 52 + base * 2 : null,
+    udp_error: ok && !(p.kind === "socks5" && /monet\./.test(p.host)) ? "SOCKS5 UDP ASSOCIATE refused" : null,
     geo_error: ok ? null : "connect timed out after 8000 ms",
     provider: "ip-api.com",
   };
@@ -381,9 +376,9 @@ function snapshot(p: ProxyEntry, minutesAgo: number, ok = true): ProxyTestSnapsh
 // ---- Library ----------------------------------------------------------------
 
 const EXTENSIONS: ExtensionEntry[] = [
-  { id: "ublock", name: "uBlock Origin Lite", version: "2025.1.14.1103", description: "An efficient content blocker. Easy on CPU and memory.", icon: "", path: "/Users/you/Library/Application Support/ShardX/extensions/ublock", size_bytes: 3_412_990, added_at: `@${unix(30)}`, source: { kind: "webstore", id: "ddkjiahejlhfcafbddmgiahcphecmpfh" } },
-  { id: "cookie-editor", name: "Cookie-Editor", version: "1.13.0", description: "Simple yet powerful Cookie Editor. Create, edit and delete cookies without leaving your tab.", icon: "", path: "/Users/you/Library/Application Support/ShardX/extensions/cookie-editor", size_bytes: 612_400, added_at: `@${unix(14)}`, source: { kind: "webstore", id: "hlkenndednhfkekhgcdicdfddnkalmdm" } },
-  { id: "metamask", name: "MetaMask", version: "12.9.3", description: "An Ethereum Wallet in your Browser.", icon: "", path: "/Users/you/Library/Application Support/ShardX/extensions/metamask", size_bytes: 41_320_112, added_at: `@${unix(6)}` },
+  { id: "ublock", name: "uBlock Origin Lite", version: "2025.1.14.1103", description: "An efficient content blocker. Easy on CPU and memory.", icon: "", path: "/Users/you/Library/Application Support/monetbrowser/extensions/ublock", size_bytes: 3_412_990, added_at: `@${unix(30)}`, source: { kind: "webstore", id: "ddkjiahejlhfcafbddmgiahcphecmpfh" } },
+  { id: "cookie-editor", name: "Cookie-Editor", version: "1.13.0", description: "Simple yet powerful Cookie Editor. Create, edit and delete cookies without leaving your tab.", icon: "", path: "/Users/you/Library/Application Support/monetbrowser/extensions/cookie-editor", size_bytes: 612_400, added_at: `@${unix(14)}`, source: { kind: "webstore", id: "hlkenndednhfkekhgcdicdfddnkalmdm" } },
+  { id: "metamask", name: "MetaMask", version: "12.9.3", description: "An Ethereum Wallet in your Browser.", icon: "", path: "/Users/you/Library/Application Support/monetbrowser/extensions/metamask", size_bytes: 41_320_112, added_at: `@${unix(6)}` },
 ];
 
 const BOOKMARKS: Bookmark[] = [
@@ -398,119 +393,6 @@ const BOOKMARKS: Bookmark[] = [
 const TRASH: TrashEntry[] = [
   { id: "t-1", name: "Amazon UK old", folder: "Shops", deleted_at: unix(4), expires_at: unix(-3), size_bytes: 188_500_000 },
   { id: "t-2", name: "Test profile 3", folder: "", deleted_at: unix(6), expires_at: unix(-1), size_bytes: 12_100_000 },
-];
-
-// ---- ProxyShard -------------------------------------------------------------
-
-/** wallet_balance is in cents, as user-api returns it (fmtMoney divides). */
-export const PS_ME = { email: "you@example.com", active_orders: 3, wallet_balance: 12840 };
-
-const PS_ORDERS: PsOrder[] = [
-  { order_id: 41822, product_name: "Residential Premium", cycle_name: "monthly", expires_at: iso(-19), auto_renewal: true, tag: "main" },
-  { order_id: 41390, product_name: "Datacenter USA", cycle_name: "monthly", expires_at: iso(-8), auto_renewal: false, tag: "dc-ny" },
-  { order_id: 40977, product_name: "ISP Germany", cycle_name: "monthly", expires_at: iso(-2), auto_renewal: true, tag: null },
-  { order_id: 39105, product_name: "Datacenter Netherlands", cycle_name: "monthly", expires_at: iso(14), auto_renewal: false, tag: "old" },
-];
-
-export const PS_PRODUCTS: PsProduct[] = [
-  { name: "Residential Premium", description: "Real ISP residential IPs, sticky or rotating", location: null, cycles: ["monthly"] },
-  { name: "Residential Standart", description: "Shared residential pool, pay per GB", location: null, cycles: ["monthly"] },
-  { name: "Residential Unlimited", description: "Unmetered residential bandwidth", location: null, cycles: ["monthly"] },
-  { name: "Datacenter USA", location: "US", cycles: ["monthly", "quarterly"] },
-  { name: "Datacenter Germany", location: "DE", cycles: ["monthly", "quarterly"] },
-  { name: "Datacenter Netherlands", location: "NL", cycles: ["monthly", "quarterly"] },
-  { name: "Datacenter Japan", location: "JP", cycles: ["monthly"] },
-  { name: "ISP Germany", location: "DE", cycles: ["monthly"] },
-  { name: "ISP USA", location: "US", cycles: ["monthly"] },
-  { name: "Mobile UK", location: "GB", cycles: ["monthly"] },
-];
-
-export const PS_AVAILABLE = [
-  { country: "US", product: "datacenter", amount: 412 },
-  { country: "DE", product: "datacenter", amount: 96 },
-  { country: "NL", product: "datacenter", amount: 220 },
-  { country: "JP", product: "datacenter", amount: 18 },
-  { country: "DE", product: "isp", amount: 31 },
-  { country: "US", product: "isp", amount: 74 },
-];
-
-export const PS_ACTIVE: Record<number, PsActiveProxy[]> = {
-  41390: [
-    { ip: "203.0.113.18", username: "shard", password: "mock-pass-2", http_port: 8080, socks_port: 1080, until: iso(-8), status: "active", signature: "win11" },
-    { ip: "203.0.113.19", username: "shard", password: "mock-pass-2", http_port: 8080, socks_port: 1080, until: iso(-8), status: "active", signature: null },
-    { ip: "203.0.113.20", username: "shard", password: "mock-pass-2", http_port: 8080, socks_port: 1080, until: iso(-8), status: "active", signature: "macos" },
-  ],
-  40977: [
-    { ip: "198.51.100.7", username: "shard", password: "mock-pass-3", http_port: 8080, socks_port: 1080, until: iso(-2), status: "active", signature: "win10" },
-  ],
-  39105: [
-    { ip: "192.0.2.66", username: "shard", password: "", http_port: 8080, socks_port: 1080, until: iso(14), status: "expired", signature: null },
-  ],
-};
-
-const GB = 1024 ** 3;
-/** In bytes, as fmtBytes reads them, until the backend confirms the unit (backend B17). */
-export const PS_TRAFFIC: Record<string, { data: number; data_remain: number; data_spent: number; proxy_password: string }> = {
-  premium: { data: 50 * GB, data_remain: 31.6 * GB, data_spent: 18.4 * GB, proxy_password: "mock-pass-1" },
-  standart: { data: 20 * GB, data_remain: 13.2 * GB, data_spent: 6.8 * GB, proxy_password: "mock-pass-6" },
-  unlimited: { data: 0, data_remain: 0, data_spent: 0, proxy_password: "" },
-};
-
-/** Usage history for `ps_usage` (backend B40), made up but steady: the same
- *  numbers for the same clock, so screenshots hold. The premium plan and the
- *  Datacenter USA order have history; ISP Germany has none, so its card
- *  shows the No data ghost, as an order the backend has no numbers for. */
-const USAGE_RANGES: Record<string, { step: number; n: number }> = {
-  "24h": { step: 3_600_000, n: 24 },
-  "7d": { step: 6 * 3_600_000, n: 28 },
-  "30d": { step: 86_400_000, n: 30 },
-};
-/** A steady wobble around 1 for bucket i: two waves and a little noise. */
-const wobble = (i: number, seed: number) => {
-  const noise = Math.abs(Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453) % 1;
-  return Math.max(0.15, 1 + 0.35 * Math.sin(i * 0.9 + seed) + 0.25 * Math.sin(i * 0.37 + seed * 2) + 0.5 * (noise - 0.5));
-};
-export function psUsage(range: string) {
-  const { step, n } = USAGE_RANGES[range] ?? USAGE_RANGES["7d"];
-  const from = Math.floor(Date.now() / step) * step - (n - 1) * step;
-  const perDay = step / 86_400_000;
-  const series = (dailyBase: number, seed: number, prevShare: number, round = false) => {
-    const points = Array.from({ length: n }, (_, i) => {
-      const v = dailyBase * perDay * wobble(i, seed);
-      return round ? Math.round(v) : v;
-    });
-    const total = points.reduce((a, b) => a + b, 0);
-    return { points, previous: round ? Math.round(total * prevShare) : total * prevShare };
-  };
-  const requests = series(7000, 3, 1.03, true);
-  const failed = series(26, 7, 1.18, true);
-  return {
-    from,
-    step,
-    traffic: { premium: series(1.67 * GB, 1, 0.85) },
-    requests,
-    failed,
-  };
-}
-
-export const PS_COUNTRIES = [
-  { code: "US", name: "United States" }, { code: "GB", name: "United Kingdom" }, { code: "DE", name: "Germany" },
-  { code: "FR", name: "France" }, { code: "NL", name: "Netherlands" }, { code: "JP", name: "Japan" },
-  { code: "BR", name: "Brazil" }, { code: "IN", name: "India" }, { code: "CA", name: "Canada" }, { code: "AU", name: "Australia" },
-];
-export const PS_REGIONS: Record<string, { code: string; name: string }[]> = {
-  US: [{ code: "ny", name: "New York" }, { code: "ca", name: "California" }, { code: "tx", name: "Texas" }, { code: "fl", name: "Florida" }],
-  GB: [{ code: "eng", name: "England" }, { code: "sct", name: "Scotland" }],
-  DE: [{ code: "he", name: "Hesse" }, { code: "by", name: "Bavaria" }, { code: "be", name: "Berlin" }],
-};
-export const PS_CITIES: Record<string, { code: string; name: string }[]> = {
-  ny: [{ code: "newyork", name: "New York" }, { code: "buffalo", name: "Buffalo" }],
-  ca: [{ code: "losangeles", name: "Los Angeles" }, { code: "sanfrancisco", name: "San Francisco" }],
-  he: [{ code: "frankfurt", name: "Frankfurt am Main" }],
-  eng: [{ code: "london", name: "London" }, { code: "manchester", name: "Manchester" }],
-};
-export const PS_ISPS = [
-  { code: "verizon", name: "Verizon Fios" }, { code: "comcast", name: "Comcast Cable" }, { code: "att", name: "AT&T Internet" },
 ];
 
 // ---- Automation -------------------------------------------------------------
@@ -554,7 +436,7 @@ const MODULES: ModuleInfo[] = [
   {
     id: "sheets",
     name: "Google Sheets",
-    path: "/Users/you/Library/Application Support/ShardX/modules/sheets.wasm",
+    path: "/Users/you/Library/Application Support/monetbrowser/modules/sheets.wasm",
     error: "",
     blocks: [
       { kind: "sheets.append", label: "Append row", about: "Appends a row to a sheet using a service account.", group: "data", params: [
@@ -568,10 +450,10 @@ const MODULES: ModuleInfo[] = [
 
 // ---- Assemble ---------------------------------------------------------------
 
-/** `window.__shardxMockProfiles = N`, set before load, adds N plain profiles
+/** `window.__monetMockProfiles = N`, set before load, adds N plain profiles
  *  ("Profile 0001" …) to try the list at scale. */
 function extraProfiles(): ProfileSeed[] {
-  const n = Number((window as { __shardxMockProfiles?: number }).__shardxMockProfiles ?? 0);
+  const n = Number((window as { __monetMockProfiles?: number }).__monetMockProfiles ?? 0);
   return Array.from({ length: n }, (_, k) => {
     const i = k + 1;
     return {
@@ -582,14 +464,14 @@ function extraProfiles(): ProfileSeed[] {
   });
 }
 
-/** `window.__shardxMockFolders = N`, set before load: N more profiles
+/** `window.__monetMockFolders = N`, set before load: N more profiles
  *  ("Folder profile 01" …), each in a Folder of its own ("Folder 01" …), to
- *  try the sidebar at scale. `window.__shardxMockPinned = M` pins the first M
+ *  try the sidebar at scale. `window.__monetMockPinned = M` pins the first M
  *  of them. */
 function extraFolderProfiles(): ProfileSeed[] {
-  const w = window as { __shardxMockFolders?: number; __shardxMockPinned?: number };
-  const n = Number(w.__shardxMockFolders ?? 0);
-  const pinned = Number(w.__shardxMockPinned ?? 0);
+  const w = window as { __monetMockFolders?: number; __monetMockPinned?: number };
+  const n = Number(w.__monetMockFolders ?? 0);
+  const pinned = Number(w.__monetMockPinned ?? 0);
   return Array.from({ length: n }, (_, k) => {
     const two = String(k + 1).padStart(2, "0");
     return {
@@ -600,13 +482,13 @@ function extraFolderProfiles(): ProfileSeed[] {
   });
 }
 
-/** `window.__shardxMockStatusProbes = true`, set before load: adds profiles
+/** `window.__monetMockStatusProbes = true`, set before load: adds profiles
  *  at exact ms offsets from now, one per bucket of the Status cell's
  *  relative-time formatter (e2e/profile-status.spec.ts) — `stamp`'s
  *  day-and-hour grain cannot hit "59 minutes ago" or "23 hours ago". Off by
  *  default, so every other test's profile list is untouched. */
 function statusProbes(): ProfileSeed[] {
-  if (!(window as { __shardxMockStatusProbes?: boolean }).__shardxMockStatusProbes) return [];
+  if (!(window as { __monetMockStatusProbes?: boolean }).__monetMockStatusProbes) return [];
   const DAY = 24 * 3600_000;
   const seeds: [id: string, name: string, msAgo: number][] = [
     ["probe-just-now", "Status probe just now", 59_000],
@@ -623,21 +505,21 @@ function statusProbes(): ProfileSeed[] {
   }));
 }
 
-/** `window.__shardxMockLocked = true`, set before load: adds "Bank vault", a profile
+/** `window.__monetMockLocked = true`, set before load: adds "Bank vault", a profile
  *  protected by `MOCK_LOCKED_PASSWORD` (#127). Off by default, so every other test's
  *  profile list is untouched. */
 function lockedProfiles(): ProfileSeed[] {
-  if (!(window as { __shardxMockLocked?: boolean }).__shardxMockLocked) return [];
+  if (!(window as { __monetMockLocked?: boolean }).__monetMockLocked) return [];
   return [{
     id: "lock-vault", name: "Bank vault", notes: "Online banking only", folder: "Shops", fp: "win11-rtx4070", proxy: "px-de-1",
     createdDaysAgo: 6, launchedDaysAgo: 1, runtimeHours: 3, launches: 4, trafficGB: 0.1, extensions: ["ublock"],
   }];
 }
 
-/** `window.__shardxMockProxies = N`, set before load, adds N plain proxies
+/** `window.__monetMockProxies = N`, set before load, adds N plain proxies
  *  ("Proxy 0001" …) to try the list at scale. */
 function extraProxies(): ProxyEntry[] {
-  const n = Number((window as { __shardxMockProxies?: number }).__shardxMockProxies ?? 0);
+  const n = Number((window as { __monetMockProxies?: number }).__monetMockProxies ?? 0);
   return Array.from({ length: n }, (_, k) => {
     const i = k + 1;
     return {
@@ -647,26 +529,26 @@ function extraProxies(): ProxyEntry[] {
   });
 }
 
-/** `window.__shardxMockTrash = N`, set before load, adds N plain Trash
+/** `window.__monetMockTrash = N`, set before load, adds N plain Trash
  *  entries ("Trashed 0001" …) to try the page at scale. */
 function extraTrash(): TrashEntry[] {
-  const n = Number((window as { __shardxMockTrash?: number }).__shardxMockTrash ?? 0);
+  const n = Number((window as { __monetMockTrash?: number }).__monetMockTrash ?? 0);
   return Array.from({ length: n }, (_, k) => ({
     id: `trash-bulk-${k + 1}`, name: `Trashed ${String(k + 1).padStart(4, "0")}`, folder: "",
     deleted_at: unix(1), expires_at: unix(-6), size_bytes: 20_000_000,
   }));
 }
 
-/** `window.__shardxMockEmpty = true`, set before load: a fresh install, with
+/** `window.__monetMockEmpty = true`, set before load: a fresh install, with
  *  no profiles, proxies, trash, bookmarks or extensions (the library stays). */
-const emptyInstall = () => !!(window as { __shardxMockEmpty?: boolean }).__shardxMockEmpty;
+const emptyInstall = () => !!(window as { __monetMockEmpty?: boolean }).__monetMockEmpty;
 
 export function seed(): MockState {
   const library = FP.map(fingerprint);
-  // `window.__shardxMockNoFingerprints = true`, set before load: an empty
+  // `window.__monetMockNoFingerprints = true`, set before load: an empty
   // fingerprint library (the empty state of the Fingerprints page). Profiles
   // still seed from the whole set, so they keep their stored fingerprints.
-  const noLibrary = !!(window as { __shardxMockNoFingerprints?: boolean }).__shardxMockNoFingerprints;
+  const noLibrary = !!(window as { __monetMockNoFingerprints?: boolean }).__monetMockNoFingerprints;
   const fingerprints = noLibrary ? [] : library;
   const empty = emptyInstall();
   const profiles: Record<string, StoredProfile> = {};
@@ -697,7 +579,6 @@ export function seed(): MockState {
     bookmarks: empty ? [] : BOOKMARKS.map((b) => ({ ...b })),
     trash: empty ? [] : [...TRASH.map((t) => ({ ...t })), ...extraTrash()],
     settings: {
-      browser_path: null,
       browser_engine: null,
       chrome_path: null,
       theme: "dark",
@@ -707,8 +588,8 @@ export function seed(): MockState {
       helper_triggers: [],
       camera_enabled: true,
       show_profile_name: true,
-      // `window.__shardxMockProfilePasswords = true`, set before load: the switch is on (#127).
-      profile_passwords: !!(window as { __shardxMockProfilePasswords?: boolean }).__shardxMockProfilePasswords,
+      // `window.__monetMockProfilePasswords = true`, set before load: the switch is on (#127).
+      profile_passwords: !!(window as { __monetMockProfilePasswords?: boolean }).__monetMockProfilePasswords,
       minimize_to_tray: false,
       extra_args: "",
       ext_update_check: true,
@@ -717,8 +598,6 @@ export function seed(): MockState {
       api_secret: "mock-signing-key-0000000000000000",
     },
     api: { enabled: true, port: 40325, base_url: "http://127.0.0.1:40325", token: "shx_mock_00000000000000000000000000" },
-    psKey: "psk_test_mock_000000000000000000000000",
-    psOrders: PS_ORDERS.map((o) => ({ ...o })),
     automation: AUTOMATION,
     modules: MODULES,
     running,

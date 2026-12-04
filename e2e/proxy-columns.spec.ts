@@ -7,7 +7,7 @@ import { expectScrollsInCard, openApp, reloadApp } from "./support/app";
 const grid = (page: Page) => page.getByRole("treegrid", { name: "Proxies" });
 const header = (page: Page) => grid(page).locator("[role='row'][aria-rowindex='1']");
 const titles = (page: Page) => header(page).locator("[data-col]").allTextContents();
-const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("shardx.proxies.layout") ?? "null"));
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("monet.proxies.layout") ?? "null"));
 const DEFAULT = ["Name", "Type", "Host and port", "Country", "Profiles", "Test result"];
 
 test("Proxies show the columns a person picks from a title's menu, and keep them", async ({ page }) => {

@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /** Every page of the new UI. Same values as SECTIONS in src/shared/types,
  *  less the Team page: it opens from the space menu, inside a team only (team-admin.spec.ts). */
 export const SECTIONS = [
-  "profiles", "proxies", "proxyshard", "automation",
+  "profiles", "proxies", "automation",
   "fingerprints", "extensions", "bookmarks",
   "trash", "settings",
 ] as const;
@@ -23,7 +23,7 @@ type OpenOptions = { path?: string; hash?: string; section?: string; theme?: The
 
 /** The version the mock backend reports (`plugin:app|version` in src/dev/mock/handlers.ts): seeded as
  *  the What's new version already seen, so a test is neither a first install nor an update. */
-const MOCK_VERSION = "2.0.3";
+const MOCK_VERSION = "1.0.0";
 
 /**
  * Opens the app on the mock backend with seeded data, a fixed clock, English,
@@ -40,23 +40,23 @@ export async function openApp(
     const init = (key: string, value: string) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
     };
-    init("shardx-ui-kit-theme", theme);
-    init("shardx.lang", "en");
-    init("shardx-star-prompt", "done");
+    init("monet.ui-kit-theme", theme);
+    init("monet.lang", "en");
+    init("monet.starAsk", JSON.stringify({ v: 1, starts: 0, days: [], state: "done" }));
     // Most tests start Sandbox (no proxy) while proxies exist: the O9a
     // question would stop them. The tests of that question turn it back on.
-    if (!askDirect) init("shardx.confirmDirectStart", "off");
+    if (!askDirect) init("monet.confirmDirectStart", "off");
     // The welcome, the tour offer and the page tips are finished, as on a
     // computer that has used the app: none covers a test's page. `state` is
     // left to the first loaded list, as ever (the Get started checklist).
     if (onboarding === "done") {
-      init("shardx.onboarding", JSON.stringify({ version: 2, state: "unknown", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true }));
-      init("shardx-patchlog-seen-version", version);
+      init("monet.onboarding", JSON.stringify({ version: 2, state: "unknown", proxySkipped: false, welcomeDone: true, tour: "done", pagesSeen: [], tipsOff: true }));
+      init("monet.patchlog-seen-version", version);
     }
   }, { theme, askDirect, onboarding, version: MOCK_VERSION });
   await page.goto(`${path}?mock=reset&section=${section}${hash}`);
   await expect
-    .poll(() => page.evaluate(() => "__shardxMock" in window), {
+    .poll(() => page.evaluate(() => "__monetMock" in window), {
       message: "mock backend missing: is a non-mock `npm run dev` holding port 1420?",
     })
     .toBe(true);
@@ -65,9 +65,9 @@ export async function openApp(
   // the idle wait below covers the page's own loads. Any page's title: an
   // unknown section opens Profiles. A window with no launcher page has no
   // title and waits for idle only, as before: a panel window
-  // (addressed by hash) and the engine screen (`__shardxMockEngine`).
-  const launcherPage = path === "/" && !/[?&](syncPanel|helperPanel|fleet)=/.test(hash)
-    && !(await page.evaluate(() => !!(window as { __shardxMockEngine?: string }).__shardxMockEngine));
+  // (addressed by hash) and the engine screen (`__monetMockEngine`).
+  const launcherPage = path === "/" && !/[?&](helperPanel|fleet)=/.test(hash)
+    && !(await page.evaluate(() => !!(window as { __monetMockEngine?: string }).__monetMockEngine));
   if (idle) {
     // The first load of a page's own chunk: a busy machine (three browsers) can
     // take longer than the built mode's 5 s assertion time, never the test's 15 s.
@@ -97,10 +97,10 @@ export async function openApp(
 export async function waitForIdle(page: Page, quietPolls = 8) {
   await page.waitForFunction(
     (quietPolls) => {
-      const w = window as unknown as { __shardxMock?: { pending: number }; __idlePolls?: number };
+      const w = window as unknown as { __monetMock?: { pending: number }; __idlePolls?: number };
       // Right after a navigation the mock may not have installed itself yet.
-      if (!w.__shardxMock) return false;
-      w.__idlePolls = w.__shardxMock.pending > 0 ? 0 : (w.__idlePolls ?? 0) + 1;
+      if (!w.__monetMock) return false;
+      w.__idlePolls = w.__monetMock.pending > 0 ? 0 : (w.__idlePolls ?? 0) + 1;
       return w.__idlePolls >= quietPolls;
     },
     quietPolls,
@@ -132,13 +132,13 @@ export async function appModule(page: Page, path: string, name: string) {
 export async function reloadApp(page: Page) {
   await page.reload();
   await expect
-    .poll(() => page.evaluate(() => "__shardxMock" in window), { timeout: 60_000 })
+    .poll(() => page.evaluate(() => "__monetMock" in window), { timeout: 60_000 })
     .toBe(true);
   // As in openApp: the mock is up before the launcher's own chunk (Pair 59),
   // so a launcher window waits for its page's title before the idle wait.
   const url = new URL(page.url());
-  const launcherPage = url.pathname === "/" && !/[?&](syncPanel|helperPanel|fleet)=/.test(url.hash)
-    && !(await page.evaluate(() => !!(window as { __shardxMockEngine?: string }).__shardxMockEngine));
+  const launcherPage = url.pathname === "/" && !/[?&](helperPanel|fleet)=/.test(url.hash)
+    && !(await page.evaluate(() => !!(window as { __monetMockEngine?: string }).__monetMockEngine));
   if (launcherPage) await expect(page.locator("main [data-page-title]")).toBeAttached();
   await waitForIdle(page);
 }
@@ -218,17 +218,17 @@ export const titles = (page: Page) => page.locator("[role='row'][aria-rowindex='
  *  profile id are `by_profile` there, `byProfile` in what older builds kept. */
 export type StoredTags = { tags: { id: string; name: string; color: string }[]; by_profile: Record<string, string[]> };
 export const storedTags = (page: Page): Promise<StoredTags> => page.evaluate(() =>
-  (window as unknown as { __shardxMock: { state: { tags?: StoredTags } } }).__shardxMock.state.tags ?? { tags: [], by_profile: {} });
+  (window as unknown as { __monetMock: { state: { tags?: StoredTags } } }).__monetMock.state.tags ?? { tags: [], by_profile: {} });
 
 /** The folders kept while empty and their looks, as the backend keeps them (folders.rs, in the mock). */
 export type StoredFolders = { registry: string[]; meta: Record<string, { color: string | null; icon: string }> };
 export const storedFolders = (page: Page): Promise<StoredFolders> => page.evaluate(() =>
-  (window as unknown as { __shardxMock: { state: { folders?: StoredFolders } } }).__shardxMock.state.folders ?? { registry: [], meta: {} });
+  (window as unknown as { __monetMock: { state: { folders?: StoredFolders } } }).__monetMock.state.folders ?? { registry: [], meta: {} });
 
 /** One tag exists, so the Tags column shows (it stays out until a tag exists, CRAFT-14). */
 export const seedATag = (page: Page) => page.addInitScript(() => {
-  if (localStorage.getItem("shardx.tags") === null) {
-    localStorage.setItem("shardx.tags", JSON.stringify({ version: 1, tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }], byProfile: { aed41005: ["t-warm"] } }));
+  if (localStorage.getItem("monet.tags") === null) {
+    localStorage.setItem("monet.tags", JSON.stringify({ version: 1, tags: [{ id: "t-warm", name: "Warm-up", color: "orange" }], byProfile: { aed41005: ["t-warm"] } }));
   }
 });
 
@@ -238,8 +238,8 @@ export const seedATag = (page: Page) => page.addInitScript(() => {
  *  Call it after any `seed` of the layout: it adds to what is stored. */
 export const foldOverview = (page: Page) => page.addInitScript(() => {
   let layout: Record<string, unknown> = {};
-  try { layout = JSON.parse(localStorage.getItem("shardx.profiles.layout") ?? "{}") ?? {}; } catch { /* a broken value: start over */ }
-  localStorage.setItem("shardx.profiles.layout", JSON.stringify({ ...layout, folded: { continue: true, needs: true } }));
+  try { layout = JSON.parse(localStorage.getItem("monet.profiles.layout") ?? "{}") ?? {}; } catch { /* a broken value: start over */ }
+  localStorage.setItem("monet.profiles.layout", JSON.stringify({ ...layout, folded: { continue: true, needs: true } }));
 });
 
 export const seed = (page: Page, key: string, value: unknown) => page.addInitScript(([k, v]) => {

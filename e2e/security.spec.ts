@@ -5,8 +5,8 @@ import { isStoreLink } from "../src/entities/extension/model/link";
 import { riskyLaunchArgs } from "../src/shared/lib/launchArgs";
 
 // Frontend security hardening (overview A10). Each test names its finding.
-type Mock = { __shardxMock: { calls: Record<string, number> } };
-const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__shardxMock.calls[c] ?? 0, cmd);
+type Mock = { __monetMock: { calls: Record<string, number> } };
+const calls = (page: Page, cmd: string) => page.evaluate((c) => (window as unknown as Mock).__monetMock.calls[c] ?? 0, cmd);
 const tab = (page: Page, name: string) => page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name });
 const row = (page: Page, name: string) => page.locator("[role='row'][data-profile-id]", { hasText: name });
 
@@ -21,47 +21,18 @@ test("SEC-04: folders are revealed, never opened", async ({ page }) => {
   expect(await calls(page, "plugin:opener|open_path")).toBe(0);
 });
 
-type Hits = { __shardxMock: { analyticsHits: number } };
-const hits = (page: Page) => page.evaluate(() => (window as unknown as Hits).__shardxMock.analyticsHits);
-const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
-
-test("SEC-05: usage statistics are on until turned off, and turning them off forgets the install id", async ({ page }) => {
+test("SEC-05: navigating the app sends no analytics or external requests", async ({ page }) => {
+  const outbound: string[] = [];
+  await page.route("**/*", (route) => {
+    const url = route.request().url();
+    if (/^https?:\/\//.test(url) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(url)) outbound.push(url);
+    return route.continue();
+  });
   await openApp(page);
-  // On by default (owner decision): an install that never touched the switch
-  // reports, as every launcher before the switch did.
   await page.locator("aside [data-nav='proxies']").click();
-  await expect.poll(() => hits(page)).toBeGreaterThan(0);
-  expect(await stored(page, "shardx-analytics-client-id")).not.toBeNull();
-  expect(await stored(page, "shardx.analytics")).toBeNull();
   await page.locator("aside [data-nav='settings']").click();
-  await tab(page, "Other").click();
-  await expect(page.locator("main")).toContainText("Google Analytics");
-  // O10 review: the disclosure also names the launch count and whose IP
-  // address Google sees (this computer's, never a profile's proxy), behind
-  // Learn more (MP4 review, M10); opening it leaves the switch alone.
-  await page.locator("[data-setting='analytics']").getByRole("button", { name: "Learn more" }).click();
-  await expect(page.getByLabel("Share usage statistics")).toBeChecked();
-  await expect(page.locator("main")).toContainText("how often you open the app");
-  await expect(page.locator("main")).toContainText("this computer’s own IP address");
-  // Turning it off changes nothing until Save (manual save).
-  await page.getByLabel("Share usage statistics").uncheck();
-  expect(await stored(page, "shardx-analytics-client-id")).not.toBeNull();
-  expect(await stored(page, "shardx.analytics")).toBeNull();
-  await page.locator("[data-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
-  // "off" is written down: a missing key means on.
-  await expect.poll(() => stored(page, "shardx.analytics")).toBe("off");
-  await expect.poll(() => stored(page, "shardx-analytics-client-id")).toBeNull();
-  expect(await stored(page, "shardx-analytics-session-count")).toBeNull();
-  // Nothing more is sent once the user has turned it off (review).
-  const afterOff = await hits(page);
-  await page.locator("aside [data-nav='proxies']").click();
-  await page.locator("aside [data-nav='automation']").click();
-  expect(await hits(page)).toBe(afterOff);
-  // Off survives a restart.
-  await page.reload();
-  await page.locator("aside [data-nav='proxies']").click();
-  expect(await hits(page)).toBe(0);
-  expect(await stored(page, "shardx-analytics-client-id")).toBeNull();
+  await expect(page.getByRole("tablist", { name: "Settings sections" }).getByRole("tab", { name: "Other" })).toHaveCount(0);
+  expect(outbound).toEqual([]);
 });
 
 async function pick(page: Page, open: () => Promise<void>, name: string, content: string | Buffer) {
@@ -100,7 +71,7 @@ test("SEC-07: a fingerprint comes from the file picker", async ({ page }) => {
 
 test("SEC-07: a clipboard import over 5 MB is refused", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => { (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = "x".repeat(5 * 1024 * 1024 + 1); });
+  await page.evaluate(() => { (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = "x".repeat(5 * 1024 * 1024 + 1); });
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox", { name: "Search commands" }).fill("import");
   await page.getByRole("option", { name: /^Import profiles/ }).click();
@@ -127,7 +98,7 @@ test("SEC-08: an http link is refused; a link outside the Web Store is flagged",
 test("SEC-17: an extension icon that is not an image data URL is not loaded", async ({ page }) => {
   await openApp(page, { section: "extensions" });
   await page.evaluate(() => {
-    const m = (window as unknown as { __shardxMock: { state: { extensions: { icon: string }[] }; save: () => void } }).__shardxMock;
+    const m = (window as unknown as { __monetMock: { state: { extensions: { icon: string }[] }; save: () => void } }).__monetMock;
     m.state.extensions[0].icon = "https://tracker.example/icon.png";
     m.save();
   });
@@ -136,8 +107,8 @@ test("SEC-17: an extension icon that is not an image data URL is not loaded", as
   await expect(page.locator("img[src^='https://tracker.example']")).toHaveCount(0);
 });
 
-type Args = { __shardxMock: { state: { settings: { extra_args?: string } } } };
-const extraArgs = (page: Page) => page.evaluate(() => (window as unknown as Args).__shardxMock.state.settings.extra_args ?? "");
+type Args = { __monetMock: { state: { settings: { extra_args?: string } } } };
+const extraArgs = (page: Page) => page.evaluate(() => (window as unknown as Args).__monetMock.state.settings.extra_args ?? "");
 
 test("SEC-10: a risky launch argument is named, and saving it asks first", async ({ page }) => {
   await openApp(page, { section: "settings" });
@@ -189,9 +160,9 @@ test("SEC-12: the plain-HTTP location service says so, whole, in the field and i
 });
 
 const proxyRow = (page: Page, name: string) => page.locator("[role='row'][data-proxy-id]", { hasText: name });
-type Proxies = { __shardxMock: { state: { proxies: { id: string; host: string; username: string }[] } } };
+type Proxies = { __monetMock: { state: { proxies: { id: string; host: string; username: string }[] } } };
 const storedProxy = (page: Page, id: string) =>
-  page.evaluate((id) => (window as unknown as Proxies).__shardxMock.state.proxies.find((p) => p.id === id), id);
+  page.evaluate((id) => (window as unknown as Proxies).__monetMock.state.proxies.find((p) => p.id === id), id);
 
 test("SEC-15: key and password fields turn off autofill, spellcheck and autocorrect", async ({ page }) => {
   await openApp(page, { section: "proxies" });
@@ -271,7 +242,7 @@ test("REVIEW-1: one clipboard cap helper, not a hard-coded message at each call 
   // The proxies clipboard-import path itself, over the cap.
   await openApp(page, { section: "proxies" });
   await page.evaluate(() => {
-    (window as unknown as { __shardxMockClipboard: string }).__shardxMockClipboard = "x".repeat(5 * 1024 * 1024 + 1);
+    (window as unknown as { __monetMockClipboard: string }).__monetMockClipboard = "x".repeat(5 * 1024 * 1024 + 1);
   });
   await page.locator("main header").getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Import proxies from clipboard" }).click();
@@ -466,7 +437,7 @@ test("EMIL-22: a selection keeps the webview menu only at the selected spot; a t
   // A text field: kept, selection or not.
   await page.getByRole("textbox", { name: "Extra start arguments" }).click({ button: "right" });
   // A checkbox is not a text field: suppressed.
-  await page.getByRole("switch", { name: "Use a ShardBrowser camera in profiles" }).click({ button: "right" });
+  await page.getByRole("switch", { name: "Use a MonetBrowser camera in profiles" }).click({ button: "right" });
 
   expect((await ctxLog(page)).map((e) => e.prevented)).toEqual([false, true, false, true]);
 });

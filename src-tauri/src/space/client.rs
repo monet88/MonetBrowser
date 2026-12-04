@@ -165,7 +165,7 @@ impl TeamClient {
             h.insert("x-device-name", name);
         }
         if wants_session_formats(path) {
-            h.insert("x-shardbrowser-session-formats", HeaderValue::from_static("1,2"));
+            h.insert("x-monetbrowser-session-formats", HeaderValue::from_static("1,2"));
         }
         h.extend(headers);
         let body = match body {
@@ -414,11 +414,11 @@ impl TeamClient {
         self.send_file(path, from).await
     }
 
-    /// A session upload declaring the archive format (`1` for ShardX, `2` for Chromix).
+    /// A session upload declaring the archive format (`1` for legacy 158, `2` for Chromix).
     pub async fn upload_session(&self, path: &str, from: &std::path::Path, format: u32) -> Result<SessionInfo, TeamError> {
         let mut h = HeaderMap::new();
         if let Ok(v) = HeaderValue::from_str(&format.to_string()) {
-            h.insert("x-shardbrowser-session-format", v);
+            h.insert("x-monetbrowser-session-format", v);
         }
         self.send_file_with_headers(path, from, h).await
     }
@@ -797,7 +797,7 @@ impl WireFault {
     fn words(&self, base: &str) -> String {
         match self {
             WireFault::NoSwitch => format!("{base} does not answer as an encrypted team server: it is not one, or it is older than this launcher"),
-            WireFault::Newer => format!("{base} is a newer team server than this launcher: update ShardBrowser"),
+            WireFault::Newer => format!("{base} is a newer team server than this launcher: update MonetBrowser"),
             WireFault::OtherKey => format!("{base} is not this team's server: it shows another key. If the server was set up anew, paste a new invite"),
         }
     }
@@ -1175,7 +1175,7 @@ mod tests {
 
     // ---- the wire ----
 
-    use shardbrowser_team_server::{Action, Grant, Scope, TestServer};
+    use monetbrowser_team_server::{Action, Grant, Scope, TestServer};
     use tokio::net::{TcpListener, TcpStream};
 
     fn some_key() -> (Arc<rustls::ServerConfig>, team_wire::Key) {
@@ -1299,7 +1299,7 @@ mod tests {
 
         let seen = seen.lock().unwrap().clone();
         assert!(seen.len() > 2 * 8_000_000, "the session went through the relay both ways: {} bytes", seen.len());
-        assert!(holds(&seen, format!("Upgrade: {}", team_wire::UPGRADE).as_bytes()), "the switch is what is said in the clear");
+        assert!(holds(&seen, b"Upgrade: monet-tls/1"), "the switch is what is said in the clear");
         let name = crate::team::device_name();
         let secrets = [
             vera.token.as_str(),
@@ -1415,11 +1415,11 @@ mod tests {
         tokio::spawn(async move {
             while let Ok((mut tcp, _)) = newer.accept().await {
                 let _ = head_of(&mut tcp).await;
-                let _ = tcp.write_all(b"HTTP/1.1 426 Upgrade Required\r\nUpgrade: shardx-tls/2\r\nContent-Length: 0\r\n\r\n").await;
+                let _ = tcp.write_all(b"HTTP/1.1 426 Upgrade Required\r\nUpgrade: monet-tls/2\r\nContent-Length: 0\r\n\r\n").await;
             }
         });
         let e = TeamClient::new(&at, "stm_x", "d").unwrap().call(Method::GET, "/health", None).await.unwrap_err();
-        assert_eq!(e.to_string(), format!("{at} is a newer team server than this launcher: update ShardBrowser"));
+        assert_eq!(e.to_string(), format!("{at} is a newer team server than this launcher: update MonetBrowser"));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1516,11 +1516,10 @@ mod tests {
     }
 
     /// Files that talk HTTP or open sockets for something other than a team.
-    const OTHER_TRAFFIC: [(&str, &str); 12] = [
+    const OTHER_TRAFFIC: [(&str, &str); 11] = [
         ("process/close.rs", "Stop's Browser.close on a launched browser's own devtools"),
         ("live_e2e.rs", "the live end-to-end harness, run by hand: a test site, a proxy, CDP, the server raw"),
         ("runtime.rs", "engine and launcher downloads"),
-        ("psapi.rs", "the ProxyShard billing API"),
         ("mcp_setup.rs", "the MCP server download"),
         ("gpu_caps.rs", "the engine's own devtools on localhost"),
         ("cdp.rs", "CDP to the launched browsers"),
@@ -1583,7 +1582,7 @@ mod tests {
         assert!(bad.is_empty(), "talking to a server outside space/client.rs:\n{}", bad.join("\n"));
         assert!(unused.is_empty(), "no longer talks HTTP, take it off the list: {unused:?}");
         // Inside it, one pool and one way to open a connection: the switch to TLS.
-        let ours = std::fs::read_to_string(src.join("space/client.rs")).unwrap();
+        let ours = std::fs::read_to_string(src.join("space/client.rs")).unwrap().replace("\r\n", "\n");
         let ours = ours.split("#[cfg(test)]\nmod tests").next().unwrap();
         let builders = code(ours).filter(|(_, l)| l.contains("Client::builder(")).count();
         assert_eq!(builders, 1, "one place makes team connections: link()");

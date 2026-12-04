@@ -134,7 +134,7 @@ test("an idle minute ticks the rows' clock, not the page around the list", async
 });
 
 test("Most run time sorts again on the minute tick as a running session grows", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.profiles.sort", "runtime-desc"));
+  await page.addInitScript(() => localStorage.setItem("monet.profiles.sort", "runtime-desc"));
   await openApp(page);
   // The two pinned rows first; then Scraper pricing's 301 h over eBay DE
   // buyer's 96 h and the 27 min it has been running.

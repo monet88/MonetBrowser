@@ -130,7 +130,7 @@ test.describe("with motion on", () => {
   });
 
   test("the in-app switch removes travel and scale even when the OS does not", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("shardx.reduceMotion", "true"));
+    await page.addInitScript(() => localStorage.setItem("monet.reduceMotion", "true"));
     await openApp(page);
     expect(await token(page, "--motion-scale-in")).toBe("1");
     expect(await token(page, "--motion-shift")).toBe("0px");
@@ -276,9 +276,9 @@ test("a loading button's spinner keeps turning with Reduce motion on (ANIM-05, A
 // still mark. The word says "Testing…". Since the Live layer's Task 6 the
 // busy mark is the test pill's spinner, not a dot (merge point 3).
 test("a pending test's spinner keeps turning with Reduce motion on", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.reduceMotion", "true"));
+  await page.addInitScript(() => localStorage.setItem("monet.reduceMotion", "true"));
   await openApp(page, { section: "proxies" });
-  await page.evaluate(() => { (window as unknown as { __shardxMockSlow: Record<string, number> }).__shardxMockSlow = { proxy_full_test: 5000 }; });
+  await page.evaluate(() => { (window as unknown as { __monetMockSlow: Record<string, number> }).__monetMockSlow = { proxy_full_test: 5000 }; });
   const row = page.locator("[role='row'][data-proxy-id='px-us-2']");
   await row.hover();
   await row.getByRole("button", { name: "Test" }).click();

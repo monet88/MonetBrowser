@@ -8,7 +8,7 @@ import type { TourStep } from "../model/types";
 /// no step points at the (i) itself, a ring round a button that small reads
 /// badly. Trash has no control of its own to point at, so its first step
 /// points at its title too. A step
-/// whose element is not on screen (no ProxyShard key, no project open) shows
+/// whose element is not on screen (no project open) shows
 /// its card in the middle, with its picture where it has one. `title` and
 /// `body` are translation keys, written out in full so that check-i18n sees
 /// each one as used. The Settings steps name no tab: a tip never moves the
@@ -34,10 +34,6 @@ export const pageTips: Partial<Record<Section, TourStep[]>> = {
     { id: "automationProject", section: "automation", target: "new-project", title: "tour.tips.automation.project.title", body: "tour.tips.automation.project.body" },
     { id: "automationEditor", section: "automation", target: "editor-save-run", title: "tour.tips.automation.editor.title", body: "tour.tips.automation.editor.body", picture: "automationEditor" },
     { id: "automationHelp", section: "automation", target: "page-title", title: "tour.tips.automation.help.title", body: "tour.tips.automation.help.body" },
-  ],
-  proxyshard: [
-    { id: "proxyshardBuy", section: "proxyshard", target: "buy-traffic", title: "tour.tips.proxyshard.buy.title", body: "tour.tips.proxyshard.buy.body" },
-    { id: "proxyshardHelp", section: "proxyshard", target: "page-title", title: "tour.tips.proxyshard.help.title", body: "tour.tips.proxyshard.help.body" },
   ],
   settings: [
     { id: "settingsSave", section: "settings", target: "settings-save", title: "tour.tips.settings.save.title", body: "tour.tips.settings.save.body" },

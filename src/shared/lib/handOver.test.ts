@@ -27,48 +27,48 @@ function backend(taken = true) {
 const TAGS = JSON.stringify({ version: 1, tags: [{ id: "t-vip", name: "VIP", color: "violet" }], byProfile: {} });
 
 test("what an older build kept goes over once, and its key is gone", async () => {
-  const s = storage({ "shardx.tags": TAGS, "shardx.lang": "en" });
+  const s = storage({ "monet.tags": TAGS, "monet.lang": "en" });
   const b = backend();
-  assert.equal(await handOver(s, ["shardx.tags"], b.send), true);
-  assert.deepEqual(b.sent, [{ "shardx.tags": TAGS }]);
-  assert.deepEqual(s.keys(), ["shardx.lang"]);
+  assert.equal(await handOver(s, ["monet.tags"], b.send), true);
+  assert.deepEqual(b.sent, [{ "monet.tags": TAGS }]);
+  assert.deepEqual(s.keys(), ["monet.lang"]);
   // The next start finds nothing to send.
-  assert.equal(await handOver(s, ["shardx.tags"], b.send), false);
+  assert.equal(await handOver(s, ["monet.tags"], b.send), false);
   assert.equal(b.sent.length, 1);
 });
 
 test("a key found again is sent again and goes, even when the backend had its copy already", async () => {
   // Another window, or an older build run since: the backend answers false
   // and keeps what it had; this window still drops the key.
-  const again = storage({ "shardx.tags": JSON.stringify({ version: 1, tags: [], byProfile: {} }) });
+  const again = storage({ "monet.tags": JSON.stringify({ version: 1, tags: [], byProfile: {} }) });
   const b = backend(false);
-  assert.equal(await handOver(again, ["shardx.tags"], b.send), true);
+  assert.equal(await handOver(again, ["monet.tags"], b.send), true);
   assert.equal(b.sent.length, 1);
   assert.deepEqual(again.keys(), []);
 });
 
 test("keys that go together go in one send, a missing one as null", async () => {
-  const s = storage({ "shardx-folders": "[\"Empty1\"]" });
+  const s = storage({ "monet.folders": "[\"Empty1\"]" });
   const b = backend();
-  assert.equal(await handOver(s, ["shardx-folders", "shardx.folderMeta"], b.send), true);
-  assert.deepEqual(b.sent, [{ "shardx-folders": "[\"Empty1\"]", "shardx.folderMeta": null }]);
+  assert.equal(await handOver(s, ["monet.folders", "monet.folderMeta"], b.send), true);
+  assert.deepEqual(b.sent, [{ "monet.folders": "[\"Empty1\"]", "monet.folderMeta": null }]);
   assert.deepEqual(s.keys(), []);
 });
 
 test("a send that fails keeps the keys for the next start", async () => {
-  const s = storage({ "shardx.tags": TAGS });
-  await assert.rejects(handOver(s, ["shardx.tags"], () => Promise.reject(new Error("disk full"))));
-  assert.deepEqual(s.keys(), ["shardx.tags"]);
+  const s = storage({ "monet.tags": TAGS });
+  await assert.rejects(handOver(s, ["monet.tags"], () => Promise.reject(new Error("disk full"))));
+  assert.deepEqual(s.keys(), ["monet.tags"]);
   const b = backend();
-  assert.equal(await handOver(s, ["shardx.tags"], b.send), true);
-  assert.deepEqual(b.sent, [{ "shardx.tags": TAGS }]);
+  assert.equal(await handOver(s, ["monet.tags"], b.send), true);
+  assert.deepEqual(b.sent, [{ "monet.tags": TAGS }]);
 });
 
 test("nothing kept, or storage blocked: nothing is sent", async () => {
   const b = backend();
-  assert.equal(await handOver(storage({ "shardx.lang": "en" }), ["shardx.tags"], b.send), false);
-  assert.equal(await handOver(null, ["shardx.tags"], b.send), false);
+  assert.equal(await handOver(storage({ "monet.lang": "en" }), ["monet.tags"], b.send), false);
+  assert.equal(await handOver(null, ["monet.tags"], b.send), false);
   const blocked: KeyStore = { getItem: () => { throw new Error("SecurityError"); }, removeItem: () => {} };
-  assert.equal(await handOver(blocked, ["shardx.tags"], b.send), false);
+  assert.equal(await handOver(blocked, ["monet.tags"], b.send), false);
   assert.equal(b.sent.length, 0);
 });

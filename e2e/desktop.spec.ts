@@ -61,7 +61,7 @@ test("the native window is asked to match the app's theme", async ({ page }) => 
   await openApp(page, { theme: "dark" });
   const asked = () =>
     page.evaluate(() =>
-      (window as unknown as { __shardxMock: { windowArgs: { cmd: string; args: { value?: string } }[] } }).__shardxMock.windowArgs
+      (window as unknown as { __monetMock: { windowArgs: { cmd: string; args: { value?: string } }[] } }).__monetMock.windowArgs
         .filter((c) => c.cmd === "plugin:window|set_theme")
         .map((c) => c.args.value),
     );

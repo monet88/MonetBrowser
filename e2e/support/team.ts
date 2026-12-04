@@ -34,7 +34,7 @@ export async function openTeamPage(page: Page, item: "Manage team" | "Your acces
 
 /** The mock team server's state for a team. */
 export const server = (page: Page, teamId = ADMIN_TEAM) =>
-  page.evaluate((id) => (window as unknown as { __shardxMock: { state: { teamServers?: Record<string, any> } } }).__shardxMock.state.teamServers?.[id], teamId);
+  page.evaluate((id) => (window as unknown as { __monetMock: { state: { teamServers?: Record<string, any> } } }).__monetMock.state.teamServers?.[id], teamId);
 
 /** A row's own menu, from its More button. */
 export async function rowMenu(page: Page, row: ReturnType<Page["locator"]>) {

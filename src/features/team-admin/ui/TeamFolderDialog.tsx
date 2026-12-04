@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Input, Label } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Input, Label } from "@monet/ui-kit";
 import { FolderIcon } from "../../../shared/icons";
 import { LABEL_COLORS, type LabelColorId } from "../../../shared/constants";
 import { ColorRadios } from "../../../shared/ui/ColorRadios";

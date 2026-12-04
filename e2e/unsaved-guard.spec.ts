@@ -125,7 +125,7 @@ test("palette command and G key also ask", async ({ page }) => {
 
 test("toast.saved closes after 3 s", async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => (window as unknown as { __shardxToast: { saved: (t: string) => number } }).__shardxToast.saved("Profile 7 saved"));
+  await page.evaluate(() => (window as unknown as { __monetToast: { saved: (t: string) => number } }).__monetToast.saved("Profile 7 saved"));
   const toast = page.locator("[data-toast]").filter({ hasText: "Profile 7 saved" });
   await expect(toast).toBeVisible();
   await page.waitForTimeout(2500);

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLatched } from "@proxyshard/shardx-ui-kit";
+import { useLatched } from "@monet/ui-kit";
 import { useProfile, useProfileUi } from "../../../entities/profile";
 import { setOnAssignReplacements } from "../../../entities/proxy";
 import { useDialogLife } from "../../../shared/lib/useDialogLife";

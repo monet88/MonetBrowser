@@ -9,7 +9,7 @@
       // script's hash to the page's CSP by itself (backend B6).
       (function () {
         try {
-          var stored = localStorage.getItem("shardx-ui-kit-theme");
+          var stored = localStorage.getItem("monet.ui-kit-theme");
           var dark = stored === "dark" || (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
           var root = document.documentElement;
           root.setAttribute("data-theme", dark ? "dark" : "light");
@@ -20,7 +20,7 @@
         // Should the app's code never run, the window shows anyway.
         try {
           var tauri = window.__TAURI_INTERNALS__;
-          if (tauri && !/[?&](syncPanel|helperPanel|fleet)=/.test(location.hash)) {
+          if (tauri && !/[?&](helperPanel|fleet)=/.test(location.hash)) {
             setTimeout(function () {
               tauri.invoke("plugin:window|show", { label: "main" }).catch(function () {});
             }, 4000);
@@ -30,7 +30,7 @@
     </script>
     <link rel="icon" type="image/svg+xml" href="/tauri.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ShardBrowser Launcher</title>
+    <title>MonetBrowser</title>
   </head>
 
   <body>

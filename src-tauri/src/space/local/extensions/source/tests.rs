@@ -16,7 +16,7 @@ struct Tmp(PathBuf);
 
 impl Tmp {
     fn new(tag: &str) -> Tmp {
-        let p = std::env::temp_dir().join(format!("shardx-src-{tag}-{}", uuid::Uuid::new_v4().simple()));
+        let p = std::env::temp_dir().join(format!("monet-src-{tag}-{}", uuid::Uuid::new_v4().simple()));
         fs::create_dir_all(&p).unwrap();
         Tmp(p)
     }
@@ -156,10 +156,10 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-/// A real library to copy, only when named in SHARDX_TEST_LIBRARY: by default
+/// A real library to copy, only when named in MONET_TEST_LIBRARY: by default
 /// a test never reads the owner's folders.
 fn real_library() -> Option<PathBuf> {
-    let lib = PathBuf::from(std::env::var_os("SHARDX_TEST_LIBRARY")?);
+    let lib = PathBuf::from(std::env::var_os("MONET_TEST_LIBRARY")?);
     let any = fs::read_dir(&lib).ok()?.flatten().any(|e| e.path().is_dir());
     any.then_some(lib)
 }

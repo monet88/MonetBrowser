@@ -171,17 +171,10 @@ const RULES: &[(&str, Need)] = &[
     ("profile_focus_window", Nothing),
     // Starting and running.
     ("launch", START),
-    ("sync_launch", START),
     ("launch_cancel", Nothing),
     ("process_list", RUNNING),
     ("process_kill", Nothing),
     ("team_sessions", Nothing),
-    ("sync_status", Nothing),
-    ("sync_set_paused", Nothing),
-    ("sync_arrange", Nothing),
-    ("sync_stop", Nothing),
-    ("sync_set_excluded", Nothing),
-    ("sync_close_panel", Nothing),
     ("helper_profiles", Nothing),
     ("helper_fields", Nothing),
     ("helper_fill", Nothing),
@@ -274,7 +267,6 @@ const RULES: &[(&str, Need)] = &[
     ("proxy_rotation_get", Machine),
     ("proxy_rotation_set", Machine),
     ("proxy_change_ip", Rights(&[(Always, Edit, Proxy)])),
-    ("ps_import_order", CREATE_T),
     // Data folder and reset.
     ("data_root_get", Machine),
     ("data_root_migrate", NoTeamSessionOpen),
@@ -309,27 +301,6 @@ const RULES: &[(&str, Need)] = &[
     ("settings_load_error", Machine),
     ("api_info", Machine),
     ("api_regenerate_token", Machine),
-    ("ps_get_key", Machine),
-    ("ps_set_key", Machine),
-    ("ps_me", Machine),
-    ("ps_orders", Machine),
-    ("ps_order", Machine),
-    ("ps_active", Machine),
-    ("ps_products", Machine),
-    ("ps_trial_offer", Machine),
-    ("ps_available_count", Machine),
-    ("ps_resi_isps", Machine),
-    ("ps_calculate", Machine),
-    ("ps_purchase", Machine),
-    ("ps_add_bandwidth", Machine),
-    ("ps_profile_traffic", Machine),
-    ("ps_usage", Machine),
-    ("ps_renew", Machine),
-    ("ps_set_tag", Machine),
-    ("ps_countries", Machine),
-    ("ps_regions", Machine),
-    ("ps_cities", Machine),
-    ("ps_signature_set", Machine),
     ("space_state", Machine),
     ("space_set", Machine),
     ("team_join", Machine),
@@ -480,7 +451,6 @@ pub const ENFORCED: &[&str] = &[
     "proxy_change_ip",
     "proxy_bulk_import",
     "proxy_bulk_save",
-    "ps_import_order",
     "POST /profiles",
     "POST /folders/:folder/profiles",
     "PATCH /profiles/:id",
@@ -747,7 +717,7 @@ fn every_door_is_classified() {
 #[test]
 fn every_enforced_door_is_ruled_and_reached() {
     let mut named = BTreeSet::new();
-    for src in [include_str!("../lib.rs"), include_str!("../api.rs"), include_str!("../psapi.rs")] {
+    for src in [include_str!("../lib.rs"), include_str!("../api.rs")] {
         let mut rest = src;
         while let Some(at) = rest.find("Door(\"") {
             let tail = &rest[at + 6..];

@@ -1,17 +1,17 @@
 openapi: 3.0.3
 
 info:
-  title: ShardBrowser Launcher — Automation API
-  version: "0.1.0"
+  title: MonetBrowser — Local API
+  version: "1.0.0"
   description: |
-    Local HTTP API for automating the ShardBrowser anti-detect browser launcher:
+    Local HTTP API for automating MonetBrowser:
     generate fingerprints, create/launch/close profiles, and obtain a Chrome
     DevTools Protocol (CDP) WebSocket endpoint to drive a launched profile
     with Puppeteer / Playwright.
 
     ## Binding & lifecycle
     The server runs inside the launcher app, bound to **127.0.0.1** only,
-    on the port configured in *Settings → Automation API* (default **40325**).
+    on the port configured in *Settings → Local API* (default **40325**).
     It is **not** reachable from other hosts. Enabling/port changes take
     effect after the app restarts.
 
@@ -21,7 +21,7 @@ info:
 
         Authorization: Bearer <token>
 
-    The permanent token is shown in *Settings → Automation API* (copy it
+    The permanent token is shown in *Settings → Local API* (copy it
     from there). Pressing **Regenerate token** rotates the signing secret
     live — the new token works immediately and every previously issued
     token is invalidated at once. There is no separate API key and no
@@ -67,14 +67,13 @@ info:
     A companion **MCP** (Model Context Protocol) server lets an AI client
     drive the launcher through *this* API plus a profile's browser over
     CDP. It is a separate Node process — **not** part of this HTTP API and
-    not hosted by it. Get it from the launcher (**Settings → MCP server →
-    Download MCP server**, or the sidebar "Download MCP" button), which
-    saves the source to a folder you choose; or from the repo at
-    `rust/shardx-launcher/mcp/`.
+    not hosted by it. Get it from the launcher (**Settings → Local API →
+    Download MCP**), which saves the source to a folder you choose; or from
+    the repo at `mcp/`.
 
     Under the hood it just calls this API: configure it with
-    `SHARDX_API` (this base URL) and `SHARDX_TOKEN` (the Bearer token from
-    *Settings → Automation API*). It exposes:
+    `MONET_API` (this base URL) and `MONET_TOKEN` (the Bearer token from
+    *Settings → Local API*). It exposes:
     - **API tools** — thin wrappers over the endpoints below
       (profiles, fingerprints, proxies, folders, cookies, start/stop).
     - **Browser tools** (patchright over CDP) — `browser_navigate`,
@@ -123,8 +122,8 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean, example: true }
-                  name: { type: string, example: shardx-launcher }
-                  version: { type: string, example: "0.1.0" }
+                  name: { type: string, example: monetbrowser }
+                  version: { type: string, example: "1.0.0" }
 
   /fingerprint/new:
     get:
@@ -364,7 +363,7 @@ paths:
       tags: [Profiles]
       summary: Launch a profile (with CDP)
       description: |
-        Spawns the ShardBrowser engine for the profile with remote-debugging
+        Spawns the profile's configured browser engine (Chromix or Google Chrome) with remote-debugging
         enabled, resolves any `auto` timezone/locale/geo from the bound
         proxy, and returns the CDP endpoint once Chrome has written its
         DevToolsActivePort. CDP is enabled **only** on API launches (UI

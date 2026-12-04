@@ -4,7 +4,6 @@
   "description": "Capability for the main window and the floating panels",
   "windows": [
     "main",
-    "sync-panel",
     "helper-panel"
   ],
   "permissions": [

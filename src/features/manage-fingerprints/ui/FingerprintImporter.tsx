@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DialogModal, Textarea } from "@proxyshard/shardx-ui-kit";
+import { DialogModal, Textarea } from "@monet/ui-kit";
 import { Field } from "../../../shared/ui/Field";
 import { toast } from "../../../shared/model/toast";
 import { fingerprintImport } from "../../../entities/fingerprint";

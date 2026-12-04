@@ -10,7 +10,7 @@ type Scope = { kind: "team" } | { kind: "folder"; name: string } | { kind: "prof
 type Grant = { scope: Scope; action: string; allow: boolean };
 type Row = { id: string; kind: string; name: string; folder?: string; deleted_by?: string; deleted_at?: number; proxy_kind?: string; country?: string };
 type M = {
-  __shardxMock: {
+  __monetMock: {
     epoch: number;
     log: { cmd: string; args: Record<string, unknown> }[];
     state: {
@@ -38,11 +38,11 @@ const cells = (page: Page, name: string) => trashRow(page, name).locator("[role=
 const call = (page: Page, cmd: string, args: Record<string, unknown>) =>
   page.evaluate(([c, a]) => {
     const w = window as unknown as M;
-    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__shardxMock.epoch }).catch((e) => `refused: ${String(e)}`);
+    return w.__TAURI_INTERNALS__.invoke(c as string, { ...(a as object), epoch: w.__monetMock.epoch }).catch((e) => `refused: ${String(e)}`);
   }, [cmd, args] as const);
-const add = (page: Page, r: Row) => page.evaluate((x) => (window as unknown as M).__shardxMock.teamTrashAdd(x), r);
+const add = (page: Page, r: Row) => page.evaluate((x) => (window as unknown as M).__monetMock.teamTrashAdd(x), r);
 const callsOf = (page: Page, cmd: string) =>
-  page.evaluate((c) => (window as unknown as M).__shardxMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
+  page.evaluate((c) => (window as unknown as M).__monetMock.log.filter((x) => x.cmd === c).map((x) => x.args), cmd);
 
 async function asAdmin(page: Page) {
   await openApp(page);
@@ -55,7 +55,7 @@ async function asMember(page: Page, grants: Grant[]) {
   await openApp(page);
   await joinTeam(page, MEMBER_INVITE);
   await expect(space(page)).toHaveText("Shops team");
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), grants);
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), grants);
   await waitForIdle(page);
 }
 
@@ -64,7 +64,7 @@ test("the admin's Trash in a team holds what was deleted there; Restore brings a
   await trashItem(page).click();
   await expect(page.locator("main")).toHaveAttribute("data-section", "trash");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Team Trash");
-  await expect(page).toHaveTitle("Team Trash – ShardBrowser");
+  await expect(page).toHaveTitle("Team Trash – MonetBrowser");
   await expect(page.locator("main")).toContainText("The team’s Trash is empty");
   await expect(page.locator("main")).toContainText("Anything deleted in the team waits here for 30 days.");
 
@@ -121,7 +121,7 @@ test("refusals are said in words: a tag whose name is taken, and a row already g
   await expect(trashRow(page, "warm-up")).toBeVisible();
 
   // Purged by another device, unheard of here: the server no longer has it.
-  await page.evaluate((team) => { (window as unknown as M).__shardxMock.state.teamServers[team].trash = []; }, ADMIN_TEAM);
+  await page.evaluate((team) => { (window as unknown as M).__monetMock.state.teamServers[team].trash = []; }, ADMIN_TEAM);
   await trashRow(page, "warm-up").hover();
   await trashRow(page, "warm-up").getByRole("button", { name: "Restore" }).click();
   await expect(toast(page, "It’s no longer on the server: someone changed it meanwhile.")).toContainText("Couldn’t restore “warm-up”");
@@ -210,11 +210,11 @@ test("a member sees the Trash only once a row is theirs to see, and acts only wi
   expect(await call(page, "team_trash_restore", { teamId: MEMBER_TEAM, id: "tp-shop-9", kind: "profile" })).toBe("refused: not allowed");
 
   // With Delete there it acts; the server's own refusal is said in the same words.
-  await page.evaluate((g) => (window as unknown as M).__shardxMock.teamGrants(g), allow(SHOPS, "see", "start", "delete"));
+  await page.evaluate((g) => (window as unknown as M).__monetMock.teamGrants(g), allow(SHOPS, "see", "start", "delete"));
   await waitForIdle(page);
   await expect(restore).not.toHaveAttribute("aria-disabled", "true");
   await page.evaluate((team) => {
-    const s = (window as unknown as M).__shardxMock.state.teamServers[team];
+    const s = (window as unknown as M).__monetMock.state.teamServers[team];
     s.members.find((m) => m.id === s.me)!.grants = [{ scope: { kind: "folder", name: "Shops" }, action: "see", allow: true }];
   }, MEMBER_TEAM);
   await trashRow(page, "Etsy old").hover();
@@ -249,7 +249,7 @@ test("a member's delete with Delete on the team goes to the team's Trash, and Re
 test("a tag restore by a member without Delete: a taken name is said before the server judges", async ({ page }) => {
   await asMember(page, allow(TEAM, "see", "start"));
   await page.evaluate(() => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     (m.state.tags ??= { tags: [] }).tags.push({ id: "tag-live", name: "VIP", color: "blue" });
     m.save();
   });
@@ -257,7 +257,7 @@ test("a tag restore by a member without Delete: a taken name is said before the 
   // As admin.rs: the launcher looks at the name first; the server's "not allowed" comes after.
   expect(await call(page, "team_trash_restore", { teamId: MEMBER_TEAM, id: "tag-old", kind: "tag" })).toBe("refused: a tag named VIP already exists");
   await page.evaluate(() => {
-    const m = (window as unknown as M).__shardxMock;
+    const m = (window as unknown as M).__monetMock;
     m.state.tags!.tags = m.state.tags!.tags.filter((t) => t.id !== "tag-live");
     m.save();
   });
@@ -265,7 +265,7 @@ test("a tag restore by a member without Delete: a taken name is said before the 
 });
 
 test("in Russian the team's Trash says its words", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("shardx.lang", "ru"));
+  await page.addInitScript(() => localStorage.setItem("monet.lang", "ru"));
   await openApp(page);
   // Joined as the Join dialog does, without its English labels.
   const [server, token] = ADMIN_INVITE.split("#");
