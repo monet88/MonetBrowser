@@ -1,6 +1,6 @@
 [package]
 name = "monetbrowser"
-version = "1.0.1"
+version = "1.0.2"
 description = "MonetBrowser: profiles, proxies, fingerprints and automation."
 authors = ["MonetBrowser contributors"]
 edition = "2021"

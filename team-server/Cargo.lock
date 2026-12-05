@@ -664,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "monetbrowser-team-server"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "aes-gcm",
  "anyhow",
