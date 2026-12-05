@@ -50,6 +50,7 @@
   },
   "plugins": {
     "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJFNzkzOTI1MTVGOUYxMzcKUldRMzhma1ZKVGw1THJDTmE3TU91VjMweHFHZERKSTE1dE9YRGxqY0JXK3Q4Rnp4czJwWlgzYm0K",
       "endpoints": [
         "https://github.com/monet88/MonetBrowser/releases/latest/download/latest.json"
       ],

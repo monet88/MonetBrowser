@@ -88,13 +88,15 @@ jobs:
         run: |
           # Presence only — never the values, which the log would keep.
           # When TAURI_SIGNING_PRIVATE_KEY is configured, enable updater
-          # artifact signing; otherwise leave createUpdaterArtifacts false so
-          # releases still build cleanly before a signing keypair is set up.
+          # artifact signing via a temp JSON config file (avoids Windows
+          # cmd.exe/npx.cmd quote stripping on inline JSON); otherwise leave
+          # createUpdaterArtifacts false so unsigned builds still succeed.
           if [ -n "$UPDATER_KEY" ]; then
             echo "UPDATER_KEY: set"
-            echo 'build_args=--config '\''{"bundle":{"createUpdaterArtifacts":true}}'\''' >> "$GITHUB_OUTPUT"
+            printf '%s\n' '{"bundle":{"createUpdaterArtifacts":true}}' > "$RUNNER_TEMP/updater.json"
+            echo "updater_config=$RUNNER_TEMP/updater.json" >> "$GITHUB_OUTPUT"
           else
-            echo "build_args=" >> "$GITHUB_OUTPUT"
+            echo "updater_config=" >> "$GITHUB_OUTPUT"
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set — skipping signed updater artifacts until a signing keypair is configured"
           fi
 
@@ -103,7 +105,13 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --target x86_64-pc-windows-msvc ${{ steps.signing.outputs.build_args }}
+          UPDATER_CONFIG: ${{ steps.signing.outputs.updater_config }}
+        run: |
+          if [ -n "$UPDATER_CONFIG" ]; then
+            npx tauri build --target x86_64-pc-windows-msvc --config "$UPDATER_CONFIG"
+          else
+            npx tauri build --target x86_64-pc-windows-msvc
+          fi
 
       - name: Collect bundles
         shell: bash
